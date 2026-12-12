@@ -25,14 +25,14 @@ const (
 	workflowIdle = 30 * time.Minute
 )
 
-// startWorkflow watches the agents of the workflow the call launched, in dir, once.
-func (s *session) startWorkflow(id, dir string) {
+// startWorkflow watches the agents of the workflow the launch started, once.
+func (s *session) startWorkflow(l workflow.Launch) {
 	s.mu.Lock()
-	start := !s.watching[id]
-	s.watching[id] = true
+	start := !s.watching[l.CallID]
+	s.watching[l.CallID] = true
 	s.mu.Unlock()
 	if start {
-		go s.watchWorkflow(id, dir)
+		go s.watchWorkflow(l)
 	}
 }
 
@@ -47,9 +47,11 @@ func (s *session) showAgents(id string, agents []*inabav1.WorkflowAgent) {
 	s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Agents: agents}}})
 }
 
-// watchWorkflow sends the workflow's agents as updates of the call id until it is over,
-// idle, or the session closes.
-func (s *session) watchWorkflow(id, dir string) {
+// watchWorkflow sends the workflow's agents as updates of the call that launched it until it is
+// over, idle, or the session closes. Its folder is looked for at each read, as in a transcript that
+// continues another session it is found only once the run writes it.
+func (s *session) watchWorkflow(l workflow.Launch) {
+	id, dir := l.CallID, l.RunDir()
 	tick := time.NewTicker(workflowPoll)
 	defer tick.Stop()
 	var last []*inabav1.WorkflowAgent
@@ -67,6 +69,7 @@ func (s *session) watchWorkflow(id, dir string) {
 			return
 		case <-tick.C:
 		}
+		dir = l.RunDir()
 		s.mu.Lock()
 		x := s.files
 		s.mu.Unlock()

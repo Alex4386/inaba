@@ -112,8 +112,8 @@ func (s *session) launched(l workflow.Launch) {
 	s.mu.Unlock()
 	switch {
 	case l.Workflow:
-		if dir := l.RunDir(); dir != "" {
-			s.startWorkflow(l.CallID, dir)
+		if l.RunDir() != "" {
+			s.startWorkflow(l)
 		}
 	case v1:
 		s.startBackground(l.CallID, what)

@@ -97,6 +97,9 @@ func transcriptOf(root, sid string) string {
 type Launch struct {
 	// CallID is the tool call, Folder the session folder of the transcript that records it.
 	CallID, Folder string
+	// From is the folders of the sessions that transcript continues, as a resume or a compaction does: the
+	// process may write on in the one it came from.
+	From []string
 	// TaskID is Claude Code's id for the task, to stop it by (TaskStop).
 	TaskID string
 	// A workflow's run and name; an async subagent's id; a command's is TaskID alone.
@@ -128,6 +131,15 @@ type Index struct {
 type tailed struct {
 	path, folder string
 	at           int64
+	// from is the folders of the sessions it continues; began is when it started, by its first entry with a
+	// time (zero: not read yet), as a continued one starts with entries that have none.
+	from  []string
+	began time.Time
+}
+
+// newTailed is a transcript to read from its start.
+func newTailed(path string) *tailed {
+	return &tailed{path: path, folder: strings.TrimSuffix(path, ".jsonl")}
 }
 
 type stepsAt struct {
@@ -179,7 +191,7 @@ func (x *Index) Read(find bool) (launched []Launch, ended []string) {
 		if path == "" {
 			return nil, nil
 		}
-		x.files = []*tailed{{path: path, folder: strings.TrimSuffix(path, ".jsonl")}}
+		x.files = []*tailed{newTailed(path)}
 		x.since = time.Now()
 		if t := startedAt(path); t != nil {
 			x.since = t.AsTime()
@@ -190,9 +202,7 @@ func (x *Index) Read(find bool) (launched []Launch, ended []string) {
 		x.lookForOthers()
 	}
 	for _, f := range x.files {
-		var l []Launch
-		var e []string
-		f.at, l, e = readLaunches(f.path, f.folder, f.at)
+		l, e := f.read()
 		for _, launch := range l {
 			if _, dup := x.byCall[launch.CallID]; !dup {
 				x.byCall[launch.CallID] = len(x.launches)
@@ -218,7 +228,7 @@ func (x *Index) lookForOthers() {
 			continue
 		}
 		if info, err := e.Info(); err == nil && info.ModTime().After(x.since) {
-			x.files = append(x.files, &tailed{path: filepath.Join(project, e.Name()), folder: filepath.Join(project, id)})
+			x.files = append(x.files, newTailed(filepath.Join(project, e.Name())))
 		}
 	}
 }
@@ -234,12 +244,28 @@ func (x *Index) Launch(callID string) (Launch, bool) {
 	return x.launches[i], true
 }
 
-// RunDir is a workflow's folder, from the parts checked: "" for a launch that is no workflow.
+// RunDir is a workflow's folder, from the parts checked: "" for a launch that is no workflow. In a transcript that
+// continues another session, the run is where it is found: the process that wrote it may keep the folder of the
+// session it came from.
 func (l Launch) RunDir() string {
 	if !l.Workflow || !runPattern.MatchString(l.RunID) {
 		return ""
 	}
-	return filepath.Join(l.Folder, "subagents", "workflows", l.RunID)
+	own := filepath.Join(l.Folder, "subagents", "workflows", l.RunID)
+	if len(l.From) == 0 || exists(own) {
+		return own
+	}
+	for _, folder := range l.From {
+		if dir := filepath.Join(folder, "subagents", "workflows", l.RunID); exists(dir) {
+			return dir
+		}
+	}
+	return own
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // notified is a task's end as the transcript tells the agent of it: the tool call that started it.
@@ -248,32 +274,49 @@ var notified = regexp.MustCompile(`<task-notification>[\s\S]*?<tool-use-id>([^<]
 // readChunk is the most read of a transcript at once; a line longer than that is skipped.
 const readChunk = 16 << 20
 
-// readLaunches reads the transcript's whole lines past at, returning where it got to, the launches they record
-// and the tool calls whose tasks they say ended. A line still being written is read next time, whole.
-func readLaunches(path, folder string, at int64) (int64, []Launch, []string) {
-	f, err := os.Open(path)
+// read reads the transcript's whole lines past where it got to: the launches they record, the tool calls whose
+// tasks they say ended, and the sessions it continues. A line still being written is read next time, whole.
+func (t *tailed) read() ([]Launch, []string) {
+	f, err := os.Open(t.path)
 	if err != nil {
-		return at, nil, nil
+		return nil, nil
 	}
 	defer f.Close()
-	if _, err := f.Seek(at, io.SeekStart); err != nil {
-		return at, nil, nil
+	if _, err := f.Seek(t.at, io.SeekStart); err != nil {
+		return nil, nil
 	}
 	data, err := io.ReadAll(io.LimitReader(f, readChunk))
 	if err != nil {
-		return at, nil, nil
+		return nil, nil
 	}
 	end := bytes.LastIndexByte(data, '\n') + 1
 	if end == 0 && len(data) == readChunk {
 		// One line longer than a chunk: passed over, to read on from where it ends.
-		return at + int64(len(data)), nil, nil
+		t.at += int64(len(data))
+		return nil, nil
 	}
+	t.at += int64(end)
 	var launches []Launch
 	var ended []string
 	for line := range bytes.SplitSeq(data[:end], []byte("\n")) {
+		if t.began.IsZero() && bytes.Contains(line, []byte(`"timestamp"`)) {
+			var e struct {
+				Timestamp time.Time `json:"timestamp"`
+			}
+			if json.Unmarshal(line, &e) == nil {
+				t.began = e.Timestamp
+			}
+		}
+		if bytes.Contains(line, []byte(`"derived-from"`)) {
+			for _, id := range derivedFrom(line) {
+				if folder := filepath.Join(filepath.Dir(t.path), id); folder != t.folder && !slices.Contains(t.from, folder) {
+					t.from = append(t.from, folder)
+				}
+			}
+		}
 		if bytes.Contains(line, []byte(`"toolUseResult"`)) {
 			if l, ok := launchOf(line); ok {
-				l.Folder = folder
+				l.Folder, l.From = t.folder, t.from
 				launches = append(launches, l)
 			}
 		}
@@ -281,7 +324,29 @@ func readLaunches(path, folder string, at int64) (int64, []Launch, []string) {
 			ended = append(ended, endedBy(line)...)
 		}
 	}
-	return at + int64(end), launches, ended
+	return launches, ended
+}
+
+// derivedFrom is the sessions a transcript's derived-from entry says it continues (a resume, a fork), by id.
+// shortcut: only the same project folder is looked in, as a session resumed from another folder's is not seen.
+func derivedFrom(line []byte) []string {
+	var e struct {
+		Type     string `json:"type"`
+		Sessions []struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+		} `json:"sessions"`
+	}
+	if json.Unmarshal(line, &e) != nil || e.Type != "derived-from" {
+		return nil
+	}
+	var ids []string
+	for _, s := range e.Sessions {
+		if s.Type == "claude_code_session" && validID(s.ID) {
+			ids = append(ids, s.ID)
+		}
+	}
+	return ids
 }
 
 // launchOf reads a tool result entry for what its call sent to the background, if anything.
@@ -366,21 +431,14 @@ func endedBy(line []byte) []string {
 // being watched, by call; any other's are read from its files, and stopped if they never finished, as no session
 // runs them any more, unless runs says so of the call that launched it (its watch has not read it yet). A run a
 // later call resumed is, for each call before, as it stood when the next resumed it, its unfinished agents stopped. A subagent
-// not finished runs if runs says so of its call (nil: none runs), and is stopped otherwise. A group whose files are gone, as a fork's copy of another session's launches, is left out.
+// not finished runs if runs says so of its call (nil: none runs), and is stopped otherwise. A group whose files are gone is left out.
 // runs is called with the index locked: it must not call the index. began is when the running session's process
 // started (zero: none runs).
 func (x *Index) Groups(live map[string][]*inabav1.WorkflowAgent, runs func(callID string) bool, began time.Time) []*inabav1.AgentGroup {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	var out []*inabav1.AgentGroup
-	folders := []string{}
-	if len(x.files) > 0 {
-		folders = append(folders, x.files[0].folder)
-	}
 	for _, l := range x.launches {
-		if !slices.Contains(folders, l.Folder) {
-			folders = append(folders, l.Folder)
-		}
 		dir := l.RunDir()
 		if dir == "" {
 			continue
@@ -400,8 +458,42 @@ func (x *Index) Groups(live map[string][]*inabav1.WorkflowAgent, runs func(callI
 		}
 		out = append(out, &inabav1.AgentGroup{ToolCallId: l.CallID, Kind: inabav1.AgentGroup_KIND_WORKFLOW, Title: cmp.Or(l.Name, "Workflow"), Agents: agents, Done: allDone(agents)})
 	}
-	for _, folder := range folders {
-		out = append(out, x.subagents(folder, runs)...)
+	for _, f := range x.folders() {
+		out = append(out, x.subagents(f.folder, f.since, runs)...)
+	}
+	return out
+}
+
+// place is a session folder whose Agent-tool subagents are the session's, those started from since (zero: all).
+type place struct {
+	folder string
+	since  time.Time
+}
+
+// folders is where the session's subagents are: its transcript's folder, those its launches were recorded in, and
+// those of the sessions the transcripts continue, from when each transcript began. x.mu is held.
+func (x *Index) folders() []place {
+	var out []place
+	add := func(folder string, since time.Time) {
+		if i := slices.IndexFunc(out, func(p place) bool { return p.folder == folder }); i < 0 {
+			out = append(out, place{folder, since})
+		} else if since.IsZero() || out[i].since.After(since) {
+			out[i].since = since
+		}
+	}
+	if len(x.files) > 0 {
+		add(x.files[0].folder, time.Time{})
+	}
+	for _, l := range x.launches {
+		add(l.Folder, time.Time{})
+	}
+	for _, f := range x.files {
+		for _, from := range f.from {
+			// Not known when it began: its subagents are told from the others' by nothing, so none is taken.
+			if !f.began.IsZero() {
+				add(from, f.began)
+			}
+		}
 	}
 	return out
 }
@@ -446,21 +538,21 @@ func (x *Index) Resumed(callID string) time.Time {
 // resumedAt is when the first later launch of l's run was recorded; zero if none. x.mu is held.
 func (x *Index) resumedAt(l Launch) time.Time {
 	var at time.Time
-	dir := l.RunDir()
-	if dir == "" || l.At.IsZero() {
+	if !l.Workflow || l.RunID == "" || l.At.IsZero() {
 		return at
 	}
+	// By its id, which no other run has: its folder is looked for on disk (RunDir), not to be done n² times a poll.
 	for _, o := range x.launches {
-		if o.RunDir() == dir && o.At.After(l.At) && (at.IsZero() || o.At.Before(at)) {
+		if o.Workflow && o.RunID == l.RunID && o.At.After(l.At) && (at.IsZero() || o.At.Before(at)) {
 			at = o.At
 		}
 	}
 	return at
 }
 
-// subagents is the Agent-tool subagents of a session folder, each a group by the call that started it, with
-// itself as its one agent. x.mu is held.
-func (x *Index) subagents(folder string, runs func(string) bool) []*inabav1.AgentGroup {
+// subagents is the Agent-tool subagents of a session folder started from since (zero: all), each a group by the
+// call that started it, with itself as its one agent. x.mu is held.
+func (x *Index) subagents(folder string, since time.Time, runs func(string) bool) []*inabav1.AgentGroup {
 	dir := filepath.Join(folder, "subagents")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -481,6 +573,9 @@ func (x *Index) subagents(folder string, runs func(string) bool) []*inabav1.Agen
 			continue
 		}
 		a := &inabav1.WorkflowAgent{Id: id, Label: meta.title, StartedAt: startedAt(path)}
+		if !since.IsZero() && (a.StartedAt == nil || a.StartedAt.AsTime().Before(since)) {
+			continue
+		}
 		switch why := ending(path); {
 		case meta.finished:
 			a.Done, a.EndedAt = true, lastWrite(path)
@@ -533,15 +628,8 @@ func (x *Index) Steps(callID, agentID string) ([]*inabav1.WorkflowStep, error) {
 	if i, ok := x.byCall[callID]; ok && x.launches[i].RunDir() != "" {
 		path = filepath.Join(x.launches[i].RunDir(), "agent-"+agentID+".jsonl")
 	} else {
-		var folders []string
-		if len(x.files) > 0 {
-			folders = append(folders, x.files[0].folder)
-		}
-		for _, l := range x.launches {
-			folders = append(folders, l.Folder)
-		}
-		for _, folder := range folders {
-			dir := filepath.Join(folder, "subagents")
+		for _, f := range x.folders() {
+			dir := filepath.Join(f.folder, "subagents")
 			if m, ok := x.meta(dir, agentID); ok && (m.call == callID || agentID == callID) {
 				path = filepath.Join(dir, "agent-"+agentID+".jsonl")
 				break

@@ -49,7 +49,11 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   gets the same `runId` and writes on in that folder, so each earlier call has only the agents started before the next
   call's launch, its unfinished ones stopped, and its watch ends (`Index.Resumed`, `AgentsUntil`). A
   subagent's `<session>/subagents/agent-<id>.jsonl` with its `.meta.json` (`toolUseId`, `finished`), built from ids
-  checked against `^[A-Za-z0-9_-]{1,64}$` (`wf_` for a run); a group whose files are gone (a fork's copy) is dropped.
+  checked against `^[A-Za-z0-9_-]{1,64}$` (`wf_` for a run); a group whose files are gone is dropped. A transcript
+  that continues another session (a compaction or a resume, its `derived-from` entry naming that session) may be
+  written by a process that keeps that session's folder: a run not in its own is looked for there, at each read
+  (it shows up just after its launch), and that folder's subagents started since the transcript's first timed entry
+  are its own.
   Files are opened, read and closed per poll. Known limits: after `/clear` Claude Code writes under a session id the
   adapter never says, so the index also reads the project folder's other transcripts written since the session began
   (what it finds there of another session's is dropped by the host, matching no row); an agent run through WSL or on

@@ -267,3 +267,48 @@ func TestEachCallOfAResumedRunHasItsOwnAgents(t *testing.T) {
 		t.Fatalf("the later call's = %v", a)
 	}
 }
+
+// A transcript that continues another session (a compaction or a resume, which say so in a derived-from entry) may
+// be written by a process that keeps that session's folder: a run, and a subagent started since the transcript
+// began, are found there, a run even when its folder comes only after its launch is read; the other session's
+// older subagents are not this one's, and an id that is not one is not followed.
+func TestIndexFollowsTheSessionItContinues(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "projects", "-p")
+	put(t, filepath.Join(project, sid+".jsonl"), `{"type":"ai-title","aiTitle":"t"}`+"\n"+
+		`{"type":"derived-from","v":1,"sessions":[{"type":"claude_code_session","id":"orig","via":"resume"},{"type":"claude_code_session","id":"../x","via":"fork"}]}`+"\n"+
+		`{"type":"system","subtype":"compact_boundary","timestamp":"2026-12-01T09:00:00Z"}`+"\n"+
+		result("toolu_wf", `{"status":"async_launched","taskType":"local_workflow","runId":"wf_c"}`))
+	orig := filepath.Join(project, "orig")
+	subagents := filepath.Join(orig, "subagents")
+	for id, at := range map[string]string{"old": "08:00", "new": "09:30"} {
+		put(t, filepath.Join(subagents, "agent-"+id+".meta.json"), `{"toolUseId":"toolu_`+id+`","description":"`+id+`","finished":true}`)
+		put(t, filepath.Join(subagents, "agent-"+id+".jsonl"), `{"type":"user","timestamp":"2026-12-01T`+at+`:00Z","message":{"content":"go"}}`+"\n")
+	}
+
+	x := NewIndex(root, sid)
+	launched, _ := x.Read(true)
+	own := filepath.Join(project, sid, "subagents", "workflows", "wf_c")
+	if len(launched) != 1 || launched[0].RunDir() != own || !slices.Equal(launched[0].From, []string{orig}) {
+		t.Fatalf("before its run is written: %+v", launched)
+	}
+	run := filepath.Join(subagents, "workflows", "wf_c")
+	put(t, filepath.Join(run, "journal.jsonl"), `{"type":"started","agentId":"c1","label":"fix"}`+"\n")
+	put(t, filepath.Join(run, "agent-c1.jsonl"), `{"type":"assistant","message":{"content":[{"type":"text","text":"on it"}]}}`+"\n")
+	if l, _ := x.Launch("toolu_wf"); l.RunDir() != run {
+		t.Fatalf("run in %s", l.RunDir())
+	}
+	var got []string
+	for _, g := range x.Groups(nil, nil, time.Time{}) {
+		got = append(got, g.ToolCallId+":"+g.Agents[0].Id)
+	}
+	if !slices.Equal(got, []string{"toolu_wf:c1", "toolu_new:new"}) {
+		t.Fatalf("groups %v", got)
+	}
+	if steps, err := x.Steps("toolu_wf", "c1"); err != nil || steps[0].Text != "on it" {
+		t.Fatalf("workflow steps %v %v", steps, err)
+	}
+	if _, err := x.Steps("toolu_new", "new"); err != nil {
+		t.Fatalf("subagent steps: %v", err)
+	}
+}
