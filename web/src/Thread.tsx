@@ -2301,7 +2301,7 @@ function Chat({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-2 px-4 pb-4">
+      <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-2 px-4 pt-2 pb-4">
         {/* What is queued, and the composer, are the driver's to change; the composer takes typing before that is known. */}
         <fieldset disabled={locked} className="contents">
         <QueueList
