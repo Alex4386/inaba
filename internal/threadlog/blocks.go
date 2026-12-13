@@ -25,9 +25,10 @@ func answeredAsk(it *inabav1.ThreadLogItem) bool {
 }
 
 // Blocks lays a log out for reading, keyed. Within each turn, the steps the agent took (thinking,
-// tool calls, questions it asked that were answered, and what it said along the way) become one foldable
-// block, and the turn's last message stands on its own as the answer. A question still waiting, errors
-// and notes always stay in view.
+// tool calls, questions it asked that were answered, compactions, and what it said along the way) become
+// one foldable block, and the turn's last message stands on its own as the answer. A question still
+// waiting, errors and notes always stay in view. A compaction left in view was drawn under all the steps,
+// below the work it came before; one that is all a turn did (/compact) stays in view.
 func Blocks(items []*inabav1.ThreadLogItem) []*inabav1.ThreadLogBlock {
 	var out []*inabav1.ThreadLogBlock
 	single := func(i int) {
@@ -56,7 +57,7 @@ func Blocks(items []*inabav1.ThreadLogItem) []*inabav1.ThreadLogBlock {
 		var folded []uint32
 		hasWork := false
 		for j := i + 1; j < end; j++ {
-			if j != answer && (IsWork(items[j]) || answeredAsk(items[j]) || items[j].GetAssistant() != nil) {
+			if j != answer && (IsWork(items[j]) || answeredAsk(items[j]) || items[j].GetAssistant() != nil || items[j].GetCompaction() != nil) {
 				folded = append(folded, uint32(j))
 				hasWork = hasWork || IsWork(items[j]) || answeredAsk(items[j])
 			}

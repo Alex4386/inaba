@@ -403,6 +403,30 @@ func TestAnAnsweredQuestionStaysWhereItWasAsked(t *testing.T) {
 	eq(t, strings.Join(work, ","), "tool,form,tool")
 }
 
+// A compaction in the middle of a turn is one of its steps, in its place: the work after it comes after it, and it is
+// not drawn under all of them. One that is all a turn did (/compact) stays in view.
+func TestACompactionStaysWhereItHappened(t *testing.T) {
+	compacted := []*inabav1.Event{ev(1, user("hi")), ev(2, started), ev(3, &inabav1.ToolCall{Id: "a", Title: "one"}),
+		ev(4, &inabav1.Compaction{Id: "c", Status: "in_progress"}), ev(5, &inabav1.Compaction{Id: "c", Status: "completed"}),
+		ev(6, &inabav1.ToolCall{Id: "b", Title: "two"})}
+	for _, events := range [][]*inabav1.Event{compacted, cat(compacted, ev(7, delta("done")), ev(8, ended("", "")))} {
+		items := fold(events).Items()
+		blocks := Blocks(items)
+		var work []string
+		for _, i := range blocks[1].GetWork().Items {
+			work = append(work, kinds(items[i:i+1])...)
+		}
+		eq(t, strings.Join(work, ","), "tool,compaction,tool")
+		for _, b := range blocks[2:] {
+			eq(t, items[b.GetItem()].GetCompaction() == nil, true)
+		}
+	}
+	alone := fold([]*inabav1.Event{ev(1, user("/compact")), ev(2, started), ev(3, &inabav1.Compaction{Id: "c", Status: "completed"}), ev(4, ended("", ""))}).Items()
+	blocks := Blocks(alone)
+	eq(t, len(blocks), 2)
+	eq(t, alone[blocks[1].GetItem()].GetCompaction().Status, "completed")
+}
+
 func TestAWorkflowsAgentsStayInView(t *testing.T) {
 	items := fold([]*inabav1.Event{ev(1, user("hi")), ev(2, started), ev(3, thought("x")),
 		ev(4, &inabav1.ToolCall{Id: "w", Title: "workflow", Agents: []*inabav1.WorkflowAgent{{Id: "a"}}}), ev(5, delta("done")), ev(6, ended("", ""))}).Items()
