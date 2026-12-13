@@ -171,7 +171,20 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
         if (steady.queueCount > 0) Queue(vm, steady)
         // None in a side chat, whose panels open the parent thread's, which lists the parent's tasks.
         val running = backgroundTasks(steady, vm.log)
-        if (running.isNotEmpty() && onRunning != null) RunningChip(running, onRunning)
+        // A compaction under way is said here, beside the background work, not in the conversation (threadlog.Blocks).
+        val compacting = vm.log.items.any { it.hasCompaction() && it.compaction.status == "in_progress" }
+        val chip = running.isNotEmpty() && onRunning != null
+        if (compacting || chip) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (compacting) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.compacting), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (running.isNotEmpty() && onRunning != null) RunningChip(running, onRunning)
+            }
+        }
         val busy = vm.busy
         // Ctrl-. pressed in the box, for Stop to act on, as the iPhone's Command-. (YokeCommands' Stop).
         var stops by remember { mutableIntStateOf(0) }

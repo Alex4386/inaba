@@ -2145,6 +2145,7 @@ function Chat({
     return out;
   }, [log.items, whole, first]);
   const blocks = useMemo(() => laidOut(log), [log]);
+  const compacting = log.items.some((it) => it.type === "compaction" && it.status === "in_progress");
   const scroller = useRef<HTMLDivElement>(null);
 
   return (
@@ -2314,11 +2315,22 @@ function Chat({
           onResume={() => run(link.threads.resumeQueue({ threadId }))}
         />
         </fieldset>
-        {background.length > 0 && onBackground && (
-          <Button type="button" variant="ghost" size="xs" className="text-muted-foreground justify-self-start" onClick={onBackground}>
-            <Spinner aria-hidden />
-            {runningSummary(background, t)}
-          </Button>
+        {/* A compaction under way is said here, beside the background work, not in the conversation (threadlog.Blocks). */}
+        {(compacting || (background.length > 0 && onBackground)) && (
+          <div className="flex max-w-full min-w-0 items-center gap-1 justify-self-start" role="status">
+            {compacting && (
+              <span className="text-muted-foreground flex h-6 min-w-0 items-center gap-1 px-2 text-xs">
+                <Spinner aria-hidden className="shrink-0" />
+                <span className="truncate">{t("compact.running")}</span>
+              </span>
+            )}
+            {background.length > 0 && onBackground && (
+              <Button type="button" variant="ghost" size="xs" className="text-muted-foreground shrink-0" onClick={onBackground}>
+                <Spinner aria-hidden />
+                {runningSummary(background, t)}
+              </Button>
+            )}
+          </div>
         )}
         <fieldset ref={composer} disabled={locked && !pending} className="contents">
         <Composer

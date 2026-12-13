@@ -404,8 +404,24 @@ func TestAnAnsweredQuestionStaysWhereItWasAsked(t *testing.T) {
 }
 
 // A compaction in the middle of a turn is one of its steps, in its place: the work after it comes after it, and it is
-// not drawn under all of them. One that is all a turn did (/compact) stays in view.
+// not drawn under all of them. One that is all a turn did (/compact) stays in view. One under way is not laid out, as
+// it is said over the message box.
 func TestACompactionStaysWhereItHappened(t *testing.T) {
+	for _, events := range [][]*inabav1.Event{
+		{ev(1, user("hi")), ev(2, started), ev(3, &inabav1.ToolCall{Id: "a", Title: "one"}), ev(4, &inabav1.Compaction{Id: "c", Status: "in_progress"})},
+		{ev(1, user("hi")), ev(2, started), ev(3, delta("done")), ev(4, ended("", "")), ev(5, &inabav1.Compaction{Id: "c", Status: "in_progress"})},
+	} {
+		items := fold(events).Items()
+		for _, b := range Blocks(items) {
+			if w := b.GetWork(); w != nil {
+				for _, i := range w.Items {
+					eq(t, items[i].GetCompaction() == nil, true)
+				}
+			} else {
+				eq(t, items[b.GetItem()].GetCompaction() == nil, true)
+			}
+		}
+	}
 	compacted := []*inabav1.Event{ev(1, user("hi")), ev(2, started), ev(3, &inabav1.ToolCall{Id: "a", Title: "one"}),
 		ev(4, &inabav1.Compaction{Id: "c", Status: "in_progress"}), ev(5, &inabav1.Compaction{Id: "c", Status: "completed"}),
 		ev(6, &inabav1.ToolCall{Id: "b", Title: "two"})}

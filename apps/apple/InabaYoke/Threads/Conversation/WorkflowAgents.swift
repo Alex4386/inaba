@@ -340,7 +340,8 @@ struct RunningAgentsSection: View {
 }
 
 /// What runs in the background now, counted by kind from what the host lists, above the composer: it opens the
-/// thread's info, where the running agents panel lists them; gone once nothing runs.
+/// thread's info, where the running agents panel lists them; gone once nothing runs. A compaction under way is said
+/// beside it, not in the conversation (the host leaves it out of the blocks until it ends).
 struct BackgroundTasksChip: View {
     @Environment(Conversation.self) private var conversation
     @Environment(\.openPanel) private var openPanel
@@ -349,20 +350,33 @@ struct BackgroundTasksChip: View {
         let tasks = conversation.backgroundTasks
         // A host that says no kind lists commands (the panel shows them so too).
         let kinds = tasks.map { $0.kind == .unspecified ? .command : $0.kind }
-        if let kind = kinds.first {
-            let n = tasks.count
-            let same = kinds.allSatisfy { $0 == kind }
-            Button { openPanel(.info) } label: {
-                switch same ? kind : .unspecified {
-                case .command: Label("\(n) background commands running", systemImage: "terminal")
-                case .subagent: Label("\(n) subagents running", systemImage: "person.crop.circle.badge.clock")
-                case .workflowAgent: Label("\(n) workflow agents running", systemImage: "point.3.connected.trianglepath.dotted")
-                default: Label("\(n) background tasks running", systemImage: "gearshape.2")
+        let compacting = conversation.log.items.contains { if case .compaction(let c) = $0 { c.status == "in_progress" } else { false } }
+        if compacting || !kinds.isEmpty {
+            HStack(spacing: 12) {
+                if compacting {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("Compacting the conversation…")
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                }
+                if let kind = kinds.first {
+                    let n = tasks.count
+                    let same = kinds.allSatisfy { $0 == kind }
+                    Button { openPanel(.info) } label: {
+                        switch same ? kind : .unspecified {
+                        case .command: Label("\(n) background commands running", systemImage: "terminal")
+                        case .subagent: Label("\(n) subagents running", systemImage: "person.crop.circle.badge.clock")
+                        case .workflowAgent: Label("\(n) workflow agents running", systemImage: "point.3.connected.trianglepath.dotted")
+                        default: Label("\(n) background tasks running", systemImage: "gearshape.2")
+                        }
+                    }
+                    .glassButton()
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
                 }
             }
-            .glassButton()
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal)
             .padding(.top, 8)

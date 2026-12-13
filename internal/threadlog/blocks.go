@@ -18,6 +18,12 @@ func IsWork(it *inabav1.ThreadLogItem) bool {
 	return false
 }
 
+// compacting is a compaction under way: said over the message box, beside the background work, not in the log,
+// until it ends, where it took place.
+func compacting(it *inabav1.ThreadLogItem) bool {
+	return it.GetCompaction().GetStatus() == "in_progress"
+}
+
 // answeredAsk is a question to the person, a form or a permission, that was answered: it is one of the turn's
 // steps, in its place among them. Left in view, it was drawn under all of them, below the work it came before.
 func answeredAsk(it *inabav1.ThreadLogItem) bool {
@@ -28,7 +34,8 @@ func answeredAsk(it *inabav1.ThreadLogItem) bool {
 // tool calls, questions it asked that were answered, compactions, and what it said along the way) become
 // one foldable block, and the turn's last message stands on its own as the answer. A question still
 // waiting, errors and notes always stay in view. A compaction left in view was drawn under all the steps,
-// below the work it came before; one that is all a turn did (/compact) stays in view.
+// below the work it came before; one that is all a turn did (/compact) stays in view. One under way is not laid
+// out (compacting).
 func Blocks(items []*inabav1.ThreadLogItem) []*inabav1.ThreadLogBlock {
 	var out []*inabav1.ThreadLogBlock
 	single := func(i int) {
@@ -37,7 +44,9 @@ func Blocks(items []*inabav1.ThreadLogItem) []*inabav1.ThreadLogBlock {
 	for i := 0; i < len(items); {
 		turn := items[i].GetTurn()
 		if turn == nil {
-			single(i)
+			if !compacting(items[i]) {
+				single(i)
+			}
 			i++
 			continue
 		}
@@ -57,7 +66,7 @@ func Blocks(items []*inabav1.ThreadLogItem) []*inabav1.ThreadLogBlock {
 		var folded []uint32
 		hasWork := false
 		for j := i + 1; j < end; j++ {
-			if j != answer && (IsWork(items[j]) || answeredAsk(items[j]) || items[j].GetAssistant() != nil || items[j].GetCompaction() != nil) {
+			if j != answer && (IsWork(items[j]) || answeredAsk(items[j]) || items[j].GetAssistant() != nil || items[j].GetCompaction() != nil && !compacting(items[j])) {
 				folded = append(folded, uint32(j))
 				hasWork = hasWork || IsWork(items[j]) || answeredAsk(items[j])
 			}
@@ -74,7 +83,9 @@ func Blocks(items []*inabav1.ThreadLogItem) []*inabav1.ThreadLogBlock {
 				f++
 				continue
 			}
-			single(j)
+			if !compacting(items[j]) {
+				single(j)
+			}
 		}
 		i = end
 	}
