@@ -636,6 +636,8 @@ export const zhHans: Record<MessageKey, string> = {
   "browser.back": "后退",
   "browser.forward": "前进",
   "browser.reload": "重新加载",
+  "browser.mute": "静音",
+  "browser.unmute": "取消静音",
   "browser.address": "地址",
   "browser.agentUsing": "智能体正在使用此浏览器",
   "browser.youHaveControl": "你已取得控制权，智能体在等待",

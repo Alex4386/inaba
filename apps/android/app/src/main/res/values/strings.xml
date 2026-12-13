@@ -668,6 +668,8 @@
     <string name="file_stale">The file changed since you opened it, perhaps by the agent. Reload it to see the change; your edits here would be lost.</string>
     <string name="file_outside">Outside the thread’s folder · View only</string>
     <string name="reload">Reload</string>
+    <string name="browser_mute">Mute</string>
+    <string name="browser_unmute">Unmute</string>
     <string name="stop_editing_title">Stop editing without saving your changes?</string>
     <string name="discard_changes">Discard Changes</string>
     <string name="reload_title">Reload and lose your changes?</string>

@@ -51,6 +51,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Autorenew
@@ -203,7 +205,7 @@ internal fun BrowserScreen(app: YokeApp, vm: Conversation, onClose: () -> Unit) 
     LaunchedEffect(session) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { session.follow() } }
     // What the picture is asked for with: a new one of these starts the stream again. Settled first: a resize
     // mid-rotation would restart the picture each step.
-    LaunchedEffect(session.pageId, area, desktop, session.acts) {
+    LaunchedEffect(session.pageId, area, desktop, session.acts, session.sound) {
         delay(300)
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { session.watch(area.width, area.height, density, desktop) }
     }
@@ -216,6 +218,8 @@ internal fun BrowserScreen(app: YokeApp, vm: Conversation, onClose: () -> Unit) 
         onDispose {
             catcher.lower()
             session.editing = false
+            // The page is not heard once its picture is gone.
+            session.sound(false)
         }
     }
     BackHandler { if (typing) typing = false else onClose() }
@@ -504,6 +508,10 @@ private fun AddressPill(session: BrowserSession, onType: () -> Unit) {
             if (session.navigating) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) }
             } else {
+                // A watcher hears the page too.
+                IconButton(onClick = { session.sound(!session.sound) }) {
+                    if (session.sound) Icon(Icons.AutoMirrored.Outlined.VolumeUp, stringResource(R.string.browser_mute)) else Icon(Icons.AutoMirrored.Outlined.VolumeOff, stringResource(R.string.browser_unmute))
+                }
                 IconButton(enabled = session.acts, onClick = { session.go(action = "reload") }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.reload)) }
             }
         }

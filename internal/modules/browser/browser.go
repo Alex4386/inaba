@@ -205,6 +205,8 @@ type service struct {
 	stopped bool
 	// casts are the pages being watched, by page id: one screencast each, however many watch.
 	casts map[string]*cast
+	// listens are the pages being listened to, by page id: one capture of its sound each, however many listen.
+	listens map[string]*listening
 	// listed rings when any browser's pages or control change, or one starts or stops: WatchBrowser waits on it.
 	listed bell
 
@@ -229,7 +231,7 @@ func newService(threads module.Threads, events module.Events, dataDir module.Dat
 	}
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
-	return &service{threads: threads, events: events, db: store.DB, settings: settings, keyOf: map[string]string{}, dir: dir, token: hex.EncodeToString(b), browsers: map[string]*instance{}, starting: map[string]chan struct{}{}, casts: map[string]*cast{}, done: make(chan struct{})}, nil
+	return &service{threads: threads, events: events, db: store.DB, settings: settings, keyOf: map[string]string{}, dir: dir, token: hex.EncodeToString(b), browsers: map[string]*instance{}, starting: map[string]chan struct{}{}, casts: map[string]*cast{}, listens: map[string]*listening{}, done: make(chan struct{})}, nil
 }
 
 func (s *service) start() error {
@@ -425,7 +427,9 @@ func (s *service) launch(p plan) (*instance, error) {
 	defer cancel()
 	l := withFlags(launcher.New().Context(ctx).Bin(bin).Headless(true).
 		UserDataDir(profile).
-		Set("window-size", windowSize), p.flags)
+		Set("window-size", windowSize).
+		// A page's sound is captured from the tab it plays in (audio.go), with no one there to accept the capture.
+		Set("auto-accept-this-tab-capture"), p.flags)
 	u, err := l.Launch()
 	if err != nil {
 		l.Kill()

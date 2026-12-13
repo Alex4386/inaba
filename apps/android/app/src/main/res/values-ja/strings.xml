@@ -653,6 +653,8 @@
     <string name="file_stale">開いてからファイルが変更されました（エージェントによるものかもしれません）。再読み込みすると変更が表示されますが、ここでの編集は失われます。</string>
     <string name="file_outside">スレッドのフォルダの外 · 表示のみ</string>
     <string name="reload">再読み込み</string>
+    <string name="browser_mute">消音</string>
+    <string name="browser_unmute">消音解除</string>
     <string name="stop_editing_title">変更を保存せずに編集を終了しますか？</string>
     <string name="discard_changes">変更を破棄</string>
     <string name="reload_title">再読み込みして変更を破棄しますか？</string>

@@ -640,6 +640,8 @@ export const ko: Record<MessageKey, string> = {
   "browser.back": "뒤로",
   "browser.forward": "앞으로",
   "browser.reload": "새로고침",
+  "browser.mute": "음소거",
+  "browser.unmute": "음소거 해제",
   "browser.address": "주소",
   "browser.agentUsing": "에이전트가 사용 중입니다",
   "browser.youHaveControl": "내가 제어 중입니다. 에이전트는 기다립니다",

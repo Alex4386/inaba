@@ -41,7 +41,7 @@ struct BrowserPane: View {
 
     /// What the picture is asked for with: a new one of these starts the stream again.
     private struct Watch: Equatable {
-        let page: String, area: CGSize, desktop: Bool, acts: Bool
+        let page: String, area: CGSize, desktop: Bool, acts: Bool, sound: Bool
     }
 
     var body: some View {
@@ -90,12 +90,13 @@ struct BrowserPane: View {
         .onChange(of: listed) { Task { await session.refresh() } }
         // A finger dragging down the page scrolls it, rather than closing the sheet it is in; Close closes it.
         .interactiveDismissDisabled()
+        .onDisappear { session.hear(false) }
         .task {
             session.driving = driving
             await session.follow()
         }
         // Settled first: a resize mid-drag would restart the picture each step.
-        .task(id: Watch(page: session.pageID, area: area, desktop: desktop, acts: session.acts)) {
+        .task(id: Watch(page: session.pageID, area: area, desktop: desktop, acts: session.acts, sound: session.sound)) {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             await session.watch(area: area, scale: displayScale, desktop: desktop)
@@ -248,6 +249,10 @@ struct BrowserPane: View {
     private var pageMenu: some View {
         Menu {
             Toggle(isOn: $desktop) { Label("View as Desktop", systemImage: "desktopcomputer") }
+            // A watcher hears the page too.
+            Button(session.sound ? "Mute Tab" : "Unmute Tab", systemImage: session.sound ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+                session.hear(!session.sound)
+            }
             // For typing into a field the page focused by itself, or after the keyboard was put away. Raised by hand, it
             // stays up until put away: a tap outside a field does not take it down.
             Button("Show Keyboard", systemImage: "keyboard") { session.raiseKeyboard() }
@@ -323,6 +328,9 @@ final class BrowserSession {
     private(set) var canGoForward: Bool?
     private(set) var handing = false
     var driving = false
+    /// The page's sound is played, off until turned on.
+    private(set) var sound = false
+    @ObservationIgnored private var player: PagePlayer?
 
     var agentHas: Bool { control == .agent }
     /// Clicks, keys, navigation and the window's size go to the page: while the agent has it, it would refuse them,
@@ -387,7 +395,7 @@ final class BrowserSession {
         defer { dropped = false }
         while !Task.isCancelled {
             var req = Inaba_V1_WatchPageRequest()
-            (req.threadID, req.pageID, req.maxWidth) = (threadID, page, UInt32(area.width * scale))
+            (req.threadID, req.pageID, req.maxWidth, req.audio) = (threadID, page, UInt32(area.width * scale), sound)
             // A watcher leaves the window at the driver's size, and everyone leaves it at the agent's while it works.
             if acts { (req.windowWidth, req.windowHeight) = (UInt32(window.width), UInt32(window.height)) }
             let stream = browser.watchPage()
@@ -400,7 +408,13 @@ final class BrowserSession {
                 try stream.send(req)
                 for await result in stream.results() {
                     guard case .message(let frame) = result else { continue }
-                    (heard, dropped, wait) = (.now, false, 1)
+                    heard = .now
+                    // Sound comes many times a second, and says nothing new of the rest.
+                    if frame.hasAudio {
+                        player?.play(frame.audio)
+                        continue
+                    }
+                    (dropped, wait) = (false, 1)
                     take(frame)
                 }
             } catch {}
@@ -413,6 +427,14 @@ final class BrowserSession {
             await refresh()
             if pageID != page { return }
         }
+    }
+
+    /// Plays the page's sound, or stops it; the picture's stream is made again to ask for it, or not.
+    func hear(_ on: Bool) {
+        guard on != sound else { return }
+        player?.stop()
+        player = on ? PagePlayer() : nil
+        sound = on
     }
 
     private func take(_ frame: Inaba_V1_PageFrame) {

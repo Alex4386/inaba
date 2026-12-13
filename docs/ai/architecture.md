@@ -119,6 +119,10 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   their own for viewers that did not ask, when they share a capture that sends it apart. The browser's screencast has no
   pointer: `internal/modules/browser/shape.go` looks up the CSS cursor where the mouse last went, as a keyword in
   `PageFrame.cursor`. Clients show it with `web/src/lib/cursor.ts`, `PointerShape.swift` and `DesktopRules.pointerType`.
+  Nor has it sound: for a viewer that asks (`WatchPageRequest.audio`), `internal/modules/browser/audio.go` has the page
+  capture its own tab (`getDisplayMedia`, preferCurrentTab, accepted by the launch flag `--auto-accept-this-tab-capture`)
+  in an isolated world, again after each navigation, and hand 48 kHz 16-bit PCM over a binding only that world has, sent
+  as `PageFrame.audio` (nothing while silent). Only a secure context can (https, localhost): plain http stays silent.
   On a touch screen the picture can be used as a trackpad (a per-device switch): the pointer math and how taps, drags and
   two fingers are read are `internal/rules.Trackpad`, reached through libinaba (`inaba_trackpad_*`) by iOS and Android;
   the web's copy, `web/src/lib/trackpad.ts`, is tested against the Go tests' `internal/rules/testdata/trackpad.json`.

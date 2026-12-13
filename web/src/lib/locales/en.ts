@@ -638,6 +638,8 @@ export const en = {
   "browser.back": "Back",
   "browser.forward": "Forward",
   "browser.reload": "Reload",
+  "browser.mute": "Mute",
+  "browser.unmute": "Unmute",
   "browser.address": "Address",
   "browser.agentUsing": "The agent is using this browser",
   "browser.youHaveControl": "You have control; the agent waits",

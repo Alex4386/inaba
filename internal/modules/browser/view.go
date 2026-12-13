@@ -127,10 +127,22 @@ func (s *service) WatchPage(ctx context.Context, req *inabav1.WatchPageRequest, 
 	// The picture, shared with whoever else watches this page.
 	frames, ended, leave, failed := s.watch(in, p)
 	defer leave()
+	// Its sound, for a viewer that plays it; a nil channel, never ready, for one that does not.
+	var sound <-chan *inabav1.PageAudio
+	if req.Audio {
+		var quiet func()
+		sound, quiet = s.listen(p)
+		defer quiet()
+	}
 	for {
 		select {
 		case f := <-frames:
 			if err := send(f); err != nil {
+				return err
+			}
+		case a := <-sound:
+			// As a frame of who has the browser, which a viewer reads any frame without a picture as.
+			if err := send(&inabav1.PageFrame{PageId: pageID, Control: in.controlNow(), AgentCursor: in.cursorOf(pageID), Dialog: in.dialogOf(pageID), Cursor: in.shapeOf(pageID), Audio: a}); err != nil {
 				return err
 			}
 		case <-ended:

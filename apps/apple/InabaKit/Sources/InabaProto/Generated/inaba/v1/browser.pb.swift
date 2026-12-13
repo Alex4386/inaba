@@ -334,85 +334,138 @@ public struct Inaba_V1_WatchPageRequest: Sendable {
 
   public var windowHeight: UInt32 = 0
 
+  /// Also send the page's sound (PageFrame.audio), for a viewer that plays it.
+  public var audio: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 }
 
-public struct Inaba_V1_PageFrame: Sendable {
+public struct Inaba_V1_PageFrame: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var pageID: String = String()
+  public var pageID: String {
+    get {return _storage._pageID}
+    set {_uniqueStorage()._pageID = newValue}
+  }
 
-  public var jpeg: Data = Data()
+  public var jpeg: Data {
+    get {return _storage._jpeg}
+    set {_uniqueStorage()._jpeg = newValue}
+  }
 
   /// The page's viewport in CSS pixels, which input coordinates are in.
-  public var viewportWidth: Double = 0
+  public var viewportWidth: Double {
+    get {return _storage._viewportWidth}
+    set {_uniqueStorage()._viewportWidth = newValue}
+  }
 
-  public var viewportHeight: Double = 0
+  public var viewportHeight: Double {
+    get {return _storage._viewportHeight}
+    set {_uniqueStorage()._viewportHeight = newValue}
+  }
 
-  public var url: String = String()
+  public var url: String {
+    get {return _storage._url}
+    set {_uniqueStorage()._url = newValue}
+  }
 
-  public var title: String = String()
+  public var title: String {
+    get {return _storage._title}
+    set {_uniqueStorage()._title = newValue}
+  }
 
   /// Who has the browser now. A frame without jpeg only says this or agent_cursor changed.
-  public var control: Inaba_V1_BrowserControl = .unspecified
+  public var control: Inaba_V1_BrowserControl {
+    get {return _storage._control}
+    set {_uniqueStorage()._control = newValue}
+  }
 
   /// Where the agent last put the mouse on this page, for a viewer to see it act; unset until it has.
   public var agentCursor: Inaba_V1_AgentCursor {
-    get {return _agentCursor ?? Inaba_V1_AgentCursor()}
-    set {_agentCursor = newValue}
+    get {return _storage._agentCursor ?? Inaba_V1_AgentCursor()}
+    set {_uniqueStorage()._agentCursor = newValue}
   }
   /// Returns true if `agentCursor` has been explicitly set.
-  public var hasAgentCursor: Bool {return self._agentCursor != nil}
+  public var hasAgentCursor: Bool {return _storage._agentCursor != nil}
   /// Clears the value of `agentCursor`. Subsequent reads from it will return its default value.
-  public mutating func clearAgentCursor() {self._agentCursor = nil}
+  public mutating func clearAgentCursor() {_uniqueStorage()._agentCursor = nil}
 
   /// The dialog the page shows and waits on, as of this frame; unset when there is none.
   public var dialog: Inaba_V1_PageDialog {
-    get {return _dialog ?? Inaba_V1_PageDialog()}
-    set {_dialog = newValue}
+    get {return _storage._dialog ?? Inaba_V1_PageDialog()}
+    set {_uniqueStorage()._dialog = newValue}
   }
   /// Returns true if `dialog` has been explicitly set.
-  public var hasDialog: Bool {return self._dialog != nil}
+  public var hasDialog: Bool {return _storage._dialog != nil}
   /// Clears the value of `dialog`. Subsequent reads from it will return its default value.
-  public mutating func clearDialog() {self._dialog = nil}
+  public mutating func clearDialog() {_uniqueStorage()._dialog = nil}
 
   /// Whether the page has history to go back or forward to, for a viewer's back and forward buttons; unset from a
   /// host before these, which says nothing either way.
   public var canGoBack: Bool {
-    get {return _canGoBack ?? false}
-    set {_canGoBack = newValue}
+    get {return _storage._canGoBack ?? false}
+    set {_uniqueStorage()._canGoBack = newValue}
   }
   /// Returns true if `canGoBack` has been explicitly set.
-  public var hasCanGoBack: Bool {return self._canGoBack != nil}
+  public var hasCanGoBack: Bool {return _storage._canGoBack != nil}
   /// Clears the value of `canGoBack`. Subsequent reads from it will return its default value.
-  public mutating func clearCanGoBack() {self._canGoBack = nil}
+  public mutating func clearCanGoBack() {_uniqueStorage()._canGoBack = nil}
 
   public var canGoForward: Bool {
-    get {return _canGoForward ?? false}
-    set {_canGoForward = newValue}
+    get {return _storage._canGoForward ?? false}
+    set {_uniqueStorage()._canGoForward = newValue}
   }
   /// Returns true if `canGoForward` has been explicitly set.
-  public var hasCanGoForward: Bool {return self._canGoForward != nil}
+  public var hasCanGoForward: Bool {return _storage._canGoForward != nil}
   /// Clears the value of `canGoForward`. Subsequent reads from it will return its default value.
-  public mutating func clearCanGoForward() {self._canGoForward = nil}
+  public mutating func clearCanGoForward() {_uniqueStorage()._canGoForward = nil}
 
   /// The pointer's shape where the mouse last went on the page, the person's or the agent's, as a CSS cursor keyword
   /// (default, text, pointer, ...), for a viewer to show; empty from a host before it, or before the mouse went there.
   /// A page's own cursor image (url()) is shown as the keyword it falls back to.
-  public var cursor: String = String()
+  public var cursor: String {
+    get {return _storage._cursor}
+    set {_uniqueStorage()._cursor = newValue}
+  }
+
+  /// The page's sound since the last, to a viewer that asked for it (WatchPageRequest.audio); unset in a frame of the
+  /// picture or of who has the browser. None comes while the page is silent.
+  public var audio: Inaba_V1_PageAudio {
+    get {return _storage._audio ?? Inaba_V1_PageAudio()}
+    set {_uniqueStorage()._audio = newValue}
+  }
+  /// Returns true if `audio` has been explicitly set.
+  public var hasAudio: Bool {return _storage._audio != nil}
+  /// Clears the value of `audio`. Subsequent reads from it will return its default value.
+  public mutating func clearAudio() {_uniqueStorage()._audio = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _agentCursor: Inaba_V1_AgentCursor? = nil
-  fileprivate var _dialog: Inaba_V1_PageDialog? = nil
-  fileprivate var _canGoBack: Bool? = nil
-  fileprivate var _canGoForward: Bool? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// A stretch of a page's sound, to play right after the last one.
+public struct Inaba_V1_PageAudio: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// 16-bit signed little-endian samples, the channels interleaved.
+  public var pcm: Data = Data()
+
+  public var sampleRate: UInt32 = 0
+
+  public var channels: UInt32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 /// A page's own dialog, which a headless browser cannot show: the viewer shows it instead.
@@ -1075,7 +1128,7 @@ extension Inaba_V1_CloseBrowserResponse: SwiftProtobuf.Message, SwiftProtobuf._M
 
 extension Inaba_V1_WatchPageRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WatchPageRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{3}page_id\0\u{3}max_width\0\u{3}max_height\0\u{3}window_width\0\u{3}window_height\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{3}page_id\0\u{3}max_width\0\u{3}max_height\0\u{3}window_width\0\u{3}window_height\0\u{1}audio\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1089,6 +1142,7 @@ extension Inaba_V1_WatchPageRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case 4: try { try decoder.decodeSingularUInt32Field(value: &self.maxHeight) }()
       case 5: try { try decoder.decodeSingularUInt32Field(value: &self.windowWidth) }()
       case 6: try { try decoder.decodeSingularUInt32Field(value: &self.windowHeight) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.audio) }()
       default: break
       }
     }
@@ -1113,6 +1167,9 @@ extension Inaba_V1_WatchPageRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if self.windowHeight != 0 {
       try visitor.visitSingularUInt32Field(value: self.windowHeight, fieldNumber: 6)
     }
+    if self.audio != false {
+      try visitor.visitSingularBoolField(value: self.audio, fieldNumber: 7)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1123,6 +1180,7 @@ extension Inaba_V1_WatchPageRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.maxHeight != rhs.maxHeight {return false}
     if lhs.windowWidth != rhs.windowWidth {return false}
     if lhs.windowHeight != rhs.windowHeight {return false}
+    if lhs.audio != rhs.audio {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1130,7 +1188,161 @@ extension Inaba_V1_WatchPageRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 extension Inaba_V1_PageFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PageFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}page_id\0\u{1}jpeg\0\u{3}viewport_width\0\u{3}viewport_height\0\u{1}url\0\u{1}title\0\u{1}control\0\u{3}agent_cursor\0\u{1}dialog\0\u{3}can_go_back\0\u{3}can_go_forward\0\u{1}cursor\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}page_id\0\u{1}jpeg\0\u{3}viewport_width\0\u{3}viewport_height\0\u{1}url\0\u{1}title\0\u{1}control\0\u{3}agent_cursor\0\u{1}dialog\0\u{3}can_go_back\0\u{3}can_go_forward\0\u{1}cursor\0\u{1}audio\0")
+
+  fileprivate class _StorageClass {
+    var _pageID: String = String()
+    var _jpeg: Data = Data()
+    var _viewportWidth: Double = 0
+    var _viewportHeight: Double = 0
+    var _url: String = String()
+    var _title: String = String()
+    var _control: Inaba_V1_BrowserControl = .unspecified
+    var _agentCursor: Inaba_V1_AgentCursor? = nil
+    var _dialog: Inaba_V1_PageDialog? = nil
+    var _canGoBack: Bool? = nil
+    var _canGoForward: Bool? = nil
+    var _cursor: String = String()
+    var _audio: Inaba_V1_PageAudio? = nil
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _pageID = source._pageID
+      _jpeg = source._jpeg
+      _viewportWidth = source._viewportWidth
+      _viewportHeight = source._viewportHeight
+      _url = source._url
+      _title = source._title
+      _control = source._control
+      _agentCursor = source._agentCursor
+      _dialog = source._dialog
+      _canGoBack = source._canGoBack
+      _canGoForward = source._canGoForward
+      _cursor = source._cursor
+      _audio = source._audio
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._pageID) }()
+        case 2: try { try decoder.decodeSingularBytesField(value: &_storage._jpeg) }()
+        case 3: try { try decoder.decodeSingularDoubleField(value: &_storage._viewportWidth) }()
+        case 4: try { try decoder.decodeSingularDoubleField(value: &_storage._viewportHeight) }()
+        case 5: try { try decoder.decodeSingularStringField(value: &_storage._url) }()
+        case 6: try { try decoder.decodeSingularStringField(value: &_storage._title) }()
+        case 7: try { try decoder.decodeSingularEnumField(value: &_storage._control) }()
+        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._agentCursor) }()
+        case 9: try { try decoder.decodeSingularMessageField(value: &_storage._dialog) }()
+        case 10: try { try decoder.decodeSingularBoolField(value: &_storage._canGoBack) }()
+        case 11: try { try decoder.decodeSingularBoolField(value: &_storage._canGoForward) }()
+        case 12: try { try decoder.decodeSingularStringField(value: &_storage._cursor) }()
+        case 13: try { try decoder.decodeSingularMessageField(value: &_storage._audio) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._pageID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._pageID, fieldNumber: 1)
+      }
+      if !_storage._jpeg.isEmpty {
+        try visitor.visitSingularBytesField(value: _storage._jpeg, fieldNumber: 2)
+      }
+      if _storage._viewportWidth.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._viewportWidth, fieldNumber: 3)
+      }
+      if _storage._viewportHeight.bitPattern != 0 {
+        try visitor.visitSingularDoubleField(value: _storage._viewportHeight, fieldNumber: 4)
+      }
+      if !_storage._url.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._url, fieldNumber: 5)
+      }
+      if !_storage._title.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._title, fieldNumber: 6)
+      }
+      if _storage._control != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._control, fieldNumber: 7)
+      }
+      try { if let v = _storage._agentCursor {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+      } }()
+      try { if let v = _storage._dialog {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+      } }()
+      try { if let v = _storage._canGoBack {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 10)
+      } }()
+      try { if let v = _storage._canGoForward {
+        try visitor.visitSingularBoolField(value: v, fieldNumber: 11)
+      } }()
+      if !_storage._cursor.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._cursor, fieldNumber: 12)
+      }
+      try { if let v = _storage._audio {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
+      } }()
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_PageFrame, rhs: Inaba_V1_PageFrame) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._pageID != rhs_storage._pageID {return false}
+        if _storage._jpeg != rhs_storage._jpeg {return false}
+        if _storage._viewportWidth != rhs_storage._viewportWidth {return false}
+        if _storage._viewportHeight != rhs_storage._viewportHeight {return false}
+        if _storage._url != rhs_storage._url {return false}
+        if _storage._title != rhs_storage._title {return false}
+        if _storage._control != rhs_storage._control {return false}
+        if _storage._agentCursor != rhs_storage._agentCursor {return false}
+        if _storage._dialog != rhs_storage._dialog {return false}
+        if _storage._canGoBack != rhs_storage._canGoBack {return false}
+        if _storage._canGoForward != rhs_storage._canGoForward {return false}
+        if _storage._cursor != rhs_storage._cursor {return false}
+        if _storage._audio != rhs_storage._audio {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_PageAudio: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PageAudio"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}pcm\0\u{3}sample_rate\0\u{1}channels\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1138,80 +1350,31 @@ extension Inaba_V1_PageFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.pageID) }()
-      case 2: try { try decoder.decodeSingularBytesField(value: &self.jpeg) }()
-      case 3: try { try decoder.decodeSingularDoubleField(value: &self.viewportWidth) }()
-      case 4: try { try decoder.decodeSingularDoubleField(value: &self.viewportHeight) }()
-      case 5: try { try decoder.decodeSingularStringField(value: &self.url) }()
-      case 6: try { try decoder.decodeSingularStringField(value: &self.title) }()
-      case 7: try { try decoder.decodeSingularEnumField(value: &self.control) }()
-      case 8: try { try decoder.decodeSingularMessageField(value: &self._agentCursor) }()
-      case 9: try { try decoder.decodeSingularMessageField(value: &self._dialog) }()
-      case 10: try { try decoder.decodeSingularBoolField(value: &self._canGoBack) }()
-      case 11: try { try decoder.decodeSingularBoolField(value: &self._canGoForward) }()
-      case 12: try { try decoder.decodeSingularStringField(value: &self.cursor) }()
+      case 1: try { try decoder.decodeSingularBytesField(value: &self.pcm) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.sampleRate) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.channels) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.pageID.isEmpty {
-      try visitor.visitSingularStringField(value: self.pageID, fieldNumber: 1)
+    if !self.pcm.isEmpty {
+      try visitor.visitSingularBytesField(value: self.pcm, fieldNumber: 1)
     }
-    if !self.jpeg.isEmpty {
-      try visitor.visitSingularBytesField(value: self.jpeg, fieldNumber: 2)
+    if self.sampleRate != 0 {
+      try visitor.visitSingularUInt32Field(value: self.sampleRate, fieldNumber: 2)
     }
-    if self.viewportWidth.bitPattern != 0 {
-      try visitor.visitSingularDoubleField(value: self.viewportWidth, fieldNumber: 3)
-    }
-    if self.viewportHeight.bitPattern != 0 {
-      try visitor.visitSingularDoubleField(value: self.viewportHeight, fieldNumber: 4)
-    }
-    if !self.url.isEmpty {
-      try visitor.visitSingularStringField(value: self.url, fieldNumber: 5)
-    }
-    if !self.title.isEmpty {
-      try visitor.visitSingularStringField(value: self.title, fieldNumber: 6)
-    }
-    if self.control != .unspecified {
-      try visitor.visitSingularEnumField(value: self.control, fieldNumber: 7)
-    }
-    try { if let v = self._agentCursor {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
-    } }()
-    try { if let v = self._dialog {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
-    } }()
-    try { if let v = self._canGoBack {
-      try visitor.visitSingularBoolField(value: v, fieldNumber: 10)
-    } }()
-    try { if let v = self._canGoForward {
-      try visitor.visitSingularBoolField(value: v, fieldNumber: 11)
-    } }()
-    if !self.cursor.isEmpty {
-      try visitor.visitSingularStringField(value: self.cursor, fieldNumber: 12)
+    if self.channels != 0 {
+      try visitor.visitSingularUInt32Field(value: self.channels, fieldNumber: 3)
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
-  public static func ==(lhs: Inaba_V1_PageFrame, rhs: Inaba_V1_PageFrame) -> Bool {
-    if lhs.pageID != rhs.pageID {return false}
-    if lhs.jpeg != rhs.jpeg {return false}
-    if lhs.viewportWidth != rhs.viewportWidth {return false}
-    if lhs.viewportHeight != rhs.viewportHeight {return false}
-    if lhs.url != rhs.url {return false}
-    if lhs.title != rhs.title {return false}
-    if lhs.control != rhs.control {return false}
-    if lhs._agentCursor != rhs._agentCursor {return false}
-    if lhs._dialog != rhs._dialog {return false}
-    if lhs._canGoBack != rhs._canGoBack {return false}
-    if lhs._canGoForward != rhs._canGoForward {return false}
-    if lhs.cursor != rhs.cursor {return false}
+  public static func ==(lhs: Inaba_V1_PageAudio, rhs: Inaba_V1_PageAudio) -> Bool {
+    if lhs.pcm != rhs.pcm {return false}
+    if lhs.sampleRate != rhs.sampleRate {return false}
+    if lhs.channels != rhs.channels {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -636,6 +636,8 @@ export const ja: Record<MessageKey, string> = {
   "browser.back": "戻る",
   "browser.forward": "進む",
   "browser.reload": "再読み込み",
+  "browser.mute": "消音",
+  "browser.unmute": "消音解除",
   "browser.address": "アドレス",
   "browser.agentUsing": "エージェントが使用中です",
   "browser.youHaveControl": "操作権を取得しました。エージェントは待機します",

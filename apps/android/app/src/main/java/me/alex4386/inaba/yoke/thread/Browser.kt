@@ -204,6 +204,19 @@ class BrowserSession(
     var handing by mutableStateOf(false)
         private set
 
+    /** The page's sound is played: off until turned on, for watchers as well as the driver. */
+    var sound by mutableStateOf(false)
+        private set
+    private var player: PcmPlayer? = null
+
+    /** Turns the page's sound on or off; the picture's stream starts again, asking for it or not. */
+    fun sound(on: Boolean) {
+        if (on == sound) return
+        player?.close()
+        player = if (on) PcmPlayer(scope) else null
+        sound = on
+    }
+
     /** This app holds the thread's driver seat: the window takes its size, and its hands are on the page. Others watch. */
     var driving by mutableStateOf(false)
 
@@ -301,7 +314,7 @@ class BrowserSession(
         var wait = 1000L
         try {
             while (true) {
-                val req = Browser.WatchPageRequest.newBuilder().setThreadId(threadId).setPageId(page).setMaxWidth(width).apply {
+                val req = Browser.WatchPageRequest.newBuilder().setThreadId(threadId).setPageId(page).setMaxWidth(width).setAudio(sound).apply {
                     // A watcher leaves the window at the driver's size, and everyone leaves it at the agent's while it works.
                     if (acts) {
                         if (desktop) setWindowWidth(1280).setWindowHeight(800) else setWindowWidth((width / density).toInt()).setWindowHeight((height / density).toInt())
@@ -315,7 +328,8 @@ class BrowserSession(
                         val frame = withTimeoutOrNull(15_000) { frames.receiveCatching() }?.getOrNull() ?: break
                         dropped = false
                         wait = 1000
-                        take(frame)
+                        // Sound comes many times a second, and says nothing new of the rest.
+                        if (frame.hasAudio()) player?.play(frame.audio) else take(frame)
                     }
                 } catch (e: CancellationException) {
                     throw e

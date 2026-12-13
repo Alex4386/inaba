@@ -26,6 +26,8 @@ import {
   RotateCwIcon,
   SquareMenuIcon,
   TextCursorIcon,
+  Volume2Icon,
+  VolumeXIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from "lucide-react";
@@ -38,6 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { type AgentCursor, BrowserControl, type BrowserPage, type BrowserState, type PageDialog } from "@/gen/inaba/v1/browser_pb";
 import { errorText, showError } from "@/lib/errors";
+import { PcmPlayer } from "./pcm";
 import { usePageShown } from "@/hooks/use-in-sight";
 import { useI18n } from "@/lib/i18n";
 import { type Heard, modifierBits, translator } from "./ime";
@@ -163,6 +166,15 @@ export function BrowserPanel({
   // The page's own dialog, which the headless browser cannot show: answered here instead.
   const [dialog, setDialog] = useState<PageDialog>();
   const [handing, setHanding] = useState(false);
+  // The page's sound, off until turned on: a click is what lets a browser play it.
+  const player = useRef<PcmPlayer>(undefined);
+  const [sound, setSound] = useState(false);
+  const toggleSound = () => {
+    player.current?.close();
+    player.current = sound ? undefined : new PcmPlayer();
+    setSound(!sound);
+  };
+  useEffect(() => () => player.current?.close(), []);
   const hand = (to: BrowserControl) => {
     setHanding(true);
     link.browser
@@ -274,11 +286,16 @@ export function BrowserPanel({
         try {
           const stream = link.browser.watchPage(
             // A watcher leaves the window at the driver's size, and everyone leaves it at the agent's while it works.
-            { threadId, pageId, windowWidth: driving && !locked ? size.width : 0, windowHeight: driving && !locked ? size.height : 0, maxWidth: Math.round(area.width * devicePixelRatio) },
+            { threadId, pageId, windowWidth: driving && !locked ? size.width : 0, windowHeight: driving && !locked ? size.height : 0, maxWidth: Math.round(area.width * devicePixelRatio), audio: sound },
             { signal: guard.signal },
           );
           for await (const frame of stream) {
             guard.heard();
+            // Sound comes many times a second, and says nothing new of the rest.
+            if (frame.audio) {
+              player.current?.play(frame.audio);
+              continue;
+            }
             setDropped(false);
             setControl(frame.control);
             setAgentCursor(frame.agentCursor);
@@ -311,7 +328,7 @@ export function BrowserPanel({
       if (shown) URL.revokeObjectURL(shown);
       setDropped(false);
     };
-  }, [link, threadId, pageId, refresh, fit, area, driving, locked, attempt, setDropped, pageShown]);
+  }, [link, threadId, pageId, refresh, fit, area, driving, locked, attempt, setDropped, pageShown, sound]);
 
   // On a touch screen the catcher raises no keyboard (inputMode none) until the host says a click left a text field
   // focused on the page, so a tap elsewhere does not cover the page with one.
@@ -503,6 +520,10 @@ export function BrowserPanel({
           />
         </form>
         </fieldset>
+        {/* A watcher hears the page too. */}
+        <Button size="icon-sm" variant="ghost" aria-label={t(sound ? "browser.mute" : "browser.unmute")} title={t(sound ? "browser.mute" : "browser.unmute")} aria-pressed={sound} onClick={toggleSound}>
+          {sound ? <Volume2Icon /> : <VolumeXIcon />}
+        </Button>
         {/* How the page is shown, out of the way of the address: more ways go here as they come. Past the
             fieldset: a page's developer tools are opened while the agent has the browser too. */}
         <DropdownMenu>

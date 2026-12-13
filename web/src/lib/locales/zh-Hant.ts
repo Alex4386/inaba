@@ -636,6 +636,8 @@ export const zhHant: Record<MessageKey, string> = {
   "browser.back": "上一頁",
   "browser.forward": "下一頁",
   "browser.reload": "重新載入",
+  "browser.mute": "靜音",
+  "browser.unmute": "取消靜音",
   "browser.address": "網址",
   "browser.agentUsing": "代理程式正在使用此瀏覽器",
   "browser.youHaveControl": "你已取得控制權，代理程式正在等待",
