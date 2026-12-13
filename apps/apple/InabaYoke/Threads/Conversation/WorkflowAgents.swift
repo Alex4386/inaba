@@ -131,8 +131,7 @@ struct AgentTranscript: View {
                     ForEach(Array((steps ?? []).enumerated()), id: \.offset) { i, s in
                         switch s.kind {
                         case "prompt":
-                            Text(verbatim: s.text).font(.caption).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                                .background(.fill.tertiary, in: .rect(cornerRadius: 8))
+                            AgentPrompt(text: s.text)
                         case "tool":
                             ToolRow(tool: .init(id: String(i), title: s.input.isEmpty ? s.tool : "\(s.tool): \(s.input)", kind: "", status: s.failed ? "failed" : "", input: "", output: s.output, agents: []))
                         default:
@@ -195,6 +194,49 @@ struct AgentTranscript: View {
             if older { return }
             try? await Task.sleep(for: .seconds(wait))
             wait = min(wait * 2, 30)
+        }
+    }
+}
+
+/// What a workflow agent was asked: six lines until tapped. One too long to show whole here opens in a sheet of its
+/// own: a workflow can paste earlier agents' findings into it, hundreds of thousands of characters, which as one Text
+/// is drawn blank, and would be scrolled past to reach what the agent did.
+struct AgentPrompt: View {
+    let text: String
+    @State private var open = false
+    @State private var full = false
+
+    var body: some View {
+        let long = text.utf16.count > 4000
+        Button { if long { full = true } else { open.toggle() } } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                // Six lines of a long text are in its start; the rest is not laid out to be cut.
+                Text(verbatim: open ? text : String(text.prefix(2000))).lineLimit(open ? nil : 6)
+                if long { Text("Show All").foregroundStyle(.tint) }
+            }
+            .font(.caption)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.fill.tertiary, in: .rect(cornerRadius: 8))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(open ? Text("Shows less") : Text("Shows all of it"))
+        .sheet(isPresented: $full) { AgentPromptSheet(text: text) }
+    }
+}
+
+/// An agent's whole prompt, to read and select.
+private struct AgentPromptSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let text: String
+
+    var body: some View {
+        NavigationStack {
+            SelectableText(text: text)
+                .navigationTitle("Instructions")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .close) { CloseButton { dismiss() } } }
         }
     }
 }

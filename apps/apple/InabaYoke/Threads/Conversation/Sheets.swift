@@ -36,9 +36,11 @@ struct SelectTextSheet: View {
     }
 }
 
+/// Text to read and select, a UITextView, which draws only what is on screen, so a very long text shows.
 struct SelectableText: UIViewRepresentable {
     let text: String
-    let quote: (String) -> Void
+    /// Offered in the edit menu as Quote; nil for text that is not quoted into the composer.
+    var quote: ((String) -> Void)?
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
@@ -59,13 +61,13 @@ struct SelectableText: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(quote: quote) }
 
     final class Coordinator: NSObject, UITextViewDelegate {
-        var quote: (String) -> Void
-        init(quote: @escaping (String) -> Void) { self.quote = quote }
+        var quote: ((String) -> Void)?
+        init(quote: ((String) -> Void)?) { self.quote = quote }
 
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
-            guard range.length > 0, let r = Range(range, in: textView.text) else { return nil }
+            guard quote != nil, range.length > 0, let r = Range(range, in: textView.text) else { return nil }
             let selected = String(textView.text[r])
-            let action = UIAction(title: String(localized: "Quote"), image: UIImage(systemName: "text.quote")) { [weak self] _ in self?.quote(selected) }
+            let action = UIAction(title: String(localized: "Quote"), image: UIImage(systemName: "text.quote")) { [weak self] _ in self?.quote?(selected) }
             return UIMenu(children: [action] + suggestedActions)
         }
     }
