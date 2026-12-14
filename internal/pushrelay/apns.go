@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/sideshow/apns2"
@@ -17,8 +18,17 @@ type apnsPush func(ctx context.Context, n *apns2.Notification, sandbox bool) (*a
 
 // apnsDeliver delivers to the iOS app, topic being its bundle id, or to the watch app, topic+".watch". What APNs carries is a stand-in
 // alert and the sealed notification; the app's notification extension opens it and shows the real one.
+// A "voip:" handle's app is rung instead, as a PushKit call to its own bundle id's ".voip" topic.
 func apnsDeliver(topic string, send apnsPush) deliver {
 	return func(ctx context.Context, d device, in push.RelayRequest) (bool, error) {
+		if id, ok := strings.CutPrefix(d.App, "voip:"); ok {
+			// A call: PushKit wakes the app, which must report it to CallKit at once. No alert, the sealed
+			// call alone. Now or never at high priority, whatever was asked: a call rung late is worse than none.
+			payload, _ := json.Marshal(map[string]any{"s": in.Sealed})
+			n := &apns2.Notification{DeviceToken: d.Token, Topic: id + ".voip", Payload: payload, PushType: apns2.PushTypeVOIP,
+				Priority: apns2.PriorityHigh, Expiration: time.Now()}
+			return apnsResult(send(ctx, n, d.Sandbox))
+		}
 		payload, _ := json.Marshal(map[string]any{
 			// What shows if the extension cannot open it: "New notification", in the app's language.
 			"aps": map[string]any{"alert": map[string]any{"loc-key": "New notification"}, "mutable-content": 1, "sound": "default"},
@@ -51,17 +61,21 @@ func apnsDeliver(topic string, send apnsPush) deliver {
 		if len(in.Collapse) <= 64 {
 			n.CollapseID = in.Collapse
 		}
-		res, err := send(ctx, n, d.Sandbox)
-		switch {
-		case err != nil:
-			return false, err
-		case res.StatusCode == http.StatusGone || res.Reason == apns2.ReasonBadDeviceToken || res.Reason == apns2.ReasonUnregistered:
-			return true, nil
-		case !res.Sent():
-			return false, fmt.Errorf("APNs refused: %d %s", res.StatusCode, res.Reason)
-		}
-		return false, nil
+		return apnsResult(send(ctx, n, d.Sandbox))
 	}
+}
+
+// apnsResult is what APNs answered as deliver says it: gone when APNs no longer knows the device.
+func apnsResult(res *apns2.Response, err error) (gone bool, _ error) {
+	switch {
+	case err != nil:
+		return false, err
+	case res.StatusCode == http.StatusGone || res.Reason == apns2.ReasonBadDeviceToken || res.Reason == apns2.ReasonUnregistered:
+		return true, nil
+	case !res.Sent():
+		return false, fmt.Errorf("APNs refused: %d %s", res.StatusCode, res.Reason)
+	}
+	return false, nil
 }
 
 // activityStale is how long a Live Activity's last state holds: past it the system shows it as out of

@@ -181,6 +181,10 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   Inaba.app (`InabaClient`), Inaba Yoke (yoke) for iPhone, iPad and Mac (`InabaYoke`, with its notification extension and its Apple Watch app, `InabaYokeWatch`), and
   what they share (`InabaKit`). yoke's notifications go through a push relay
   (`internal/pushrelay`), sealed to each device (`internal/pushseal`, opened on the device through libinaba's yoke subset).
+  - The relay also rings other apps of the APNs key's team for calls (`push.relay.serve.apns.voip_apps`): a handle
+    registered with `app` `voip:<bundle id>`, for listed apps only, gets PushKit VoIP pushes (topic `<id>.voip`,
+    priority 10, now or never, payload `{"s": sealed}`, no alert). Such a handle takes no withdrawal (204, nothing sent)
+    and no Live Activity; one whose app is no longer listed answers 410.
 - **Withdrawn notifications** (`internal/server/withdraw.go`): the server remembers in memory what it pushed to
   whom, a day at most. A question answered anywhere (the thread's phase leaves needsYou) is taken back from everyone
   it went to; a thread read (`MarkThreadSeen`) takes back that thread's notifications up to the read seq from the

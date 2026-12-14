@@ -41,6 +41,9 @@ type Config struct {
 	FCMCredentials []byte
 	// Secret seals handles: 32 bytes, kept, so handles given out stay good across restarts.
 	Secret []byte
+	// VoIPApps are apps of the APNs key's team whose calls the relay may ring, by bundle id: register
+	// takes app "voip:<bundle id>" for these only, and pushes to them as PushKit VoIP pushes.
+	VoIPApps []string
 }
 
 // deliver hands one sealed notification to a push service; gone says the service no longer knows the device.
@@ -50,6 +53,8 @@ type relay struct {
 	seal cipher.AEAD
 	// services delivers by platform: "apns", "fcm".
 	services map[string]deliver
+	// voip are the bundle ids a "voip:" handle may name.
+	voip map[string]bool
 
 	mu   sync.Mutex
 	sent map[string]*window
@@ -67,7 +72,9 @@ const perMinute = 60
 // New makes the relay's handler, POST /v1/register, POST /v1/send and POST /v1/withdraw, with the services cfg has credentials for.
 func New(ctx context.Context, cfg Config) (http.Handler, error) {
 	services := map[string]deliver{}
+	var voip []string
 	if len(cfg.APNsKey) > 0 {
+		voip = cfg.VoIPApps
 		key, err := token.AuthKeyFromBytes(cfg.APNsKey)
 		if err != nil {
 			return nil, errors.New("push.apns_key is not an APNs .p8 key")
@@ -91,10 +98,10 @@ func New(ctx context.Context, cfg Config) (http.Handler, error) {
 	if len(services) == 0 {
 		return nil, errors.New("the push relay needs push.relay.serve.apns.key or push.relay.serve.fcm.credentials")
 	}
-	return newRelay(cfg.Secret, services)
+	return newRelay(cfg.Secret, services, voip)
 }
 
-func newRelay(secret []byte, services map[string]deliver) (http.Handler, error) {
+func newRelay(secret []byte, services map[string]deliver, voip []string) (http.Handler, error) {
 	block, err := aes.NewCipher(secret)
 	if err != nil {
 		return nil, err
@@ -103,7 +110,10 @@ func newRelay(secret []byte, services map[string]deliver) (http.Handler, error) 
 	if err != nil {
 		return nil, err
 	}
-	r := &relay{seal: gcm, services: services, sent: map[string]*window{}}
+	r := &relay{seal: gcm, services: services, voip: map[string]bool{}, sent: map[string]*window{}}
+	for _, id := range voip {
+		r.voip[id] = true
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/register", r.register)
 	mux.HandleFunc("POST /v1/send", func(w http.ResponseWriter, req *http.Request) { r.send(w, req, false) })
@@ -117,7 +127,8 @@ type device struct {
 	Token     string `json:"t"`
 	Sandbox   bool   `json:"s,omitempty"`
 	ServerKey []byte `json:"k"`
-	// App is which app of the platform: "" the phone's, "watch" the watch's. Older handles have none.
+	// App is which app of the platform: "" the phone's, "watch" the watch's, "voip:<bundle id>" another
+	// app of the team rung for calls. Older handles have none.
 	App string `json:"a,omitempty"`
 	// Expires is when the handle stops working (Unix seconds); the app registers again before.
 	Expires int64 `json:"e"`
@@ -126,7 +137,8 @@ type device struct {
 // RegisterRequest is an app asking for its handle: its push service ("apns" or "fcm"), its token
 // there, for APNs whether it is a development build (Xcode's, pushed through the sandbox), and the
 // Ed25519 public key (base64url) of the server it registers with, which alone may send to it.
-// App is "" for the phone's app, or "watch" for the Apple Watch app, which APNs knows by its own topic.
+// App is "" for the phone's app, or "watch" for the Apple Watch app, which APNs knows by its own topic,
+// or "voip:<bundle id>" for an app of the key's team the relay rings for calls (Config.VoIPApps).
 type RegisterRequest struct {
 	Platform  string `json:"platform"`
 	Token     string `json:"token"`
@@ -153,8 +165,8 @@ func (r *relay) register(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "this relay does not push to "+strconv.Quote(in.Platform), http.StatusBadRequest)
 		return
 	}
-	if in.App != "" && (in.App != "watch" || in.Platform != "apns") {
-		http.Error(w, "app is the phone's (none) or, on APNs, \"watch\"", http.StatusBadRequest)
+	if !r.registers(in.Platform, in.App) {
+		http.Error(w, "app is the phone's (none), or on APNs \"watch\" or \"voip:<bundle id>\" of an app this relay rings", http.StatusBadRequest)
 		return
 	}
 	if !validToken(in.Platform, in.Token) {
@@ -176,6 +188,18 @@ func (r *relay) register(w http.ResponseWriter, req *http.Request) {
 	handle := base64.RawURLEncoding.EncodeToString(r.seal.Seal(nonce, nonce, plain, []byte(handleAD)))
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"handle": handle, "expires": expires.Unix()})
+}
+
+// registers says whether the relay gives handles for app on platform.
+func (r *relay) registers(platform, app string) bool {
+	if app == "" {
+		return true
+	}
+	if platform != "apns" {
+		return false
+	}
+	id, voip := strings.CutPrefix(app, "voip:")
+	return app == "watch" || voip && r.voip[id]
 }
 
 func (r *relay) open(handle string) (device, bool) {
@@ -211,19 +235,24 @@ func (r *relay) send(w http.ResponseWriter, req *http.Request, withdraw bool) {
 		http.Error(w, "this relay no longer pushes to "+d.Platform, http.StatusGone)
 		return
 	}
+	// An app taken off the list is rung no more: its handles are gone, so the server forgets them.
+	if id, voip := strings.CutPrefix(d.App, "voip:"); voip && !r.voip[id] {
+		http.Error(w, "this relay no longer rings "+id, http.StatusGone)
+		return
+	}
 	// On FCM it is a data message the Android app shows as a Live Update.
 	if in.Activity != "" && (d.App != "" || (in.Activity != "update" && in.Activity != "end")) {
 		http.Error(w, "a Live Activity is an update or end, to the phone's app", http.StatusBadRequest)
 		return
 	}
 	// A push that takes notifications back and shows nothing. The watch app keeps its own until dismissed:
-	// it is not woken for this.
+	// it is not woken for this. Nor is an app rung for calls: each of its pushes must report a call.
 	if withdraw {
 		if in.Activity != "" {
 			http.Error(w, "a withdrawal is no Live Activity", http.StatusBadRequest)
 			return
 		}
-		if d.App == "watch" {
+		if d.App == "watch" || strings.HasPrefix(d.App, "voip:") {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}

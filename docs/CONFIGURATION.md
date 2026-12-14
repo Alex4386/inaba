@@ -219,6 +219,28 @@ oidc:
   name: Example SSO
 ```
 
+## Push relay
+
+The yoke apps get notifications through a push relay, sealed so the relay cannot read them.
+`push.relay.enable` sends them to the relay each device names; `push.relay.allow` limits which.
+Whoever builds the apps and holds their push credentials runs the relay itself, with
+`push.relay.serve.enable`:
+
+| Server setting | Flag | Environment |
+| --- | --- | --- |
+| `push.relay.serve.enable` (`false`) | `--push-relay-serve` | `INABA_PUSH__RELAY__SERVE__ENABLE` |
+| `push.relay.serve.listen` (`:8081`) | `--push-relay-listen` | `INABA_PUSH__RELAY__SERVE__LISTEN` |
+| `push.relay.serve.apns.key` (the .p8 key or its file; a secret, also the systemd credential `push_apns_key`) | `--push-apns-key` | `INABA_PUSH__RELAY__SERVE__APNS__KEY` |
+| `push.relay.serve.apns.key_id` | `--push-apns-key-id` | `INABA_PUSH__RELAY__SERVE__APNS__KEY_ID` |
+| `push.relay.serve.apns.team_id` | `--push-apns-team-id` | `INABA_PUSH__RELAY__SERVE__APNS__TEAM_ID` |
+| `push.relay.serve.apns.topic` (`me.alex4386.inaba.yoke`) | `--push-apns-topic` | `INABA_PUSH__RELAY__SERVE__APNS__TOPIC` |
+| `push.relay.serve.apns.voip_apps` | `--push-apns-voip-app` | `INABA_PUSH__RELAY__SERVE__APNS__VOIP_APPS` |
+| `push.relay.serve.fcm.credentials` (the Firebase service account's JSON or its file; a secret, also the systemd credential `push_fcm_credentials`) | `--push-fcm-credentials` | `INABA_PUSH__RELAY__SERVE__FCM__CREDENTIALS` |
+
+`voip_apps` lets another app of the key's team register for VoIP pushes (`app` `voip:<bundle id>`);
+the relay sends them as calls, now or never, with no alert. Taking an app off the list ends its
+handles.
+
 ## Agents reaching other threads
 
 The agent tools module (on by default) lets a thread's agent start threads in its own project, follow them and

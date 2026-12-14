@@ -54,3 +54,17 @@ func TestAKeyIsItselfOrItsFile(t *testing.T) {
 		t.Fatalf("missing file: %v", err)
 	}
 }
+
+// The relay makes VoIP topics from these, so only a bundle id's shape gets through.
+func TestAVoIPAppIsABundleID(t *testing.T) {
+	for _, id := range []string{"me.alex4386.utils.scr01tray", "com.example.App-1"} {
+		if !bundleID.MatchString(id) {
+			t.Errorf("refused %q", id)
+		}
+	}
+	for _, id := range []string{"", "scr01tray", "me.alex4386.", ".me.alex4386", "me alex4386.app", "me.alex4386.app/../x", "me.alex4386.app\n"} {
+		if bundleID.MatchString(id) {
+			t.Errorf("accepted %q", id)
+		}
+	}
+}

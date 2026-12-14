@@ -39,11 +39,18 @@ func (f *fakeAPNs) push(_ context.Context, n *apns2.Notification, sandbox bool) 
 	return &apns2.Response{StatusCode: http.StatusOK}, nil
 }
 
-func newTestRelay(t *testing.T, services map[string]deliver) *httptest.Server {
+// newTestRelay is a relay with services, ringing the voip apps.
+func newTestRelay(t *testing.T, services map[string]deliver, voip ...string) *httptest.Server {
 	t.Helper()
 	secret := make([]byte, 32)
 	rand.Read(secret)
-	h, err := newRelay(secret, services)
+	return newTestRelayWith(t, secret, services, voip...)
+}
+
+// newTestRelayWith is newTestRelay with the secret given, so two relays open each other's handles.
+func newTestRelayWith(t *testing.T, secret []byte, services map[string]deliver, voip ...string) *httptest.Server {
+	t.Helper()
+	h, err := newRelay(secret, services, voip)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +324,7 @@ func TestAWatchHandlePushesToTheWatchTopic(t *testing.T) {
 	apns := &fakeAPNs{}
 	secret := make([]byte, 32)
 	rand.Read(secret)
-	h, err := newRelay(secret, map[string]deliver{"apns": apnsDeliver("me.alex4386.inaba.yoke", apns.push), "fcm": func(context.Context, device, push.RelayRequest) (bool, error) { return false, nil }})
+	h, err := newRelay(secret, map[string]deliver{"apns": apnsDeliver("me.alex4386.inaba.yoke", apns.push), "fcm": func(context.Context, device, push.RelayRequest) (bool, error) { return false, nil }}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -435,5 +442,103 @@ func TestAWithdrawalShowsNothing(t *testing.T) {
 	}
 	if last != http.StatusTooManyRequests {
 		t.Fatalf("a flood: %d", last)
+	}
+}
+
+const voipApp = "me.alex4386.utils.scr01tray"
+
+// registerVoIP gets a handle that rings voipApp on deviceToken, or fails with the status the relay answered.
+func registerVoIP(t *testing.T, relay, key string) string {
+	t.Helper()
+	res, out := post(t, relay+"/v1/register", `{"platform":"apns","token":"`+deviceToken+`","sandbox":true,"server_key":"`+key+`","app":"voip:`+voipApp+`"}`)
+	h, _ := out["handle"].(string)
+	if res.StatusCode != 200 || h == "" {
+		t.Fatalf("register voip: %d %v", res.StatusCode, out)
+	}
+	return h
+}
+
+// A call rings the other app at once, with its sealed call and nothing else, whatever the server asked.
+func TestAVoIPHandleRingsTheAppWithItsSealedCall(t *testing.T) {
+	apns := &fakeAPNs{}
+	relay := newTestRelay(t, map[string]deliver{"apns": apnsDeliver("me.alex4386.inaba.yoke", apns.push)}, voipApp)
+	priv, pub := serverKey(t)
+	handle := registerVoIP(t, relay.URL, pub)
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"c2VhbGVk","collapse":"c1"}`); got != 200 {
+		t.Fatalf("send: %d", got)
+	}
+	if len(apns.got) != 1 {
+		t.Fatalf("%d pushes", len(apns.got))
+	}
+	n := apns.got[0]
+	if n.DeviceToken != deviceToken || n.Topic != voipApp+".voip" || n.PushType != apns2.PushTypeVOIP || n.Priority != apns2.PriorityHigh ||
+		n.Expiration.After(time.Now()) || n.CollapseID != "" || !apns.sandbox[0] {
+		t.Fatalf("pushed %+v sandbox %v", n, apns.sandbox[0])
+	}
+	if payload := string(n.Payload.([]byte)); payload != `{"s":"c2VhbGVk"}` {
+		t.Fatalf("payload %s", payload)
+	}
+}
+
+func TestTheRelayRingsOnlyTheAppsItLists(t *testing.T) {
+	apns := &fakeAPNs{}
+	relay := newTestRelay(t, map[string]deliver{"apns": apnsDeliver("t", apns.push), "fcm": func(context.Context, device, push.RelayRequest) (bool, error) { return false, nil }}, voipApp)
+	_, pub := serverKey(t)
+	for name, body := range map[string]string{
+		"an app it does not list": `{"platform":"apns","token":"` + deviceToken + `","server_key":"` + pub + `","app":"voip:com.example.other"}`,
+		"on fcm":                  `{"platform":"fcm","token":"` + strings.Repeat("f", 152) + `","server_key":"` + pub + `","app":"voip:` + voipApp + `"}`,
+		"no bundle id":            `{"platform":"apns","token":"` + deviceToken + `","server_key":"` + pub + `","app":"voip:"}`,
+		"the bare bundle id":      `{"platform":"apns","token":"` + deviceToken + `","server_key":"` + pub + `","app":"` + voipApp + `"}`,
+	} {
+		if res, _ := post(t, relay.URL+"/v1/register", body); res.StatusCode != http.StatusBadRequest {
+			t.Fatalf("%s: %d", name, res.StatusCode)
+		}
+	}
+}
+
+// Every VoIP push must report a call, so a silent withdrawal has nothing to go out as; nor has a Live Activity.
+func TestAVoIPHandleTakesNoWithdrawalOrActivity(t *testing.T) {
+	apns := &fakeAPNs{}
+	relay := newTestRelay(t, map[string]deliver{"apns": apnsDeliver("t", apns.push)}, voipApp)
+	priv, pub := serverKey(t)
+	handle := registerVoIP(t, relay.URL, pub)
+	body := `{"handle":"` + handle + `","sealed":"x"}`
+	if res, _ := post(t, relay.URL+"/v1/withdraw", body, push.SignatureHeader, push.Sign(priv, time.Now(), []byte(body))); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("withdraw: %d", res.StatusCode)
+	}
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"x","activity":"update"}`); got != http.StatusBadRequest {
+		t.Fatalf("activity: %d", got)
+	}
+	if len(apns.got) != 0 {
+		t.Fatalf("%d pushes", len(apns.got))
+	}
+}
+
+// Taking an app off the list ends its handles: the server hears gone and forgets them.
+func TestAVoIPHandleEndsWhenItsAppIsNoLongerListed(t *testing.T) {
+	apns := &fakeAPNs{}
+	secret := make([]byte, 32)
+	rand.Read(secret)
+	services := map[string]deliver{"apns": apnsDeliver("t", apns.push)}
+	before := newTestRelayWith(t, secret, services, voipApp)
+	after := newTestRelayWith(t, secret, services)
+	priv, pub := serverKey(t)
+	handle := registerVoIP(t, before.URL, pub)
+	if got := signedSend(t, after.URL, priv, `{"handle":"`+handle+`","sealed":"x"}`); got != http.StatusGone || len(apns.got) != 0 {
+		t.Fatalf("send: %d, %d pushes", got, len(apns.got))
+	}
+	// The phone's handles from the same relay are not touched.
+	if got := signedSend(t, after.URL, priv, `{"handle":"`+register(t, before.URL, "apns", deviceToken, pub)+`","sealed":"x"}`); got != 200 {
+		t.Fatalf("the phone's: %d", got)
+	}
+}
+
+func TestAVoIPPushGoneIsGone(t *testing.T) {
+	apns := &fakeAPNs{reason: apns2.ReasonUnregistered}
+	relay := newTestRelay(t, map[string]deliver{"apns": apnsDeliver("t", apns.push)}, voipApp)
+	priv, pub := serverKey(t)
+	handle := registerVoIP(t, relay.URL, pub)
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"x"}`); got != http.StatusGone {
+		t.Fatalf("unregistered: %d", got)
 	}
 }

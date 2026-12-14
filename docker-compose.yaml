@@ -37,6 +37,8 @@ services:
       # INABA_PUSH__RELAY__SERVE__APNS__KEY_ID: ABC123DEFG
       # INABA_PUSH__RELAY__SERVE__APNS__TEAM_ID: ABCDE12345
       # INABA_PUSH__RELAY__SERVE__APNS__TOPIC: me.alex4386.inaba.yoke
+      # Apps of the same team the relay may ring for calls (PushKit VoIP), by bundle id:
+      # INABA_PUSH__RELAY__SERVE__APNS__VOIP_APPS: me.alex4386.utils.scr01tray
       # INABA_PUSH__RELAY__SERVE__FCM__CREDENTIALS: /run/secrets/firebase.json
     volumes:
       - inaba-server-data:/data

@@ -101,6 +101,9 @@ type settings struct {
 					KeyID string `koanf:"key_id"`
 					Team  string `koanf:"team_id"`
 					Topic string `koanf:"topic"`
+					// VoIPApps are bundle ids of apps from the key's team the relay may wake with a
+					// VoIP (PushKit) push for a call, topic <id>.voip.
+					VoIPApps []string `koanf:"voip_apps"`
 				} `koanf:"apns"`
 				FCM struct {
 					Credentials string `koanf:"credentials"`
@@ -122,7 +125,7 @@ type settings struct {
 // lists are the settings the environment gives as comma-separated lists.
 var lists = map[string]bool{
 	"ice_urls": true, "trusted_proxies": true, "frame_ancestors": true,
-	"push.relay.allow": true, "oidc.scopes": true, "oidc.allowed_domains": true, "oidc.allowed_users": true, "oidc.allowed_groups": true, "oidc.admin_groups": true,
+	"push.relay.allow": true, "push.relay.serve.apns.voip_apps": true, "oidc.scopes": true, "oidc.allowed_domains": true, "oidc.allowed_users": true, "oidc.allowed_groups": true, "oidc.admin_groups": true,
 }
 
 // flagKeys maps each flag to the setting it overrides.
@@ -135,7 +138,7 @@ var flagKeys = map[string]string{
 	"oidc-email-verified-required": "oidc.email_verified_required", "oidc-admin-group": "oidc.admin_groups",
 	"push-relay": "push.relay.enable", "push-relay-allow": "push.relay.allow", "push-relay-serve": "push.relay.serve.enable", "push-relay-listen": "push.relay.serve.listen",
 	"push-apns-key": "push.relay.serve.apns.key", "push-apns-key-id": "push.relay.serve.apns.key_id", "push-apns-team-id": "push.relay.serve.apns.team_id",
-	"push-apns-topic": "push.relay.serve.apns.topic", "push-fcm-credentials": "push.relay.serve.fcm.credentials",
+	"push-apns-topic": "push.relay.serve.apns.topic", "push-apns-voip-app": "push.relay.serve.apns.voip_apps", "push-fcm-credentials": "push.relay.serve.fcm.credentials",
 }
 
 var (
@@ -204,6 +207,11 @@ func loadSettings(cmd *cobra.Command) error {
 		case sv.APNs.Key != "" && (sv.APNs.KeyID == "" || sv.APNs.Team == "" || sv.APNs.Topic == ""):
 			return errors.New("push.relay.serve.apns.key needs its key_id, team_id and topic too")
 		}
+		for _, id := range sv.APNs.VoIPApps {
+			if !bundleID.MatchString(id) {
+				return fmt.Errorf("push.relay.serve.apns.voip_apps %q is not a bundle id", id)
+			}
+		}
 	}
 	if m := cfg.GeoIP.MaxMind; m.AccountID != "" || m.LicenseKey != "" {
 		switch {
@@ -228,6 +236,9 @@ func loadSettings(cmd *cobra.Command) error {
 // maxmindEdition is an edition ID as MaxMind names them (GeoLite2-City, GeoIP2-Country), which
 // goes into the download URL and a file name.
 var maxmindEdition = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*$`)
+
+// bundleID is an Apple bundle id, which the relay's VoIP topics are made from.
+var bundleID = regexp.MustCompile(`^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$`)
 
 // parseProxies reads trusted_proxies: CIDRs, or single addresses meaning just that one.
 func parseProxies(list []string) ([]netip.Prefix, error) {
@@ -261,7 +272,7 @@ func pushRelay(ctx context.Context, srv *server.Server) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return pushrelay.New(ctx, pushrelay.Config{APNsKey: apns, KeyID: sv.APNs.KeyID, TeamID: sv.APNs.Team, Topic: sv.APNs.Topic, FCMCredentials: fcm, Secret: secret})
+	return pushrelay.New(ctx, pushrelay.Config{APNsKey: apns, KeyID: sv.APNs.KeyID, TeamID: sv.APNs.Team, Topic: sv.APNs.Topic, VoIPApps: sv.APNs.VoIPApps, FCMCredentials: fcm, Secret: secret})
 }
 
 // keyOrFile is a key given as itself (a PEM block, or JSON) or as the path of its file.
@@ -464,6 +475,7 @@ func serveCommand() *cobra.Command {
 	f.String("push-apns-key-id", "", "the APNs key's id")
 	f.String("push-apns-team-id", "", "the team the APNs key is from")
 	f.String("push-apns-topic", defaults.Push.Relay.Serve.APNs.Topic, "the iOS app's bundle id; the watch app's topic is it + \".watch\"")
+	f.StringSlice("push-apns-voip-app", nil, "bundle id of an app of the key's team the relay may wake for calls (PushKit VoIP); repeatable")
 	f.String("push-fcm-credentials", "", "the Firebase service account's JSON, or its file")
 	return cmd
 }
