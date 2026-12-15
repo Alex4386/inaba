@@ -109,7 +109,8 @@ import { Button } from "@/components/ui/button";
 import { FormRequestView } from "@/components/form-request";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Menu } from "@base-ui/react/menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PageHeader } from "@/components/page-header";
@@ -965,25 +966,34 @@ export function ThreadView({
                     <>
                 {isMobile && (
                   <>
-                    <DropdownMenuCheckboxItem checked={info} onCheckedChange={(on) => setInfo(on)}>
-                      <InfoIcon />
-                      {t("thread.info")}
-                    </DropdownMenuCheckboxItem>
-                    {(["bottom", "right"] as const).map((dock) => (
-                      <DropdownMenuCheckboxItem
-                        key={dock}
-                        checked={sheet && edges[dock]}
-                        disabled={!driving && !edges[dock]}
-                        onCheckedChange={() => {
-                          if (sheet && edges[dock]) return setSheet(false);
-                          if (!edges[dock]) edgeGroup(dock);
-                          setSheet(true);
-                        }}
+                    {/* The header's toggles, as buttons with only their icons, in a row. */}
+                    <DropdownMenuGroup className="flex gap-1 p-0.5">
+                      <Menu.CheckboxItem
+                        checked={info}
+                        onCheckedChange={(on) => setInfo(on)}
+                        render={<Button size="icon-sm" variant={info ? "secondary" : "ghost"} aria-label={t("thread.info")} title={t("thread.info")} />}
                       >
-                        {dock === "bottom" ? <PanelBottomIcon /> : <PanelRightIcon />}
-                        {t(`dock.${dock}`)}
-                      </DropdownMenuCheckboxItem>
-                    ))}
+                        <InfoIcon />
+                      </Menu.CheckboxItem>
+                      {(["bottom", "right"] as const).map((dock) => {
+                        const on = sheet && edges[dock];
+                        return (
+                          <Menu.CheckboxItem
+                            key={dock}
+                            checked={on}
+                            disabled={!driving && !edges[dock]}
+                            onCheckedChange={() => {
+                              if (on) return setSheet(false);
+                              if (!edges[dock]) edgeGroup(dock);
+                              setSheet(true);
+                            }}
+                            render={<Button size="icon-sm" variant={on ? "secondary" : "ghost"} aria-label={t(`dock.${dock}`)} title={t(`dock.${dock}`)} />}
+                          >
+                            {dock === "bottom" ? <PanelBottomIcon /> : <PanelRightIcon />}
+                          </Menu.CheckboxItem>
+                        );
+                      })}
+                    </DropdownMenuGroup>
                     <DropdownMenuSeparator />
                   </>
                 )}
