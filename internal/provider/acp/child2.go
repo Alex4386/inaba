@@ -80,6 +80,7 @@ func (s *session) childUpdate(sid, kind string, raw json.RawMessage) bool {
 			ToolCallId string            `json:"toolCallId"`
 			Name       string            `json:"name"`
 			Title      *string           `json:"title"`
+			Kind       *string           `json:"kind"`
 			Status     *string           `json:"status"`
 			RawInput   json.RawMessage   `json:"rawInput"`
 			RawOutput  json.RawMessage   `json:"rawOutput"`
@@ -115,8 +116,15 @@ func (s *session) childUpdate(sid, kind string, raw json.RawMessage) bool {
 		// the brief of its input, not the title that already says it.
 		if name := cmp.Or(tc.Name, tc.Meta.ClaudeCode.ToolName); name != "" {
 			step.Tool, c.named[tc.ToolCallId] = name, true
+			if step.ToolKind == "" {
+				step.ToolKind = workflow.ToolKind(name)
+			}
 		} else if tc.Title != nil && *tc.Title != "" && !c.named[tc.ToolCallId] {
 			step.Tool = *tc.Title
+		}
+		// The kind the agent gives the call, as the thread's own calls show it, over the one its name says.
+		if tc.Kind != nil && *tc.Kind != "" {
+			step.ToolKind = *tc.Kind
 		}
 		// A title already says the input; only a step named by its tool gets the brief beside it.
 		var input map[string]any

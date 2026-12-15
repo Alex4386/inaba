@@ -548,7 +548,7 @@ func TestV2ReplayedSubagentIsKept(t *testing.T) {
 		`{"sessionId":"s","update":{"sessionUpdate":"session_message","senderSessionId":"s","recipientSessionId":"c1","content":[{"type":"text","text":"task"}]}}`,
 		`{"sessionId":"c1","update":{"sessionUpdate":"agent_message_chunk","messageId":"m","content":{"type":"text","text":"h"}}}`,
 		`{"sessionId":"c1","update":{"sessionUpdate":"agent_message_chunk","messageId":"m","content":{"type":"text","text":"i"}}}`,
-		`{"sessionId":"c1","update":{"sessionUpdate":"tool_call","toolCallId":"t1","name":"Read","title":"Read a.go","rawInput":{"file_path":"a.go"},"status":"pending"}}`,
+		`{"sessionId":"c1","update":{"sessionUpdate":"tool_call","toolCallId":"t1","name":"Read","title":"Read a.go","kind":"read","rawInput":{"file_path":"a.go"},"status":"pending"}}`,
 		`{"sessionId":"c1","update":{"sessionUpdate":"tool_call_update","toolCallId":"t1","title":"Read a.go","status":"failed","content":[{"type":"content","content":{"type":"text","text":"no such file"}}]}}`,
 		`{"sessionId":"c1","update":{"sessionUpdate":"tool_call","toolCallId":"t2","title":"sleep 45","_meta":{"claudeCode":{"toolName":"Bash"}},"rawInput":{"command":"sleep 45"}}}`,
 		`{"sessionId":"s","update":{"sessionUpdate":"subagent_update","sessionId":"c1","state":{"state":"idle","stopReason":"end_turn"}}}`,
@@ -561,9 +561,10 @@ func TestV2ReplayedSubagentIsKept(t *testing.T) {
 	steps, _ := s.AgentSteps(context.Background(), "c1", "c1")
 	var got []string
 	for _, st := range steps {
-		got = append(got, fmt.Sprintf("%s:%s%s:%s:%s:%v", st.Kind, st.Text, st.Tool, st.Input, st.Output, st.Failed))
+		got = append(got, fmt.Sprintf("%s:%s%s/%s:%s:%s:%v", st.Kind, st.Text, st.Tool, st.ToolKind, st.Input, st.Output, st.Failed))
 	}
-	if strings.Join(got, "|") != `prompt:task:::false|text:hi:::false|tool:Read:a.go:no such file:true|tool:Bash:sleep 45::false` {
+	// The kind the agent gave, or for a call it gave none, the one its tool's name says.
+	if strings.Join(got, "|") != `prompt:task/:::false|text:hi/:::false|tool:Read/read:a.go:no such file:true|tool:Bash/execute:sleep 45::false` {
 		t.Fatalf("steps %v", got)
 	}
 	if groups, _ := s.AgentGroups(context.Background()); len(groups) != 1 || !groups[0].Agents[0].Done || groups[0].Title != "Helper" {

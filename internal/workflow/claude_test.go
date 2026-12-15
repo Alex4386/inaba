@@ -183,7 +183,7 @@ func TestIndex(t *testing.T) {
 		t.Fatalf("workflow agent steps %v %v", steps, err)
 	}
 	for _, call := range []string{"toolu_agent", "a9"} {
-		if steps, err := x.Steps(call, "a9"); err != nil || len(steps) != 2 || steps[0].Text != "find them" || steps[1].Tool != "Grep" {
+		if steps, err := x.Steps(call, "a9"); err != nil || len(steps) != 2 || steps[0].Text != "find them" || steps[1].Tool != "Grep" || steps[1].ToolKind != "search" {
 			t.Fatalf("subagent steps by %s: %v %v", call, steps, err)
 		}
 	}

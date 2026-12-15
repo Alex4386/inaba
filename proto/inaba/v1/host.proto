@@ -544,6 +544,9 @@ message WorkflowStep {
   string input = 4;
   string output = 5;
   bool failed = 6;
+  // For a tool call: what kind of thing it does, as a thread's tool call says it (ToolCall.kind: execute,
+  // read, edit, search, fetch, think…), for its icon; empty for any other.
+  string tool_kind = 7;
 }
 
 message GetWorkflowAgentRequest {

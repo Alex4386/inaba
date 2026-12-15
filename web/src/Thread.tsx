@@ -2757,7 +2757,7 @@ function AgentTranscript({ toolCallId, agent }: { toolCallId: string; agent: Wor
               {s.text}
             </div>
           ) : s.kind === "tool" ? (
-            <ToolRow key={i} item={{ type: "tool", id: String(i), title: s.input ? `${s.tool}: ${s.input}` : s.tool, kind: "", status: s.failed ? "failed" : "", input: "", output: s.output, agents: [], images: [], imagesSeq: 0n }} />
+            <ToolRow key={i} item={{ type: "tool", id: String(i), title: s.input ? `${s.tool}: ${s.input}` : s.tool, kind: s.toolKind, status: s.failed ? "failed" : "", input: "", output: s.output, agents: [], images: [], imagesSeq: 0n }} />
           ) : (
             <Markdown key={i}>{s.text}</Markdown>
           ),

@@ -3482,10 +3482,13 @@ type WorkflowStep struct {
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	// For a tool call: the tool, what it was given in brief, what it gave back (cut short),
 	// and whether that was an error.
-	Tool          string `protobuf:"bytes,3,opt,name=tool,proto3" json:"tool,omitempty"`
-	Input         string `protobuf:"bytes,4,opt,name=input,proto3" json:"input,omitempty"`
-	Output        string `protobuf:"bytes,5,opt,name=output,proto3" json:"output,omitempty"`
-	Failed        bool   `protobuf:"varint,6,opt,name=failed,proto3" json:"failed,omitempty"`
+	Tool   string `protobuf:"bytes,3,opt,name=tool,proto3" json:"tool,omitempty"`
+	Input  string `protobuf:"bytes,4,opt,name=input,proto3" json:"input,omitempty"`
+	Output string `protobuf:"bytes,5,opt,name=output,proto3" json:"output,omitempty"`
+	Failed bool   `protobuf:"varint,6,opt,name=failed,proto3" json:"failed,omitempty"`
+	// For a tool call: what kind of thing it does, as a thread's tool call says it (ToolCall.kind: execute,
+	// read, edit, search, fetch, think…), for its icon; empty for any other.
+	ToolKind      string `protobuf:"bytes,7,opt,name=tool_kind,json=toolKind,proto3" json:"tool_kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3560,6 +3563,13 @@ func (x *WorkflowStep) GetFailed() bool {
 		return x.Failed
 	}
 	return false
+}
+
+func (x *WorkflowStep) GetToolKind() string {
+	if x != nil {
+		return x.ToolKind
+	}
+	return ""
 }
 
 type GetWorkflowAgentRequest struct {
@@ -14437,14 +14447,15 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\astopped\x18\t \x01(\bR\astopped\x12\x18\n" +
 	"\acommand\x18\n" +
 	" \x01(\bR\acommand\x12\x14\n" +
-	"\x05error\x18\v \x01(\tR\x05error\"\x90\x01\n" +
+	"\x05error\x18\v \x01(\tR\x05error\"\xad\x01\n" +
 	"\fWorkflowStep\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x12\n" +
 	"\x04tool\x18\x03 \x01(\tR\x04tool\x12\x14\n" +
 	"\x05input\x18\x04 \x01(\tR\x05input\x12\x16\n" +
 	"\x06output\x18\x05 \x01(\tR\x06output\x12\x16\n" +
-	"\x06failed\x18\x06 \x01(\bR\x06failed\"s\n" +
+	"\x06failed\x18\x06 \x01(\bR\x06failed\x12\x1b\n" +
+	"\ttool_kind\x18\a \x01(\tR\btoolKind\"s\n" +
 	"\x17GetWorkflowAgentRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12 \n" +
 	"\ftool_call_id\x18\x02 \x01(\tR\n" +

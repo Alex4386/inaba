@@ -1640,6 +1640,10 @@ public struct Inaba_V1_WorkflowStep: Sendable {
 
   public var failed: Bool = false
 
+  /// For a tool call: what kind of thing it does, as a thread's tool call says it (ToolCall.kind: execute,
+  /// read, edit, search, fetch, think…), for its icon; empty for any other.
+  public var toolKind: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -7863,7 +7867,7 @@ extension Inaba_V1_WorkflowAgent: SwiftProtobuf.Message, SwiftProtobuf._MessageI
 
 extension Inaba_V1_WorkflowStep: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WorkflowStep"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{1}text\0\u{1}tool\0\u{1}input\0\u{1}output\0\u{1}failed\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{1}text\0\u{1}tool\0\u{1}input\0\u{1}output\0\u{1}failed\0\u{3}tool_kind\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -7877,6 +7881,7 @@ extension Inaba_V1_WorkflowStep: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
       case 4: try { try decoder.decodeSingularStringField(value: &self.input) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.output) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self.failed) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.toolKind) }()
       default: break
       }
     }
@@ -7901,6 +7906,9 @@ extension Inaba_V1_WorkflowStep: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if self.failed != false {
       try visitor.visitSingularBoolField(value: self.failed, fieldNumber: 6)
     }
+    if !self.toolKind.isEmpty {
+      try visitor.visitSingularStringField(value: self.toolKind, fieldNumber: 7)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -7911,6 +7919,7 @@ extension Inaba_V1_WorkflowStep: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if lhs.input != rhs.input {return false}
     if lhs.output != rhs.output {return false}
     if lhs.failed != rhs.failed {return false}
+    if lhs.toolKind != rhs.toolKind {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

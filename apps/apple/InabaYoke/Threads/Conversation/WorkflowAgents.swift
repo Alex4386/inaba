@@ -133,7 +133,7 @@ struct AgentTranscript: View {
                         case "prompt":
                             AgentPrompt(text: s.text)
                         case "tool":
-                            ToolRow(tool: .init(id: String(i), title: s.input.isEmpty ? s.tool : "\(s.tool): \(s.input)", kind: "", status: s.failed ? "failed" : "", input: "", output: s.output, agents: []))
+                            ToolRow(tool: .init(id: String(i), title: s.input.isEmpty ? s.tool : "\(s.tool): \(s.input)", kind: s.toolKind, status: s.failed ? "failed" : "", input: "", output: s.output, agents: []))
                         default:
                             MarkdownText(text: s.text)
                         }

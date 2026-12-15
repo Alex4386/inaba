@@ -785,7 +785,7 @@ internal fun AgentTranscript(toolCallId: String, agent: Host.WorkflowAgent, vm: 
                         Text(s.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
                     }
                     "tool" -> ToolRow(
-                        Host.ThreadLogItem.Tool.newBuilder().setId(i.toString()).setTitle(if (s.input.isEmpty()) s.tool else "${s.tool}: ${s.input}")
+                        Host.ThreadLogItem.Tool.newBuilder().setId(i.toString()).setTitle(if (s.input.isEmpty()) s.tool else "${s.tool}: ${s.input}").setKind(s.toolKind)
                             .setStatus(if (s.failed) "failed" else "").setOutput(s.output).build(),
                         vm, "agent/${agent.id}/$i",
                     )

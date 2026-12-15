@@ -12082,6 +12082,11 @@ components:
                     type: string
                 failed:
                     type: boolean
+                tool_kind:
+                    type: string
+                    description: |-
+                        For a tool call: what kind of thing it does, as a thread's tool call says it (ToolCall.kind: execute,
+                         read, edit, search, fetch, think…), for its icon; empty for any other.
             description: One step of a workflow agent's own conversation.
         Worktree:
             type: object

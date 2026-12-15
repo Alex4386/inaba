@@ -10,6 +10,7 @@ package workflow
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
@@ -339,6 +340,20 @@ const (
 	maxOutput = 8 << 10
 )
 
+// toolKinds are the kinds Claude's ACP adapter gives its tools' calls (its tool-calls/reporters), so an agent's
+// steps read with the icons the thread's own calls have; any other tool is "other", as there.
+var toolKinds = map[string]string{
+	"Bash": "execute", "PowerShell": "execute",
+	"Read":  "read",
+	"Write": "edit", "Edit": "edit", "NotebookEdit": "edit",
+	"Glob": "search", "Grep": "search",
+	"WebFetch": "fetch", "WebSearch": "fetch",
+	"Agent": "think", "Task": "think", "TodoWrite": "think", "TaskCreate": "think", "TaskUpdate": "think", "TaskList": "think", "TaskGet": "think",
+}
+
+// ToolKind is the kind of a Claude tool's call, by the tool's name; "other" for one the adapter has none for.
+func ToolKind(name string) string { return cmp.Or(toolKinds[name], "other") }
+
 // harness starts the messages Claude Code's workflow harness wraps a task in.
 const harness = "[Workflow harness"
 
@@ -455,7 +470,7 @@ func (tr *transcript) assistant(blocks []block) {
 			out, _ := json.Marshal(b.Input)
 			tr.add(&inabav1.WorkflowStep{Kind: "text", Text: resultText(out)})
 		case b.Type == "tool_use":
-			t := &inabav1.WorkflowStep{Kind: "tool", Tool: b.Name, Input: oneLine(brief(b.Input, ""), 300)}
+			t := &inabav1.WorkflowStep{Kind: "tool", Tool: b.Name, ToolKind: ToolKind(b.Name), Input: oneLine(brief(b.Input, ""), 300)}
 			tr.tools[b.ID] = t
 			tr.add(t)
 		}
