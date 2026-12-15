@@ -3,7 +3,7 @@ import {
   FolderIcon,
   HistoryIcon,
   GitForkIcon,
-  PanelTopIcon,
+  InfoIcon,
   SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
@@ -235,7 +235,7 @@ export function NewThreadView({
           title={t("thread.info")}
           onClick={() => setInfo((v) => !v)}
         >
-          <PanelTopIcon />
+          <InfoIcon />
         </Button>
       </PageHeader>
       {importing && provider && (

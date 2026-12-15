@@ -35,7 +35,6 @@ import {
   ShieldQuestionIcon,
   MoreHorizontalIcon,
   PanelBottomIcon,
-  PanelTopIcon,
   PanelRightIcon,
   PlusIcon,
   RotateCwIcon,
@@ -919,7 +918,7 @@ export function ThreadView({
             {/* On a phone these are in the menu, as the header has no room for them. */}
             {!isMobile && (
               <Button size="icon-sm" variant={info ? "secondary" : "ghost"} aria-pressed={info} aria-label={t("thread.info")} title={t("thread.info")} onClick={() => setInfo((v) => !v)}>
-                <PanelTopIcon />
+                <InfoIcon />
               </Button>
             )}
             {!isMobile && (["bottom", "right"] as const).map((dock) => {
@@ -967,7 +966,7 @@ export function ThreadView({
                 {isMobile && (
                   <>
                     <DropdownMenuCheckboxItem checked={info} onCheckedChange={(on) => setInfo(on)}>
-                      <PanelTopIcon />
+                      <InfoIcon />
                       {t("thread.info")}
                     </DropdownMenuCheckboxItem>
                     {(["bottom", "right"] as const).map((dock) => (
