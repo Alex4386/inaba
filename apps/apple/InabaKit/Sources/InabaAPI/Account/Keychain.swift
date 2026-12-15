@@ -14,8 +14,10 @@ public enum Keychain {
     }
 
     /// Every token yoke kept: what deleting the app leaves behind in the Keychain, cleared on its next first launch.
-    public static func removeAll() {
-        SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary)
+    /// True when there was one to clear.
+    @discardableResult
+    public static func removeAll() -> Bool {
+        SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary) == errSecSuccess
     }
 
     /// Keeps the token (nil forgets it); false when the Keychain would not take it.

@@ -35847,6 +35847,34 @@
         }
       }
     },
+    "Inaba Yoke was installed again, or its settings were lost, so its sign-in was cleared.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke が再インストールされたか設定が消去されたため、サインインが解除されました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke가 다시 설치되었거나 설정이 지워져서 로그인이 해제되었습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 已重新安装或其设置已丢失，因此登录已被清除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 已重新安裝或其設定已遺失，因此登入已被清除。"
+          }
+        }
+      }
+    },
     "Your sign-in to %@ ended. Sign in again.": {
       "localizations": {
         "ja": {

@@ -9,7 +9,7 @@ import UIKit
 final class Session {
     private(set) var inaba: Inaba?
     private(set) var user: Inaba_V1_User?
-    /// Why yoke signed out by itself, for the sign-in to say; nil when the person signed out.
+    /// Why yoke signed out by itself, and when, for the sign-in to say, kept until the next sign-in; nil when the person signed out.
     private(set) var signedOutReason: String?
 
     /// The last server signed in to, offered again at sign-in.
@@ -24,10 +24,29 @@ final class Session {
         set { UserDefaults.standard.set(newValue, forKey: "tokenID") }
     }
 
+    /// Waiting for the first unlock since a restart to read the sign-in.
+    private var unlocked: NSObjectProtocol?
+
     init() {
+        guard UIApplication.shared.isProtectedDataAvailable else {
+            // Woken by a push before the first unlock since a restart: the defaults and the Keychain cannot be read yet,
+            // and read as empty they would look like a first launch, which clears the sign-in.
+            unlocked = NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.restore() }
+            }
+            return
+        }
+        restore()
+    }
+
+    /// Reads the sign-in kept on this device.
+    private func restore() {
+        if let unlocked { NotificationCenter.default.removeObserver(unlocked) }
+        unlocked = nil
+        signedOutReason = UserDefaults.standard.string(forKey: "signedOutReason")
         // The Keychain outlives the app; a token from before it was deleted is not signed in again.
         if !UserDefaults.standard.bool(forKey: "launched") {
-            Keychain.removeAll()
+            if Keychain.removeAll() { said(String(localized: "Inaba Yoke was installed again, or its settings were lost, so its sign-in was cleared.")) }
             UserDefaults.standard.set(true, forKey: "launched")
         }
         if let url = URL(string: lastServer), let token = Keychain.token(for: lastServer) {
@@ -36,6 +55,12 @@ final class Session {
             Task { await refreshUser() }
         }
         WatchLink.shared.send(server: inaba?.server.absoluteString, token: inaba?.token)
+    }
+
+    /// Keeps why yoke signed out by itself, with when, for the sign-in to say however long after; nil forgets it.
+    private func said(_ reason: String?) {
+        signedOutReason = reason.map { "\($0) \(Date.now.formatted(date: .abbreviated, time: .shortened))" }
+        UserDefaults.standard.set(signedOutReason, forKey: "signedOutReason")
     }
 
     /// Signs in on the server's own page: `browse` shows it (ASWebAuthenticationSession) and answers its last address.
@@ -72,6 +97,7 @@ final class Session {
 
     /// Signs out here at once, and revokes the token yoke made on the server, as far as it is reached.
     func signOut() {
+        said(nil)
         forget(revoking: true)
     }
 
@@ -97,7 +123,8 @@ final class Session {
             throw SignInError.notKept
         }
         (lastServer, tokenID) = (server, inaba.tokenID)
-        (self.inaba, self.user, signedOutReason) = (watched(inaba), user, nil)
+        (self.inaba, self.user) = (watched(inaba), user)
+        said(nil)
         WatchLink.shared.send(server: server, token: token)
     }
 
@@ -123,7 +150,7 @@ final class Session {
         case .failure(let e) where e.code == .unauthenticated:
             // As Account shows the server: its port too, which tells two servers on one machine apart.
             let server = [inaba.server.host(), inaba.server.port.map(String.init)].compactMap { $0 }.joined(separator: ":")
-            signedOutReason = String(localized: "Your sign-in to \(server) ended. Sign in again.")
+            said(String(localized: "Your sign-in to \(server) ended. Sign in again."))
             forget()
         case .failure: break
         }
