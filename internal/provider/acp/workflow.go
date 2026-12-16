@@ -17,12 +17,14 @@ import (
 // How often a watched workflow's files are read.
 var workflowPoll = 2 * time.Second
 
-const (
+var (
 	// The journal has no end marker: once every agent has a result and none has started
 	// for this long, the workflow is taken to be over.
 	workflowSettle = time.Minute
-	// A workflow that writes nothing for this long is left alone.
-	workflowIdle = 30 * time.Minute
+	// A workflow none of whose files is written for this long is left alone, in case the transcript never says it
+	// ended. Its agents can wait long on one call (a build, a Monitor) writing nothing, so this is long; the watch
+	// ends at the task's notification instead.
+	workflowIdle = 2 * time.Hour
 )
 
 // startWorkflow watches the agents of the workflow the launch started, once.
@@ -87,13 +89,22 @@ func (s *session) watchWorkflow(l workflow.Launch) {
 			last, changed = agents, time.Now()
 			s.showAgents(id, agents)
 		}
-		if !until.IsZero() {
+		// Quiet is a while with nothing written, not a while with the same agents and latest calls: an agent
+		// rerunning a test, or waiting on its batch, looks the same for long while it works.
+		if w := workflow.Written(dir); w.After(changed) {
+			changed = w
+		}
+		s.mu.Lock()
+		over := s.over[id]
+		s.mu.Unlock()
+		if !until.IsZero() || over {
 			return
 		}
-		// Stopped ones (a usage limit, an interrupt) are over too, or the watch would wait out the idle limit.
+		// Only results settle it: one stopped by an error entry may be run again by the harness, and the
+		// task's notification ends the watch of one that is over.
 		allDone := len(agents) > 0
 		for _, a := range agents {
-			allDone = allDone && (a.Done || a.Stopped)
+			allDone = allDone && a.Done
 		}
 		switch {
 		case !allDone:

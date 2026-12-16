@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 )
@@ -99,5 +100,69 @@ func TestAResumedWorkflowRunsUnderItsLastCall(t *testing.T) {
 	}
 	if running != 1 {
 		t.Fatalf("fix:3 runs %d times: %v", running, groups)
+	}
+}
+
+// A workflow's agent that keeps working with the same latest call, or whose last entry is an API error the harness
+// may retry, is still watched: its result shows when it comes, however long after. The task's notification ends
+// the watch.
+func TestAQuietWorkflowAgentIsWatchedUntilItsTaskEnds(t *testing.T) {
+	polls, settle, idle := workflowPoll, workflowSettle, workflowIdle
+	workflowPoll, backgroundPoll, workflowSettle, workflowIdle = 10*time.Millisecond, 10*time.Millisecond, 50*time.Millisecond, 200*time.Millisecond
+	t.Cleanup(func() {
+		workflowPoll, backgroundPoll, workflowSettle, workflowIdle = polls, 2*time.Second, settle, idle
+	})
+	root := t.TempDir()
+	project := filepath.Join(root, "projects", "-w")
+	run := filepath.Join(project, "s", "subagents", "workflows", "wf_1")
+	if err := os.MkdirAll(run, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	transcript, journal, agent := filepath.Join(project, "s.jsonl"), filepath.Join(run, "journal.jsonl"), filepath.Join(run, "agent-a1.jsonl")
+	add := func(path, line string) {
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.WriteString(line + "\n")
+		f.Close()
+	}
+	add(transcript, `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"w"}]},"toolUseResult":{"status":"async_launched","taskId":"t-w","taskType":"local_workflow","runId":"wf_1"}}`)
+	add(journal, `{"type":"started","agentId":"a1","label":"build"}`)
+	add(agent, `{"type":"assistant","isApiErrorMessage":true,"message":{"content":[{"type":"text","text":"Overloaded"}]}}`)
+
+	rec := &recorder{notify: make(chan struct{}, 1)}
+	s := &session{id: "s", emit: rec.emit, watching: map[string]bool{}, closed: make(chan struct{}), nudged: make(chan struct{}, 1)}
+	t.Cleanup(func() { close(s.closed) })
+	go s.watchTranscript(root)
+	s.seeCall("w", "Workflow")
+	agents := func(match func(a *inabav1.WorkflowAgent) bool) func(*inabav1.Event) bool {
+		return func(e *inabav1.Event) bool {
+			c := e.GetToolCall()
+			return c.GetId() == "w" && len(c.Agents) > 0 && match(c.Agents[0])
+		}
+	}
+	rec.waitFor(t, agents(func(a *inabav1.WorkflowAgent) bool { return a.Stopped && a.Error == "Overloaded" }))
+
+	// Run again, and then a long while with the same latest call, writing all along.
+	add(agent, `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"description":"Rerun the test"}}]}}`)
+	for range 40 {
+		add(agent, `{"type":"progress"}`)
+		time.Sleep(10 * time.Millisecond)
+	}
+	add(journal, `{"type":"result","agentId":"a1","result":"built"}`)
+	rec.waitFor(t, agents(func(a *inabav1.WorkflowAgent) bool { return a.Done }))
+
+	// The task ended: what the run's folder says next is not watched.
+	add(transcript, `{"type":"queue-operation","content":"<task-notification><tool-use-id>w</tool-use-id></task-notification>"}`)
+	time.Sleep(100 * time.Millisecond)
+	add(journal, `{"type":"started","agentId":"a2","label":"late"}`)
+	time.Sleep(100 * time.Millisecond)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	for _, e := range rec.events {
+		if len(e.GetToolCall().GetAgents()) > 1 {
+			t.Fatalf("watched after its task ended: %v", e)
+		}
 	}
 }

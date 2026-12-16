@@ -127,6 +127,18 @@ func readJournal(dir string, until time.Time) ([]*inabav1.WorkflowAgent, map[str
 	return agents, tookOver
 }
 
+// Written is when a run's folder last had a file written, its journal or an agent's transcript; zero for none.
+func Written(dir string) time.Time {
+	var at time.Time
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && info.ModTime().After(at) {
+			at = info.ModTime()
+		}
+	}
+	return at
+}
+
 // ranBefore is how long the agents of ids ran, each from its first entry to its last write.
 func ranBefore(dir string, ids []string) time.Duration {
 	var ran time.Duration

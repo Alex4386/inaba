@@ -187,6 +187,10 @@ func (s *session) watchTranscript(root string) {
 		s.mu.Lock()
 		var done []string
 		for _, id := range ended {
+			if s.over == nil {
+				s.over = map[string]bool{}
+			}
+			s.over[id] = true
 			if s.background[id] {
 				delete(s.background, id)
 				done = append(done, id)

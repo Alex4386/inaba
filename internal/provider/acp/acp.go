@@ -110,6 +110,8 @@ type session struct {
 	workflowCalls map[string]bool
 	// workflows are the agents of each watched workflow as they last stood, by its call.
 	workflows map[string][]*inabav1.WorkflowAgent
+	// over are the calls whose background task the transcript says ended (its task-notification), a workflow's included.
+	over map[string]bool
 	// The tool calls whose background task (a command, a subagent) is waited on, in v1.
 	background map[string]bool
 	// calls are this session's tool calls, by id, with their latest titles; acted those whose launch was taken up.
