@@ -2459,6 +2459,10 @@ function Clock({ at, className }: { at: number; className?: string }) {
   );
 }
 
+// A time shown only while its line is hovered or focused, keeping its place so the line does not move. A line
+// inside another (a subagent's in its call's) has a group of its own, so hovering the outer shows only the outer's.
+const hoverTime = "shrink-0 opacity-0 transition-opacity group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100";
+
 /** What can be done with a message. Out of the way until the message is hovered or focused. */
 function MessageActions({ text, at, onRewind, onFork }: { text: string; at: number; onRewind?: () => void; onFork?: () => void }) {
   const { t } = useI18n();
@@ -2504,7 +2508,8 @@ function ToolRow({ item, loadAttachment }: { item: Extract<Item, { type: "tool" 
     </>
   );
   return (
-    <Row icon={toolIcons[item.kind] ?? <WrenchIcon />} call={item.id}>
+    // Opened, the time it began is under what it gave back instead of at the end of the line.
+    <Row icon={toolIcons[item.kind] ?? <WrenchIcon />} call={item.id} at={open ? undefined : item.at}>
       {more ? (
         <button type="button" className="hover:text-foreground inline-flex max-w-full items-start gap-1 text-left" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {/* One line until opened, however long the command. */}
@@ -2529,6 +2534,7 @@ function ToolRow({ item, loadAttachment }: { item: Extract<Item, { type: "tool" 
           ))}
         </div>
       )}
+      {open && item.at !== undefined && <Clock at={item.at} className="-mt-1 mb-2 block" />}
       {agents.length > 0 && <WorkflowAgents toolCallId={item.id} agents={agents} />}
     </Row>
   );
@@ -2691,13 +2697,14 @@ function WorkflowAgents({ toolCallId, agents }: { toolCallId: string; agents: Wo
       <CollapsibleContent className="grid gap-0.5 border-t p-1">
         {agents.map((a) => (
           // A command has no conversation of its own to open.
-          <button key={a.id} type="button" disabled={a.command} className="enabled:hover:bg-muted flex min-w-0 items-center gap-2 rounded-sm px-2 py-1 text-left text-xs" onClick={() => setShown(a.id)}>
+          <button key={a.id} type="button" disabled={a.command} className="group/agent enabled:hover:bg-muted flex min-w-0 items-center gap-2 rounded-sm px-2 py-1 text-left text-xs" onClick={() => setShown(a.id)}>
             <AgentIcon agent={a} className="size-3.5 shrink-0" />
             <span className="text-foreground shrink-0">{a.label || a.id}</span>
             {a.phase && <span className="shrink-0">{a.phase}</span>}
             {agentRunning(a) && a.activity && <span className="min-w-0 flex-1 truncate font-mono">{a.activity}</span>}
             {a.stopped && (a.error ? <span className="text-destructive min-w-0 flex-1 truncate" title={a.error}>{a.error}</span> : <span className="shrink-0">{t("chat.workflowAgentStopped")}</span>)}
             <span className="ml-auto shrink-0 tabular-nums">{agentDuration(a, now, locale)}</span>
+            {a.startedAt && <Clock at={timestampMs(a.startedAt)} className="shrink-0 opacity-0 transition-opacity group-focus-visible/agent:opacity-100 group-hover/agent:opacity-100" />}
             {!a.command && <ChevronRightIcon className="size-3.5 shrink-0" />}
           </button>
         ))}
@@ -2833,11 +2840,13 @@ function optionName(t: ReturnType<typeof useI18n>["t"], o: PermissionRequest_Opt
 }
 
 /** A line of the conversation; call is the tool call it shows, which Go to finds it by. */
-function Row({ icon, children, className, call }: { icon: ReactNode; children: ReactNode; className?: string; call?: string }) {
+/** A step of the agent's work; at, when given, is when it ran, shown at the end of the line while it is hovered. */
+function Row({ icon, children, className, call, at }: { icon: ReactNode; children: ReactNode; className?: string; call?: string; at?: number }) {
   return (
-    <div data-call={call} className={cn("text-muted-foreground flex min-h-6 items-start gap-2 text-sm leading-6", className)}>
+    <div data-call={call} className={cn("group/row text-muted-foreground flex min-h-6 items-start gap-2 text-sm leading-6", className)}>
       <span className="flex h-6 w-4 shrink-0 items-center justify-center [&>svg]:size-4">{icon}</span>
       <div className="min-w-0 flex-1">{children}</div>
+      {at !== undefined && <Clock at={at} className={cn(hoverTime, "leading-6")} />}
     </div>
   );
 }

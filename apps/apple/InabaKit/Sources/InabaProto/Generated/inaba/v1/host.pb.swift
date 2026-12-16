@@ -3540,9 +3540,21 @@ public struct Inaba_V1_ThreadLogItem: Sendable {
 
     public var imagesSeq: UInt64 = 0
 
+    /// When the call began: the time of its first event.
+    public var at: SwiftProtobuf.Google_Protobuf_Timestamp {
+      get {return _at ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+      set {_at = newValue}
+    }
+    /// Returns true if `at` has been explicitly set.
+    public var hasAt: Bool {return self._at != nil}
+    /// Clears the value of `at`. Subsequent reads from it will return its default value.
+    public mutating func clearAt() {self._at = nil}
+
     public var unknownFields = SwiftProtobuf.UnknownStorage()
 
     public init() {}
+
+    fileprivate var _at: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
   }
 
   public struct Permission: Sendable {
@@ -11327,7 +11339,7 @@ extension Inaba_V1_ThreadLogItem.Restarted: SwiftProtobuf.Message, SwiftProtobuf
 
 extension Inaba_V1_ThreadLogItem.Tool: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".Tool"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}title\0\u{1}kind\0\u{1}status\0\u{1}input\0\u{1}output\0\u{1}agents\0\u{1}images\0\u{3}images_seq\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}title\0\u{1}kind\0\u{1}status\0\u{1}input\0\u{1}output\0\u{1}agents\0\u{1}images\0\u{3}images_seq\0\u{1}at\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -11344,12 +11356,17 @@ extension Inaba_V1_ThreadLogItem.Tool: SwiftProtobuf.Message, SwiftProtobuf._Mes
       case 7: try { try decoder.decodeRepeatedMessageField(value: &self.agents) }()
       case 8: try { try decoder.decodeRepeatedMessageField(value: &self.images) }()
       case 9: try { try decoder.decodeSingularUInt64Field(value: &self.imagesSeq) }()
+      case 10: try { try decoder.decodeSingularMessageField(value: &self._at) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.id.isEmpty {
       try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
     }
@@ -11377,6 +11394,9 @@ extension Inaba_V1_ThreadLogItem.Tool: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if self.imagesSeq != 0 {
       try visitor.visitSingularUInt64Field(value: self.imagesSeq, fieldNumber: 9)
     }
+    try { if let v = self._at {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -11390,6 +11410,7 @@ extension Inaba_V1_ThreadLogItem.Tool: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if lhs.agents != rhs.agents {return false}
     if lhs.images != rhs.images {return false}
     if lhs.imagesSeq != rhs.imagesSeq {return false}
+    if lhs._at != rhs._at {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

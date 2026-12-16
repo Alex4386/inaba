@@ -171,6 +171,14 @@ func TestAToolKeepsItsImagesAndTheirEventThroughUpdatesWithoutThem(t *testing.T)
 	eq(t, tool.ImagesSeq, 2)
 }
 
+func TestAToolKeepsTheTimeItBegan(t *testing.T) {
+	later := &timestamppb.Timestamp{Seconds: at.Seconds + 90}
+	update := ev(2, &inabav1.ToolCall{Id: "t", Status: "completed"})
+	update.Time = later
+	tool := fold([]*inabav1.Event{ev(1, &inabav1.ToolCall{Id: "t", Title: "ls"}), update}).Items()[0].GetTool()
+	eq(t, tool.At.GetSeconds(), at.Seconds)
+}
+
 func TestWhatAResumedStreamSendsAgainIsSkipped(t *testing.T) {
 	same(t, fold(events[:5], events[2:]).Items(), fold(events).Items())
 }

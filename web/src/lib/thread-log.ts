@@ -22,8 +22,9 @@ export type Item =
   // inaba's own message carrying on a turn the host's restart cut short, in place of a person's.
   | { type: "restarted"; at: number }
   // agents are those of a background workflow the call started, such as an ultracode run. images are
-  // those the tool gave back, and imagesSeq the event that carried them, which GetAttachment reads them from.
-  | { type: "tool"; id: string; title: string; kind: string; status: string; input: string; output: string; agents: WorkflowAgent[]; images: Attachment[]; imagesSeq: bigint }
+  // those the tool gave back, and imagesSeq the event that carried them, which GetAttachment reads them from. at is
+  // when the call began; unset from a host from before it said.
+  | { type: "tool"; id: string; title: string; kind: string; status: string; input: string; output: string; agents: WorkflowAgent[]; images: Attachment[]; imagesSeq: bigint; at?: number }
   // reach is set on inaba's own question, whether its agent tools may reach another thread.
   | { type: "permission"; requestId: string; title: string; options: PermissionRequest_Option[]; answer?: string; reach?: ReachAsk }
   /** A form the agent asks the person to fill in, such as its questions; answer is accept, decline or cancelled, and pairs what was answered. */
@@ -76,7 +77,7 @@ export function itemOf({ kind: k }: ThreadLogItem): Item {
     case "restarted":
       return { type: "restarted", at: ms(k.value.at) };
     case "tool":
-      return { type: "tool", id: k.value.id, title: k.value.title, kind: k.value.kind, status: k.value.status, input: k.value.input, output: k.value.output, agents: k.value.agents, images: k.value.images, imagesSeq: k.value.imagesSeq };
+      return { type: "tool", id: k.value.id, title: k.value.title, kind: k.value.kind, status: k.value.status, input: k.value.input, output: k.value.output, agents: k.value.agents, images: k.value.images, imagesSeq: k.value.imagesSeq, at: k.value.at && timestampMs(k.value.at) };
     case "permission":
       return { type: "permission", requestId: k.value.requestId, title: k.value.title, options: k.value.options, answer: k.value.answer, reach: k.value.reach };
     case "form":

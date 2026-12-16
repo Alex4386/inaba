@@ -1350,6 +1350,8 @@ message ThreadLogItem {
     repeated WorkflowAgent agents = 7;
     repeated Attachment images = 8;
     uint64 images_seq = 9;
+    // When the call began: the time of its first event.
+    google.protobuf.Timestamp at = 10;
   }
   message Permission {
     string request_id = 1;

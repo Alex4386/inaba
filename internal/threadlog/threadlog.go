@@ -184,13 +184,13 @@ func (l *Log) fold(e *inabav1.Event) {
 		// Late updates to a tool from an ended turn stay with it; only a new tool continues.
 		if old == nil {
 			l.continueTurn(at, e.Seq)
-			old = &inabav1.ThreadLogItem_Tool{}
+			old = &inabav1.ThreadLogItem_Tool{At: at}
 		}
 		// Updates carry only what changed.
 		next := &inabav1.ThreadLogItem_Tool{
 			Id: c.Id, Title: or(c.Title, old.Title), Kind: or(c.Kind, old.Kind), Status: or(c.Status, old.Status),
 			Input: or(c.Input, old.Input), Output: or(c.Output, old.Output),
-			Agents: old.Agents, Images: old.Images, ImagesSeq: old.ImagesSeq,
+			Agents: old.Agents, Images: old.Images, ImagesSeq: old.ImagesSeq, At: old.At,
 		}
 		if len(c.Agents) > 0 {
 			next.Agents = c.Agents
