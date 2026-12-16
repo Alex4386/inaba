@@ -310,8 +310,10 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
         stop = { shareShell(shell) },
     )
 
-    /** A message on its way; compared by identity, as the same text may be sent twice. */
-    class Sending(val text: String, val attachments: List<Host.Attachment>)
+    /** A message on its way, with how much of each file going up ahead of it the host has; compared by identity, as the same text may be sent twice. */
+    class Sending(val text: String, val attachments: List<Host.Attachment>) {
+        val progress = mutableStateMapOf<Int, Float>()
+    }
 
     val busy get() = steady?.let { it.status != Host.ThreadStatus.THREAD_STATUS_IDLE } ?: false
     val moreAbove get() = log.firstSeq > 1
@@ -693,7 +695,8 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
         val before = thread?.activitySeq ?: 0
         viewModelScope.launch {
             try {
-                threads.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(threadId).setText(text).addAllAttachments(attachments).setInterrupt(interrupt).build()).getOrThrow()
+                val files = Upload.prepare(app, threads, threadId, attachments, 0, s.progress)
+                threads.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(threadId).setText(text).addAllAttachments(files).setInterrupt(interrupt).build()).getOrThrow()
                 // The turn goes on in the status bar and on the lock screen once the app is left, as on iOS.
                 steady?.let { LiveUpdates.start(app, hostId, threadId, it.title.ifEmpty { it.provider }, before) }
                 sent++
@@ -706,7 +709,7 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
                 sending = sending - s
                 problem = describe(e)
                 // Files named by path are named in the text, and are found in it again.
-                restore(text, attachments.filter { !it.data.isEmpty })
+                restore(text, attachments.filter { !it.data.isEmpty || Upload.local(it) })
             }
         }
     }
@@ -943,11 +946,15 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
         take(threads.cancelQueued(Host.CancelQueuedRequest.newBuilder().setThreadId(threadId).setQueuedId(id).build()).getOrThrow())
     }
 
-    /** A waiting message's new text, and its attachments when they changed: those it keeps (by their place) and those added. */
-    suspend fun editQueued(q: Host.QueuedMessage, text: String, kept: List<Int>, added: List<Host.Attachment>): Boolean = run {
+    /**
+     * A waiting message's new text, and its attachments when they changed: those it keeps (by their place) and those added,
+     * with how much of each added file going up the host has in progress.
+     */
+    suspend fun editQueued(q: Host.QueuedMessage, text: String, kept: List<Int>, added: List<Host.Attachment>, progress: MutableMap<Int, Float>): Boolean = run {
         val req = Host.EditQueuedRequest.newBuilder().setThreadId(threadId).setQueuedId(q.id).setText(text)
         if (added.isNotEmpty() || kept.size != q.attachmentsCount) {
-            req.setAttachments(Host.QueuedAttachmentsEdit.newBuilder().addAllKeep(kept.sorted()).addAllAdd(added).addAllSeen(q.attachmentsList.map { it.name }))
+            val files = Upload.prepare(app, threads, threadId, added, kept.sumOf { q.getAttachments(it).data.size().toLong() }, progress)
+            req.setAttachments(Host.QueuedAttachmentsEdit.newBuilder().addAllKeep(kept.sorted()).addAllAdd(files).addAllSeen(q.attachmentsList.map { it.name }))
         }
         take(threads.editQueued(req.build()).getOrThrow())
     }

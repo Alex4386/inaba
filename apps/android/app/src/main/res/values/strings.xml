@@ -266,9 +266,7 @@
     <string name="add_files">Add Files</string>
     <string name="attach_empty">%1$s is empty.</string>
     <string name="attach_too_many">A message takes at most %1$d attachments; %2$s was left out.</string>
-    <string name="attach_image_too_large">%1$s is larger than %2$s, the limit for an image.</string>
     <string name="attach_file_too_large">%1$s is larger than %2$s, the limit for a file.</string>
-    <string name="attach_total_too_large">%1$s would take the attachments past %2$s in total.</string>
     <string name="attach_refused">%1$s cannot be attached: it is empty, too large, or one too many.</string>
     <string name="sending_size">Sending %1$s…</string>
     <string name="image">Image</string>

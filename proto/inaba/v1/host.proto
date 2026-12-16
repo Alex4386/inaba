@@ -220,15 +220,15 @@ message TurnUsage {
 message Attachment {
   string name = 1;
   string mime_type = 2;
-  // The file itself: an image up to 5 MiB, any other file up to 10 MiB. The host
-  // writes a non-image file into the thread's folder, under .inaba/uploads/, and
-  // keeps only its path and size from then on, so data is empty in the event log
-  // and the queue.
+  // The file itself, for an image the agent is shown: up to 5 MiB, 20 MiB a message. Any other
+  // file, or a larger image, is uploaded first (UploadAttachment) and named by path and size.
+  // Apps from before uploads send any file here, up to 10 MiB: the host writes one that is not
+  // an image into the thread's folder, under .inaba/uploads/, and keeps only its path and size
+  // from then on, so data is empty in the event log and the queue.
   bytes data = 3;
   // For a file in the thread's folder: its path, relative to the folder. data is empty.
   string path = 4;
-  // The uploaded file's size in bytes, once the host has written it out; unset for a
-  // file that was pointed at by path.
+  // An uploaded file's size in bytes; unset for a file that was pointed at by path.
   optional uint64 size = 5;
 }
 
@@ -715,6 +715,15 @@ service ThreadService {
       body: "*"
     };
   }
+  // Writes a file for a message into the thread's folder, under .inaba/uploads/, a piece at a time, so a
+  // large file goes up with its progress shown and no call carries more than a piece. The message then
+  // names it by the answer's path (Attachment.path) and size.
+  rpc UploadAttachment(UploadAttachmentRequest) returns (UploadAttachmentResponse) {
+    option (google.api.http) = {
+      post: "/v1/threads/{thread_id}/uploads"
+      body: "*"
+    };
+  }
   // Stops the running turn and pauses the queue; with background, also every piece of background work
   // the thread's agent runs, by starting the agent again on the same conversation.
   rpc Interrupt(InterruptRequest) returns (InterruptResponse) {
@@ -1066,6 +1075,26 @@ message ForkThreadRequest {
 message StartTurnResponse {
   // Set when the message was queued instead of started.
   string queued_id = 1;
+}
+
+message UploadAttachmentRequest {
+  string thread_id = 1;
+  // The file's name, as the message will show it; every piece gives the same one.
+  string name = 2;
+  // Empty for the first piece; for each after it, the first piece's answer.
+  string upload_id = 3;
+  // Where in the file the piece goes: the size the earlier pieces came to. A piece sent again, its
+  // answer lost, goes where it went before and replaces what it wrote from there.
+  uint64 offset = 4;
+  // At most 4 MiB, and the whole file at most 1 GiB.
+  bytes data = 5;
+}
+message UploadAttachmentResponse {
+  string upload_id = 1;
+  // Where the file is, in the thread's folder: the attachment's path.
+  string path = 2;
+  // How many bytes the file holds now.
+  uint64 size = 3;
 }
 
 message SetOptionRequest {

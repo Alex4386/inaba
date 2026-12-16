@@ -550,7 +550,7 @@ struct WorkLog: View {
     }
 }
 
-/// A message still on its way to the host, dimmed, with how much it carries.
+/// A message still on its way to the host, dimmed, with how much it carries and how far each file uploaded has gone.
 struct SendingBubble: View {
     let sending: Conversation.Sending
 
@@ -569,6 +569,11 @@ struct SendingBubble: View {
                 }
             }
             .opacity(0.6)
+            // Each file going up ahead of the message, as the host takes it.
+            ForEach(sending.uploaded.keys.sorted(), id: \.self) { i in
+                ProgressView(value: sending.uploaded[i] ?? 0) { Text(verbatim: sending.attachments[i].name).font(.caption) }
+                    .frame(maxWidth: 240)
+            }
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
                 if size > 0 {

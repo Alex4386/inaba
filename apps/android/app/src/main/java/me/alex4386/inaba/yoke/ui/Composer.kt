@@ -86,6 +86,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -746,6 +747,7 @@ private fun QueueEditSheet(vm: Conversation, queued: Host.QueuedMessage, onDismi
     var kept by remember { mutableStateOf(queued.attachmentsList.indices.toList()) }
     var added by remember { mutableStateOf(emptyList<Host.Attachment>()) }
     var saving by remember { mutableStateOf(false) }
+    val progress = remember { mutableStateMapOf<Int, Float>() }
     val tooLong = stringResource(R.string.too_long, MAX_CHARS)
     // Checked against the same caps as the composer, counting what the message keeps.
     // The sheet's own, as what is added in it is: both go when it closes.
@@ -758,15 +760,15 @@ private fun QueueEditSheet(vm: Conversation, queued: Host.QueuedMessage, onDismi
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             Text(stringResource(R.string.attachments), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            val row = @Composable { a: Host.Attachment, remove: () -> Unit ->
+            val row = @Composable { a: Host.Attachment, uploaded: Float?, remove: () -> Unit ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FileChip(a)
+                    Uploading(uploaded) { FileChip(a) }
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = remove, enabled = !saving) { Icon(Icons.Filled.Close, stringResource(R.string.remove_named, a.name)) }
                 }
             }
-            for (k in kept) row(queued.getAttachments(k)) { kept = kept - k }
-            added.forEachIndexed { i, a -> row(a) { added = added.filterIndexed { k, _ -> k != i } } }
+            for (k in kept) row(queued.getAttachments(k), null) { kept = kept - k }
+            added.forEachIndexed { i, a -> row(a, progress[i]) { added = added.filterIndexed { k, _ -> k != i } } }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = attach.photos, enabled = !saving) {
                     Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(18.dp))
@@ -791,8 +793,9 @@ private fun QueueEditSheet(vm: Conversation, queued: Host.QueuedMessage, onDismi
                             saving = true
                             scope.launch {
                                 // A failure keeps the editor open.
-                                if (vm.editQueued(queued, text, kept, added)) onDismiss()
+                                if (vm.editQueued(queued, text, kept, added, progress)) onDismiss()
                                 saving = false
+                                progress.clear()
                             }
                         }
                     },

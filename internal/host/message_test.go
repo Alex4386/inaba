@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -871,5 +872,106 @@ func TestRecentEventsReachTheLatestTurn(t *testing.T) {
 	}
 	if got := turns.Of(evs.Events, 1); len(got) != 1 || got[0].Asked != "ask 599" || got[0].Answer != "answer 599" {
 		t.Fatalf("latest turn %v", got)
+	}
+}
+
+// A file goes up ahead of its message in pieces, a piece sent again replacing itself, and the message names it
+// by the path it was written to, which reaches the agent as an uploaded file does.
+func TestAFileIsUploadedInPiecesAheadOfItsMessage(t *testing.T) {
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	cwd := t.TempDir()
+	if _, err := git(ctx, cwd, "init", "-q"); err != nil {
+		t.Skip("git is not available:", err)
+	}
+	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: cwd})
+	if err != nil {
+		t.Fatal(err)
+	}
+	up := func(id string, offset uint64, data string) (*inabav1.UploadAttachmentResponse, error) {
+		return h.UploadAttachment(ctx, &inabav1.UploadAttachmentRequest{ThreadId: th.Id, Name: "../big.txt", UploadId: id, Offset: offset, Data: []byte(data)})
+	}
+	first, err := up("", 0, "hello ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := up(first.UploadId, 6, "wor"); err != nil {
+		t.Fatal(err)
+	}
+	// Its answer lost, the piece goes again, then the last.
+	if _, err := up(first.UploadId, 6, "wor"); err != nil {
+		t.Fatal(err)
+	}
+	last, err := up(first.UploadId, 9, "ld")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last.Path != first.Path || last.Size != 11 || path.Base(last.Path) != "big.txt" || !strings.HasPrefix(last.Path, uploadsDir(th.Id)+"/") {
+		t.Fatalf("uploaded as %v, then %v", first, last)
+	}
+	for _, c := range []struct {
+		id     string
+		offset uint64
+		data   string
+		code   connect.Code
+	}{
+		{"", 3, "x", connect.CodeInvalidArgument},
+		{"../../etc", 0, "x", connect.CodeInvalidArgument},
+		{"0123456789abcdef", 0, "x", connect.CodeNotFound},
+		{first.UploadId, 12, "x", connect.CodeFailedPrecondition},
+		{first.UploadId, 0, strings.Repeat("x", rules.MaxUploadPiece+1), connect.CodeInvalidArgument},
+		{first.UploadId, rules.MaxUploadBytes, "x", connect.CodeInvalidArgument},
+	} {
+		if _, err := up(c.id, c.offset, c.data); connect.CodeOf(err) != c.code {
+			t.Errorf("upload %q at %d: %v, want %v", c.id, c.offset, err, c.code)
+		}
+	}
+	att := &inabav1.Attachment{Name: "big.txt", MimeType: "text/plain", Path: last.Path, Size: proto.Uint64(last.Size)}
+	if _, err := h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: "read it", Attachments: []*inabav1.Attachment{att}}); err != nil {
+		t.Fatal(err)
+	}
+	var said string
+	for range 300 {
+		evs, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+		for _, e := range evs.Events {
+			if d := e.GetTextDelta(); d != nil && strings.HasPrefix(d.Text, "file:") {
+				said = d.Text
+			}
+		}
+		if said != "" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if want := "file:" + filepath.Join(cwd, last.Path) + "=hello world"; strings.TrimSuffix(said, "\n") != want {
+		t.Fatalf("agent was told %q, want %q", said, want)
+	}
+	if st, _ := git(ctx, cwd, "status", "--porcelain", "--untracked-files=all"); st != "" {
+		t.Fatalf("uploads show in git status: %q", st)
+	}
+}
+
+// A whole piece of an upload, and a message with all the images it may carry, get through the host's API, past the
+// 4 MiB connect and vanguard take by default.
+func TestTheLargestCallsGetThroughTheAPI(t *testing.T) {
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	th, err := h.CreateThread(Trusted(context.Background()), &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport, as, _ := seatClient(t, h)
+	threads := inabav1connect.NewThreadServiceClient(connect.NewClient(transport))
+	ctx := as("alice", "")
+	if _, err := threads.UploadAttachment(ctx, &inabav1.UploadAttachmentRequest{ThreadId: th.Id, Name: "f.bin", Data: make([]byte, rules.MaxUploadPiece)}); err != nil {
+		t.Fatalf("a whole piece: %v", err)
+	}
+	var images []*inabav1.Attachment
+	for range rules.MaxAttachmentBytes / rules.MaxImageBytes {
+		images = append(images, &inabav1.Attachment{Name: "p.png", MimeType: "image/png", Data: make([]byte, rules.MaxImageBytes)})
+	}
+	if _, err := threads.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: "look", Attachments: images}); err != nil {
+		t.Fatalf("a message of %d MiB of images: %v", rules.MaxAttachmentBytes>>20, err)
 	}
 }

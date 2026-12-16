@@ -28,29 +28,33 @@ export function parseBuiltin(message: string, available: readonly BuiltinCommand
 
 // The host's caps (internal/rules/attachments.go); kept equal so the error is shown here and not after the upload.
 export const maxAttachments = 20;
+/** An image the message carries itself, for the agent to see, and all of them together. */
 export const maxImageBytes = 5 << 20;
-export const maxFileBytes = 10 << 20;
 export const maxTotalBytes = 20 << 20;
+/** A file uploaded ahead of its message (UploadAttachment), and each piece it goes up in. */
+export const maxFileBytes = 1 << 30;
+export const maxUploadPiece = 4 << 20;
 
-/** Why a file cannot join the attachments already held (their count and data size), or undefined when it can. */
-export function attachmentProblem(file: { size: number; type: string }, held: { count: number; bytes: number }): "empty" | "tooMany" | "imageTooLarge" | "fileTooLarge" | "totalTooLarge" | undefined {
-  const image = file.type.startsWith("image/");
+/** Whether a file goes in its message itself, as an image the agent is shown, beside the bytes the message carries already; any other is uploaded first. */
+export function inline(file: { size: number; type: string }, inlineHeld: number): boolean {
+  return file.type.startsWith("image/") && file.size <= maxImageBytes && inlineHeld + file.size <= maxTotalBytes;
+}
+
+/** Why a file cannot join the attachments already held, or undefined when it can. */
+export function attachmentProblem(file: { size: number }, held: { count: number }): "empty" | "tooMany" | "fileTooLarge" | undefined {
   // The host takes data attachments only with bytes in them.
   if (file.size === 0) return "empty";
   if (held.count >= maxAttachments) return "tooMany";
-  if (image && file.size > maxImageBytes) return "imageTooLarge";
-  if (!image && file.size > maxFileBytes) return "fileTooLarge";
-  if (held.bytes + file.size > maxTotalBytes) return "totalTooLarge";
+  if (file.size > maxFileBytes) return "fileTooLarge";
 }
 
 const mib = (bytes: number) => `${bytes / (1 << 20)} MiB`;
 // The cap each refusal names, so the messages carry the numbers above and not their own copies.
-const problemMax = { empty: "", tooMany: String(maxAttachments), imageTooLarge: mib(maxImageBytes), fileTooLarge: mib(maxFileBytes), totalTooLarge: mib(maxTotalBytes) };
+const problemMax = { empty: "", tooMany: String(maxAttachments), fileTooLarge: mib(maxFileBytes) };
 
 /** The files that fit beside the attachments held, in order; each one refused is said in a toast. */
 export function acceptAttachments(list: FileList | File[], held: readonly Attachment[], t: Translate): File[] {
-  // An uploaded file the host wrote out keeps its size, not its data.
-  const count = { count: held.length, bytes: held.reduce((n, a) => n + a.data.length + Number(a.size ?? 0n), 0) };
+  const count = { count: held.length };
   return Array.from(list).filter((file) => {
     const problem = attachmentProblem(file, count);
     if (problem) {
@@ -58,13 +62,13 @@ export function acceptAttachments(list: FileList | File[], held: readonly Attach
       return false;
     }
     count.count++;
-    count.bytes += file.size;
     return true;
   });
 }
 
 /** A file read in as an attachment to send, or undefined, with the error shown, when it cannot be read. */
 export async function readAttachment(file: File): Promise<Attachment | undefined> {
+  // shortcut: the whole file is read in, up to maxFileBytes, and uploaded from memory; read pieces from the File if large files run the tab out of memory.
   try {
     const data = new Uint8Array(await file.arrayBuffer());
     // The host tells images from other files by the type, so an unknown type must not be left empty.

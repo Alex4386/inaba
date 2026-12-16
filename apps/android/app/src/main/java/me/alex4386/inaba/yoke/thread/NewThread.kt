@@ -1,6 +1,7 @@
 package me.alex4386.inaba.yoke.thread
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -70,6 +71,9 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
     /** The files going with the first message. */
     var attachments by mutableStateOf<List<Host.Attachment>>(emptyList())
     val attaching = Reading(viewModelScope)
+
+    /** How much of each file going up ahead of the first message the host has, by its place, while it starts. */
+    val progress = mutableStateMapOf<Int, Float>()
     var git by mutableStateOf<Host.GitStatus?>(null)
         private set
     var worktree by mutableStateOf(false)
@@ -190,7 +194,8 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
                     api.createThread(req.build()).getOrThrow().also { made = it }
                 }
                 if (chat && (message.isNotEmpty() || files.isNotEmpty())) {
-                    api.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(thread.id).setText(message).addAllAttachments(files).build()).getOrThrow()
+                    val sent = Upload.prepare(app, api, thread.id, files, 0, progress)
+                    api.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(thread.id).setText(message).addAllAttachments(sent).build()).getOrThrow()
                     LiveUpdates.start(app, hostId, thread.id, thread.title.ifEmpty { provider.shownName }, thread.activitySeq)
                 }
                 started = thread
@@ -200,6 +205,7 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
                 problem = Conversation.describe(e)
             } finally {
                 starting = false
+                progress.clear()
             }
         }
     }

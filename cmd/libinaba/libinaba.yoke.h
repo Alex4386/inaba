@@ -53,6 +53,9 @@ int32_t inaba_attachment_limits(uint8_t **out, size_t *out_len);
 // Why a file of size bytes and this MIME type (UTF-8) cannot join the attachments held, their count
 // and bytes, by the host's caps: returns an AttachmentProblem, 0 when it can.
 int32_t inaba_attachment_problem(int64_t size, const uint8_t *mime_type, size_t len, int64_t held_count, int64_t held_bytes);
+// 1 when a file goes in its message itself, as an image the agent is shown, beside the inline_held bytes the
+// message carries already (internal/rules.Inline); 0 when it is uploaded first (UploadAttachment).
+int32_t inaba_attachment_inline(int64_t size, const uint8_t *mime_type, size_t len, int64_t inline_held);
 
 // The tabs a thread's layout (Thread.layout, UTF-8) says its driver uses in windows of their own
 // (internal/rules.PoppedOut): a PoppedOutTabs, empty for a layout that cannot be read.

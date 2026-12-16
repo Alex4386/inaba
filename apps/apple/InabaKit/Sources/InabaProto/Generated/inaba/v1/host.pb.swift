@@ -678,17 +678,17 @@ public struct Inaba_V1_Attachment: Sendable {
 
   public var mimeType: String = String()
 
-  /// The file itself: an image up to 5 MiB, any other file up to 10 MiB. The host
-  /// writes a non-image file into the thread's folder, under .inaba/uploads/, and
-  /// keeps only its path and size from then on, so data is empty in the event log
-  /// and the queue.
+  /// The file itself, for an image the agent is shown: up to 5 MiB, 20 MiB a message. Any other
+  /// file, or a larger image, is uploaded first (UploadAttachment) and named by path and size.
+  /// Apps from before uploads send any file here, up to 10 MiB: the host writes one that is not
+  /// an image into the thread's folder, under .inaba/uploads/, and keeps only its path and size
+  /// from then on, so data is empty in the event log and the queue.
   public var data: Data = Data()
 
   /// For a file in the thread's folder: its path, relative to the folder. data is empty.
   public var path: String = String()
 
-  /// The uploaded file's size in bytes, once the host has written it out; unset for a
-  /// file that was pointed at by path.
+  /// An uploaded file's size in bytes; unset for a file that was pointed at by path.
   public var size: UInt64 {
     get {return _size ?? 0}
     set {_size = newValue}
@@ -2555,6 +2555,49 @@ public struct Inaba_V1_StartTurnResponse: Sendable {
 
   /// Set when the message was queued instead of started.
   public var queuedID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_UploadAttachmentRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var threadID: String = String()
+
+  /// The file's name, as the message will show it; every piece gives the same one.
+  public var name: String = String()
+
+  /// Empty for the first piece; for each after it, the first piece's answer.
+  public var uploadID: String = String()
+
+  /// Where in the file the piece goes: the size the earlier pieces came to. A piece sent again, its
+  /// answer lost, goes where it went before and replaces what it wrote from there.
+  public var offset: UInt64 = 0
+
+  /// At most 4 MiB, and the whole file at most 1 GiB.
+  public var data: Data = Data()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_UploadAttachmentResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var uploadID: String = String()
+
+  /// Where the file is, in the thread's folder: the attachment's path.
+  public var path: String = String()
+
+  /// How many bytes the file holds now.
+  public var size: UInt64 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -9554,6 +9597,96 @@ extension Inaba_V1_StartTurnResponse: SwiftProtobuf.Message, SwiftProtobuf._Mess
 
   public static func ==(lhs: Inaba_V1_StartTurnResponse, rhs: Inaba_V1_StartTurnResponse) -> Bool {
     if lhs.queuedID != rhs.queuedID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_UploadAttachmentRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".UploadAttachmentRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}name\0\u{3}upload_id\0\u{1}offset\0\u{1}data\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.uploadID) }()
+      case 4: try { try decoder.decodeSingularUInt64Field(value: &self.offset) }()
+      case 5: try { try decoder.decodeSingularBytesField(value: &self.data) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 1)
+    }
+    if !self.name.isEmpty {
+      try visitor.visitSingularStringField(value: self.name, fieldNumber: 2)
+    }
+    if !self.uploadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.uploadID, fieldNumber: 3)
+    }
+    if self.offset != 0 {
+      try visitor.visitSingularUInt64Field(value: self.offset, fieldNumber: 4)
+    }
+    if !self.data.isEmpty {
+      try visitor.visitSingularBytesField(value: self.data, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_UploadAttachmentRequest, rhs: Inaba_V1_UploadAttachmentRequest) -> Bool {
+    if lhs.threadID != rhs.threadID {return false}
+    if lhs.name != rhs.name {return false}
+    if lhs.uploadID != rhs.uploadID {return false}
+    if lhs.offset != rhs.offset {return false}
+    if lhs.data != rhs.data {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_UploadAttachmentResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".UploadAttachmentResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}upload_id\0\u{1}path\0\u{1}size\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.uploadID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.size) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.uploadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.uploadID, fieldNumber: 1)
+    }
+    if !self.path.isEmpty {
+      try visitor.visitSingularStringField(value: self.path, fieldNumber: 2)
+    }
+    if self.size != 0 {
+      try visitor.visitSingularUInt64Field(value: self.size, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_UploadAttachmentResponse, rhs: Inaba_V1_UploadAttachmentResponse) -> Bool {
+    if lhs.uploadID != rhs.uploadID {return false}
+    if lhs.path != rhs.path {return false}
+    if lhs.size != rhs.size {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

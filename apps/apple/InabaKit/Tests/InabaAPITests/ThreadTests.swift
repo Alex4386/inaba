@@ -147,15 +147,49 @@ final class ThreadTextTests: XCTestCase {
         XCTAssertNil(ComposerInput.trigger("mail me@home"))
         XCTAssertEqual(ComposerInput.mentions("@a and @b and @a").map(\.path), ["a", "b"])
         // The host's caps and rule, through libinaba.
-        XCTAssertEqual([ComposerInput.maxAttachments, ComposerInput.maxImageBytes, ComposerInput.maxFileBytes, ComposerInput.maxTotalBytes],
-                       [20, 5 << 20, 10 << 20, 20 << 20])
+        XCTAssertEqual([ComposerInput.maxAttachments, ComposerInput.maxImageBytes, ComposerInput.maxFileBytes, ComposerInput.maxTotalBytes, ComposerInput.maxUploadPieceBytes],
+                       [20, 5 << 20, 1 << 30, 20 << 20, 4 << 20])
         XCTAssertEqual(ComposerInput.problem(size: 0, mimeType: "image/png", heldCount: 0, heldBytes: 0), .empty)
         XCTAssertEqual(ComposerInput.problem(size: 1, mimeType: "image/png", heldCount: 20, heldBytes: 0), .tooMany)
-        XCTAssertEqual(ComposerInput.problem(size: 6 << 20, mimeType: "image/png", heldCount: 0, heldBytes: 0), .imageTooLarge)
-        XCTAssertNil(ComposerInput.problem(size: 6 << 20, mimeType: "text/plain", heldCount: 0, heldBytes: 0))
-        XCTAssertEqual(ComposerInput.problem(size: 11 << 20, mimeType: "", heldCount: 0, heldBytes: 0), .fileTooLarge)
-        XCTAssertEqual(ComposerInput.problem(size: 6 << 20, mimeType: "text/plain", heldCount: 0, heldBytes: 15 << 20), .totalTooLarge)
+        // A large image or file is uploaded, so only the upload's cap refuses it.
+        XCTAssertNil(ComposerInput.problem(size: 6 << 20, mimeType: "image/png", heldCount: 0, heldBytes: 0))
+        XCTAssertNil(ComposerInput.problem(size: 6 << 20, mimeType: "text/plain", heldCount: 0, heldBytes: 15 << 20))
+        XCTAssertEqual(ComposerInput.problem(size: (1 << 30) + 1, mimeType: "", heldCount: 0, heldBytes: 0), .fileTooLarge)
+        XCTAssertTrue(ComposerInput.inline(size: 5 << 20, mimeType: "image/png", inlineHeld: 15 << 20))
+        XCTAssertFalse(ComposerInput.inline(size: 5 << 20, mimeType: "image/png", inlineHeld: (15 << 20) + 1))
+        XCTAssertFalse(ComposerInput.inline(size: 1, mimeType: "text/plain", inlineHeld: 0))
         XCTAssertNil(ComposerInput.problem(size: 1, mimeType: "", heldCount: 19, heldBytes: 0))
+    }
+
+    @MainActor
+    func testFilesGoUpInPiecesAndImagesStayInTheMessage() async throws {
+        let piece = ComposerInput.maxUploadPieceBytes
+        func file(_ name: String, _ mime: String, _ size: Int) -> Inaba_V1_Attachment {
+            .with { ($0.name, $0.mimeType, $0.data) = (name, mime, Data(repeating: 1, count: size)) }
+        }
+        let mention = Inaba_V1_Attachment.with { ($0.name, $0.path) = ("a.go", "a.go") }
+        let given = [file("p.png", "image/png", 10), file("big.zip", "application/zip", piece * 2 + 3), mention]
+        var calls: [Inaba_V1_UploadAttachmentRequest] = []
+        var seen: [Double] = []
+        let sent = try await AttachmentUpload.prepare(given, threadID: "t", piece: { req in
+            calls.append(req)
+            return .with { ($0.uploadID, $0.path, $0.size) = ("u1", ".inaba/uploads/t/u1/big.zip", req.offset + UInt64(req.data.count)) }
+        }, progress: { i, f in XCTAssertEqual(i, 1); seen.append(f) })
+        XCTAssertEqual(calls.map(\.offset), [0, UInt64(piece), UInt64(piece * 2)])
+        XCTAssertEqual(calls.map(\.uploadID), ["", "u1", "u1"])
+        XCTAssertEqual(calls.map(\.data.count), [piece, piece, 3])
+        XCTAssertEqual(seen.last, 1)
+        XCTAssertEqual(sent[0], given[0])
+        XCTAssertEqual([sent[1].path, sent[1].mimeType], [".inaba/uploads/t/u1/big.zip", "application/zip"])
+        XCTAssertEqual(sent[1].size, UInt64(piece * 2 + 3))
+        XCTAssertTrue(sent[1].data.isEmpty)
+        XCTAssertEqual(sent[2], mention)
+
+        // A host from before uploads takes every file in the message, as it did.
+        let old = try await AttachmentUpload.prepare([given[1], file("c.txt", "text/plain", 1)], threadID: "t", piece: { _ in
+            throw ConnectError(code: .unimplemented, message: nil, exception: nil, details: [], metadata: [:])
+        })
+        XCTAssertEqual(old.map(\.data.count), [piece * 2 + 3, 1])
     }
 }
 

@@ -54,6 +54,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -94,7 +95,6 @@ import inaba.v1.Host
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
-import java.io.InputStream
 import java.nio.ByteBuffer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -104,6 +104,7 @@ import me.alex4386.inaba.yoke.Problem
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.thread.ComposerInput
 import me.alex4386.inaba.yoke.thread.Reading
+import me.alex4386.inaba.yoke.thread.readUpTo
 
 // Files going with a message, in the open thread's composer, a queued message's editor and a new thread: picked, checked
 // against the host's caps, shown, and opened. Inaba Yoke's Attachments.swift, and the attachment half of Composer.swift
@@ -155,18 +156,8 @@ internal fun agentReadyImage(bytes: ByteArray, mime: String): Pair<ByteArray, St
     return out to "image/jpeg"
 }
 
-private class Picked(val name: String, val mime: String, val data: ByteArray)
-
-private fun InputStream.readUpTo(limit: Int): ByteArray {
-    val out = ByteArrayOutputStream()
-    val buffer = ByteArray(64 shl 10)
-    while (out.size() < limit) {
-        val n = read(buffer, 0, minOf(buffer.size, limit - out.size()))
-        if (n < 0) break
-        out.write(buffer, 0, n)
-    }
-    return out.toByteArray()
-}
+/** A file picked: its bytes, or null when it is too large to hold and is read from its Uri as it goes up (Upload.local). */
+private class Picked(val name: String, val mime: String, val data: ByteArray?, val size: Long)
 
 /** What another app handed over at a Uri: its name, type and bytes; a photo made agent-ready when convert says so. */
 private fun read(context: Context, uri: Uri, convert: Boolean): Picked {
@@ -175,23 +166,29 @@ private fun read(context: Context, uri: Uri, convert: Boolean): Picked {
     val name = shown ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file"
     val mime = resolver.getType(uri) ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()).orEmpty()
     val photo = convert && mime.startsWith("image/")
-    // Never more than could be sent, however large the file: one byte past the cap is enough to refuse it. A photo
-    // is made smaller before it is checked, so more of it is read, but not more than memory surely holds.
-    val data = (resolver.openInputStream(uri) ?: throw FileNotFoundException(name)).use { it.readUpTo(if (photo) 32 shl 20 else ComposerInput.MAX_FILE_BYTES + 1) }
-    if (!photo) return Picked(name, mime, data)
+    // Held in memory up to what a host from before uploads takes in a message; past that only counted, and it goes up
+    // from the Uri. A photo is made smaller before it is checked, so more of it is read, but not more than memory surely holds.
+    val limit = if (photo) 32 shl 20 else ComposerInput.MAX_FILE_BYTES
+    val (data, size) = (resolver.openInputStream(uri) ?: throw FileNotFoundException(name)).use { input ->
+        val head = input.readUpTo(limit + 1)
+        var size = head.size.toLong()
+        // Counted no further than one byte past the upload cap, enough to refuse it.
+        val buffer = ByteArray(64 shl 10)
+        while (head.size > limit && size <= ComposerInput.MAX_UPLOAD_BYTES) size += input.read(buffer).takeIf { it >= 0 } ?: break
+        head to size
+    }
+    if (data.size > limit) return Picked(name, mime, null, size)
+    if (!photo) return Picked(name, mime, data, size)
     val (ready, type) = agentReadyImage(data, mime)
-    return Picked(if (type == mime) name else name.substringBeforeLast('.') + ".jpg", type, ready)
+    return Picked(if (type == mime) name else name.substringBeforeLast('.') + ".jpg", type, ready, ready.size.toLong())
 }
 
 /** Why the file named was refused, with the host's caps in it, as the composer and a new thread say it (ComposerInput.Problem.message). */
 internal fun AttachmentProblem.message(context: Context, name: String): String {
-    fun mib(n: Int) = "${n shr 20} MiB"
     return when (this) {
         AttachmentProblem.ATTACHMENT_PROBLEM_EMPTY -> context.getString(R.string.attach_empty, name)
         AttachmentProblem.ATTACHMENT_PROBLEM_TOO_MANY -> context.getString(R.string.attach_too_many, ComposerInput.MAX_ATTACHMENTS, name)
-        AttachmentProblem.ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE -> context.getString(R.string.attach_image_too_large, name, mib(ComposerInput.MAX_IMAGE_BYTES))
-        AttachmentProblem.ATTACHMENT_PROBLEM_FILE_TOO_LARGE -> context.getString(R.string.attach_file_too_large, name, mib(ComposerInput.MAX_FILE_BYTES))
-        AttachmentProblem.ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE -> context.getString(R.string.attach_total_too_large, name, mib(ComposerInput.MAX_TOTAL_BYTES))
+        AttachmentProblem.ATTACHMENT_PROBLEM_FILE_TOO_LARGE -> context.getString(R.string.attach_file_too_large, name, "${ComposerInput.MAX_UPLOAD_BYTES shr 30} GiB")
         else -> context.getString(R.string.attach_refused, name)
     }
 }
@@ -228,12 +225,13 @@ internal fun rememberAttach(reading: Reading, held: () -> List<Host.Attachment>,
                         // Off the main thread: a file kept in the cloud is fetched first, and a photo is re-encoded.
                         val f = withContext(Dispatchers.IO) { read(context.applicationContext, uri, convert) }
                         val now = held()
-                        val problem = ComposerInput.problem(f.data.size.toLong(), f.mime, now.size, ComposerInput.bytes(now))
+                        val problem = ComposerInput.problem(f.size, now.size)
                         if (problem != null) {
                             refused(problem.message(context, f.name))
                         } else {
                             // The host tells images from other files by the type, so an unknown type must not be left empty.
-                            add(Host.Attachment.newBuilder().setName(f.name).setMimeType(f.mime.ifEmpty { "application/octet-stream" }).setData(UnsafeByteOperations.unsafeWrap(f.data)).build())
+                            val a = Host.Attachment.newBuilder().setName(f.name).setMimeType(f.mime.ifEmpty { "application/octet-stream" })
+                            add((if (f.data != null) a.setData(UnsafeByteOperations.unsafeWrap(f.data)) else a.setPath(uri.toString()).setSize(f.size)).build())
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -293,12 +291,15 @@ internal fun AttachMenu(attach: Attach, enabled: Boolean = true) {
     }
 }
 
-/** The files going with a message: images as thumbnails, other files by name, each with a button to take it off; a spinner while more are read. */
+/**
+ * The files going with a message: images as thumbnails, other files by name, each with a button to take it off; a spinner
+ * while more are read. progress has, by place, how much of each file going up the host has.
+ */
 @Composable
-internal fun AttachmentRow(attachments: List<Host.Attachment>, reading: Boolean, enabled: Boolean = true, onRemove: (Int) -> Unit) {
+internal fun AttachmentRow(attachments: List<Host.Attachment>, reading: Boolean, enabled: Boolean = true, progress: Map<Int, Float> = emptyMap(), onRemove: (Int) -> Unit) {
     val tile = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        attachments.forEachIndexed { i, a ->
+        attachments.forEachIndexed { i, a -> Uploading(progress[i]) {
             val remove = stringResource(R.string.remove_named, a.name.ifEmpty { a.path })
             if (a.mimeType.startsWith("image/") && !a.data.isEmpty) {
                 Box {
@@ -318,8 +319,21 @@ internal fun AttachmentRow(attachments: List<Host.Attachment>, reading: Boolean,
                     }
                 }
             }
-        }
+        } }
         if (reading) Box(tile, contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
+    }
+}
+
+/** A file going up ahead of its message, while it does: a bar along the foot of what shows it, filling as the host takes its pieces. */
+@Composable
+internal fun Uploading(progress: Float?, content: @Composable () -> Unit) {
+    Box {
+        content()
+        if (progress != null) {
+            Box(Modifier.matchParentSize().padding(horizontal = 8.dp, vertical = 2.dp), contentAlignment = Alignment.BottomCenter) {
+                LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth())
+            }
+        }
     }
 }
 

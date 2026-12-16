@@ -265,9 +265,7 @@
     <string name="add_files">파일 추가</string>
     <string name="attach_empty">%1$s이(가) 비어 있습니다.</string>
     <string name="attach_too_many">메시지에는 첨부 파일을 최대 %1$d개까지 넣을 수 있어 %2$s은(는) 제외되었습니다.</string>
-    <string name="attach_image_too_large">%1$s이(가) 이미지 한도인 %2$s보다 큽니다.</string>
     <string name="attach_file_too_large">%1$s이(가) 파일 한도인 %2$s보다 큽니다.</string>
-    <string name="attach_total_too_large">%1$s을(를) 추가하면 첨부 파일이 총 %2$s을(를) 넘습니다.</string>
     <string name="attach_refused">%1$s을(를) 첨부할 수 없습니다: 비어 있거나, 너무 크거나, 개수를 초과했습니다.</string>
     <string name="sending_size">%1$s 보내는 중…</string>
     <string name="image">이미지</string>

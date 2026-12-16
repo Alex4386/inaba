@@ -628,7 +628,7 @@ struct UsageMeter: View {
 extension ComposerInput.Problem {
     /// Why the file named was refused, with the host's caps in it, as the composer and a new thread say it.
     func message(_ name: String) -> String {
-        let mib = { (n: Int) in "\(n >> 20) MiB" }
+        let mib = { (n: Int) in n >= 1 << 30 ? "\(n >> 30) GiB" : "\(n >> 20) MiB" }
         return switch self {
         case .empty: String(localized: "\(name) is empty.")
         case .tooMany: String(localized: "A message takes at most \(ComposerInput.maxAttachments) attachments; \(name) was left out.")

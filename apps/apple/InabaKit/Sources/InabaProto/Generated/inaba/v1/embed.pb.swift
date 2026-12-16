@@ -310,12 +310,17 @@ public struct Inaba_V1_AttachmentLimits: Sendable {
 
   public var maxCount: UInt32 = 0
 
+  /// An image the message carries itself, for the agent to see; a larger one is uploaded.
   public var maxImageBytes: UInt64 = 0
 
+  /// A file, uploaded ahead of its message (UploadAttachment).
   public var maxFileBytes: UInt64 = 0
 
-  /// All of a message's files together.
+  /// All the images a message carries itself together.
   public var maxTotalBytes: UInt64 = 0
+
+  /// The most one UploadAttachment piece takes.
+  public var maxUploadPieceBytes: UInt64 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -725,7 +730,7 @@ extension Inaba_V1_EmbedError: SwiftProtobuf.Message, SwiftProtobuf._MessageImpl
 
 extension Inaba_V1_AttachmentLimits: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AttachmentLimits"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}max_count\0\u{3}max_image_bytes\0\u{3}max_file_bytes\0\u{3}max_total_bytes\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}max_count\0\u{3}max_image_bytes\0\u{3}max_file_bytes\0\u{3}max_total_bytes\0\u{3}max_upload_piece_bytes\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -737,6 +742,7 @@ extension Inaba_V1_AttachmentLimits: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case 2: try { try decoder.decodeSingularUInt64Field(value: &self.maxImageBytes) }()
       case 3: try { try decoder.decodeSingularUInt64Field(value: &self.maxFileBytes) }()
       case 4: try { try decoder.decodeSingularUInt64Field(value: &self.maxTotalBytes) }()
+      case 5: try { try decoder.decodeSingularUInt64Field(value: &self.maxUploadPieceBytes) }()
       default: break
       }
     }
@@ -755,6 +761,9 @@ extension Inaba_V1_AttachmentLimits: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if self.maxTotalBytes != 0 {
       try visitor.visitSingularUInt64Field(value: self.maxTotalBytes, fieldNumber: 4)
     }
+    if self.maxUploadPieceBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.maxUploadPieceBytes, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -763,6 +772,7 @@ extension Inaba_V1_AttachmentLimits: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.maxImageBytes != rhs.maxImageBytes {return false}
     if lhs.maxFileBytes != rhs.maxFileBytes {return false}
     if lhs.maxTotalBytes != rhs.maxTotalBytes {return false}
+    if lhs.maxUploadPieceBytes != rhs.maxUploadPieceBytes {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

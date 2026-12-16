@@ -1062,7 +1062,7 @@ func addImage(images []*inabav1.Attachment, mimeType, data string) []*inabav1.At
 	for _, a := range images {
 		held += len(a.Data)
 	}
-	if rules.AttachmentProblem(len(b), mimeType, len(images), held) != inabav1.AttachmentProblem_ATTACHMENT_PROBLEM_UNSPECIFIED {
+	if len(b) == 0 || len(images) >= rules.MaxAttachments || !rules.Inline(len(b), mimeType, held) {
 		return images
 	}
 	return append(images, &inabav1.Attachment{MimeType: mimeType, Data: b})

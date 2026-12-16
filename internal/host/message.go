@@ -3,6 +3,8 @@ package host
 import (
 	"cmp"
 	"context"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -48,8 +50,8 @@ func checkAttachments(cwd string, kept, attachments []*inabav1.Attachment) error
 	}
 	total := 0
 	for _, a := range kept {
-		// An uploaded file that was written out keeps its size, not its data.
-		total += len(a.Data) + int(a.GetSize())
+		// Only what the message carries in itself: an uploaded file is on disk, not in it.
+		total += len(a.Data)
 	}
 	for _, a := range attachments {
 		switch {
@@ -65,12 +67,13 @@ func checkAttachments(cwd string, kept, attachments []*inabav1.Attachment) error
 			}
 		case len(a.Data) > 0:
 			// The count is checked above, paths included.
-			switch rules.AttachmentProblem(len(a.Data), a.MimeType, 0, total) {
-			case inabav1.AttachmentProblem_ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE:
+			// Carried in the message itself: an image the agent is shown, or any file from an app from before uploads.
+			switch {
+			case isImage(a) && len(a.Data) > rules.MaxImageBytes:
 				return connect.NewError(connect.CodeInvalidArgument, a.Name+" is larger than "+mib(rules.MaxImageBytes))
-			case inabav1.AttachmentProblem_ATTACHMENT_PROBLEM_FILE_TOO_LARGE:
+			case !isImage(a) && len(a.Data) > rules.MaxFileBytes:
 				return connect.NewError(connect.CodeInvalidArgument, a.Name+" is larger than "+mib(rules.MaxFileBytes))
-			case inabav1.AttachmentProblem_ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE:
+			case total+len(a.Data) > rules.MaxAttachmentBytes:
 				return connect.NewError(connect.CodeInvalidArgument, "the attached files come to more than "+mib(rules.MaxAttachmentBytes))
 			}
 			total += len(a.Data)
@@ -83,6 +86,67 @@ func checkAttachments(cwd string, kept, attachments []*inabav1.Attachment) error
 
 // isImage reports whether an attachment goes to the agent as an image rather than a file.
 func isImage(a *inabav1.Attachment) bool { return rules.IsImage(a.MimeType) }
+
+// UploadAttachment writes a piece of a file for a message into the thread's uploads, as saveUploads writes
+// one the message carries: a folder of its own, named by the upload's id, holds it under its name.
+func (h *Host) UploadAttachment(ctx context.Context, req *inabav1.UploadAttachmentRequest) (*inabav1.UploadAttachmentResponse, error) {
+	t, err := h.thread(req.ThreadId)
+	if err != nil {
+		return nil, err
+	}
+	end := req.Offset + uint64(len(req.Data))
+	switch {
+	case len(req.Data) > rules.MaxUploadPiece:
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a piece of an upload is at most "+mib(rules.MaxUploadPiece))
+	case end > rules.MaxUploadBytes:
+		return nil, connect.NewError(connect.CodeInvalidArgument, req.Name+" is larger than "+mib(rules.MaxUploadBytes))
+	case req.UploadId == "" && req.Offset != 0:
+		return nil, connect.NewError(connect.CodeInvalidArgument, "an upload starts with the file's first piece")
+	case req.UploadId != "" && !isUploadID(req.UploadId):
+		return nil, connect.NewError(connect.CodeInvalidArgument, "not an upload's id")
+	}
+	meta := t.snapshot()
+	id, flags := req.UploadId, os.O_WRONLY
+	if id == "" {
+		id, flags = randomID(), os.O_WRONLY|os.O_CREATE|os.O_EXCL
+	}
+	rel := path.Join(uploadsDir(meta.Id), id, fileName(req.Name))
+	file := filepath.Join(meta.Cwd, rel)
+	if req.UploadId == "" {
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, "could not write "+req.Name+" for the agent: "+err.Error())
+		}
+		hideUploads(ctx, meta.Cwd)
+	}
+	f, err := os.OpenFile(file, flags, 0o600)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, connect.NewError(connect.CodeNotFound, "no upload "+id+" of "+req.Name+" in this thread")
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, "could not write "+req.Name+" for the agent: "+err.Error())
+	}
+	defer f.Close()
+	if info, err := f.Stat(); err == nil && uint64(info.Size()) < req.Offset {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the upload of "+req.Name+" is missing the pieces before this one")
+	}
+	// A piece sent again replaces what it, and any after it, wrote.
+	if err := f.Truncate(int64(req.Offset)); err == nil {
+		_, err = f.WriteAt(req.Data, int64(req.Offset))
+	}
+	if err == nil {
+		err = f.Close()
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, "could not write "+req.Name+" for the agent: "+err.Error())
+	}
+	return &inabav1.UploadAttachmentResponse{UploadId: id, Path: rel, Size: end}, nil
+}
+
+// isUploadID reports whether id is one UploadAttachment made (randomID's), so it names no folder but its own.
+func isUploadID(id string) bool {
+	_, err := hex.DecodeString(id)
+	return len(id) == 16 && err == nil
+}
 
 // uploadsDir is where a thread's uploaded files go, relative to the thread's folder and
 // written with slashes on every system:

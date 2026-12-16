@@ -13,29 +13,38 @@ import kotlinx.coroutines.launch
  * (web/src/lib/composer-input.ts).
  */
 object ComposerInput {
-    // The host's caps on a message's files, and its rule for them, written again from internal/rules/attachments.go
-    // (MaxAttachments…, AttachmentProblem): the Swift asks libinaba (inaba_attachment_limits, inaba_attachment_problem),
+    // The host's caps on a message's files, and its rules for them, written again from internal/rules/attachments.go
+    // (MaxAttachments…, Inline, AttachmentProblem): the Swift asks libinaba (inaba_attachment_limits, inaba_attachment_problem),
     // which cmd/libinaba/jni.go does not hand to Android.
-    // shortcut: a copy until libinaba's JNI has the two routines, then call those; ComposerInputTest fails when the Go's caps move from these.
+    // shortcut: a copy until libinaba's JNI has the routines, then call those; ComposerInputTest fails when the Go's caps move from these.
     const val MAX_ATTACHMENTS = 20
+
+    /** An image sent in the message itself, for the agent to see. */
     const val MAX_IMAGE_BYTES = 5 shl 20
+
+    /** A file sent in the message itself, to a host from before uploads; a larger one is not held in memory here. */
     const val MAX_FILE_BYTES = 10 shl 20
+
+    /** All the files a message carries in itself. */
     const val MAX_TOTAL_BYTES = 20 shl 20
 
-    /** Why a file cannot join the attachments already held (their count and bytes), or null when it can. */
-    fun problem(size: Long, mimeType: String, heldCount: Int, heldBytes: Long): AttachmentProblem? {
-        val image = mimeType.startsWith("image/")
-        return when {
-            size <= 0 -> AttachmentProblem.ATTACHMENT_PROBLEM_EMPTY
-            heldCount >= MAX_ATTACHMENTS -> AttachmentProblem.ATTACHMENT_PROBLEM_TOO_MANY
-            image && size > MAX_IMAGE_BYTES -> AttachmentProblem.ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE
-            !image && size > MAX_FILE_BYTES -> AttachmentProblem.ATTACHMENT_PROBLEM_FILE_TOO_LARGE
-            heldBytes + size > MAX_TOTAL_BYTES -> AttachmentProblem.ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE
-            else -> null
-        }
+    /** A file uploaded ahead of its message (UploadAttachment), and each piece it goes up in. */
+    const val MAX_UPLOAD_BYTES = 1 shl 30
+    const val MAX_UPLOAD_PIECE = 4 shl 20
+
+    /** Why a file cannot join the attachments already held (their count), or null when it can. */
+    fun problem(size: Long, heldCount: Int): AttachmentProblem? = when {
+        size <= 0 -> AttachmentProblem.ATTACHMENT_PROBLEM_EMPTY
+        heldCount >= MAX_ATTACHMENTS -> AttachmentProblem.ATTACHMENT_PROBLEM_TOO_MANY
+        size > MAX_UPLOAD_BYTES -> AttachmentProblem.ATTACHMENT_PROBLEM_FILE_TOO_LARGE
+        else -> null
     }
 
-    /** The bytes attachments held take toward the total; an uploaded file the host wrote out keeps its size, not its data. */
+    /** Whether a file goes in its message itself, as an image the agent is shown, beside the inlineHeld bytes the message carries already; any other is uploaded first. */
+    fun inline(size: Long, mimeType: String, inlineHeld: Long): Boolean =
+        mimeType.startsWith("image/") && size <= MAX_IMAGE_BYTES && inlineHeld + size <= MAX_TOTAL_BYTES
+
+    /** The bytes a message's files come to: those it carries, and those uploaded or still to go up by their size. */
     fun bytes(held: List<Host.Attachment>): Long = held.sumOf { it.data.size() + it.size }
 
     /** inaba's own slash commands, handled by the thread view instead of the agent. */

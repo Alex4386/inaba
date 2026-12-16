@@ -12,16 +12,25 @@ class ComposerInputTest {
     /** The cases of internal/rules/attachments_test.go, which this rule is written again from. */
     @Test
     fun problem() {
-        val (count, image, file) = Triple(ComposerInput.MAX_ATTACHMENTS, ComposerInput.MAX_IMAGE_BYTES.toLong(), ComposerInput.MAX_FILE_BYTES.toLong())
-        assertEquals(AttachmentProblem.ATTACHMENT_PROBLEM_EMPTY, ComposerInput.problem(0, "image/png", 0, 0))
-        assertEquals(AttachmentProblem.ATTACHMENT_PROBLEM_TOO_MANY, ComposerInput.problem(1, "image/png", count, 0))
-        assertNull(ComposerInput.problem(1, "", count - 1, 0))
-        assertNull(ComposerInput.problem(image, "image/png", 0, 0))
-        assertEquals(AttachmentProblem.ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE, ComposerInput.problem(image + 1, "image/png", 0, 0))
-        assertNull(ComposerInput.problem(image + 1, "text/plain", 0, 0))
-        assertEquals(AttachmentProblem.ATTACHMENT_PROBLEM_FILE_TOO_LARGE, ComposerInput.problem(file + 1, "", 0, 0))
-        assertEquals(AttachmentProblem.ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE, ComposerInput.problem(6 shl 20, "text/plain", 1, 15 shl 20))
-        assertNull(ComposerInput.problem(5 shl 20, "text/plain", 1, 15 shl 20))
+        val (count, upload) = ComposerInput.MAX_ATTACHMENTS to ComposerInput.MAX_UPLOAD_BYTES.toLong()
+        assertEquals(AttachmentProblem.ATTACHMENT_PROBLEM_EMPTY, ComposerInput.problem(0, 0))
+        assertEquals(AttachmentProblem.ATTACHMENT_PROBLEM_TOO_MANY, ComposerInput.problem(1, count))
+        assertNull(ComposerInput.problem(1, count - 1))
+        // A large image or file goes up ahead of the message rather than being refused.
+        assertNull(ComposerInput.problem(ComposerInput.MAX_FILE_BYTES + 1L, 0))
+        assertNull(ComposerInput.problem(upload, 0))
+        assertEquals(AttachmentProblem.ATTACHMENT_PROBLEM_FILE_TOO_LARGE, ComposerInput.problem(upload + 1, 0))
+    }
+
+    /** internal/rules/attachments.go's Inline: images the agent is shown, while the message's own bytes stay under the total. */
+    @Test
+    fun inline() {
+        val image = ComposerInput.MAX_IMAGE_BYTES.toLong()
+        assertEquals(true, ComposerInput.inline(image, "image/png", 0))
+        assertEquals(false, ComposerInput.inline(image + 1, "image/png", 0))
+        assertEquals(false, ComposerInput.inline(1, "text/plain", 0))
+        assertEquals(true, ComposerInput.inline(image, "image/png", ComposerInput.MAX_TOTAL_BYTES - image))
+        assertEquals(false, ComposerInput.inline(image, "image/png", ComposerInput.MAX_TOTAL_BYTES - image + 1))
     }
 
     /** The caps are the Go's: a change to internal/rules/attachments.go fails here until the copy follows it. */
@@ -34,6 +43,8 @@ class ComposerInputTest {
         assertEquals(cap("MaxImageBytes"), ComposerInput.MAX_IMAGE_BYTES)
         assertEquals(cap("MaxFileBytes"), ComposerInput.MAX_FILE_BYTES)
         assertEquals(cap("MaxAttachmentBytes"), ComposerInput.MAX_TOTAL_BYTES)
+        assertEquals(cap("MaxUploadBytes"), ComposerInput.MAX_UPLOAD_BYTES)
+        assertEquals(cap("MaxUploadPiece"), ComposerInput.MAX_UPLOAD_PIECE)
     }
 
     @Test

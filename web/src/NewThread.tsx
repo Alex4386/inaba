@@ -31,10 +31,12 @@ import { Input } from "@/components/ui/input";
 import { Picker } from "@/components/picker";
 import { OptionsBar } from "@/components/options-bar";
 import { PageHeader } from "@/components/page-header";
+import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { acceptAttachments, maxPromptChars, readAttachment } from "@/lib/composer-input";
 import { showError } from "@/lib/errors";
+import { uploadAttachments } from "@/lib/upload";
 import { cached, keep } from "@/lib/host-cache";
 import { useI18n } from "@/lib/i18n";
 import { agentLanguageChoice, agentLanguageTag } from "@/lib/settings";
@@ -82,6 +84,8 @@ export function NewThreadView({
   const made = useRef<string>(undefined);
   // Pasted or dropped files, sent with the first message as the thread's composer would.
   const [images, setImages] = useState<Attachment[]>([]);
+  // The bytes of each attachment the host has, by place, while the first message's files go up.
+  const [sent, setSent] = useState<number[]>();
   // Option choices made here, by option id, for the provider currently picked.
   const [chosen, setChosen] = useState<Record<string, string>>(
     defaults?.options ?? {},
@@ -174,10 +178,12 @@ export function NewThreadView({
     made.current = thread.id;
     if (structured && (text || images.length > 0)) {
       try {
-        await link.threads.startTurn({ threadId: thread.id, text, attachments: images });
+        const ready = await uploadAttachments(link.threads, thread.id, images, (index, bytes) => setSent((now) => (now ?? images.map(() => 0)).with(index, bytes)));
+        await link.threads.startTurn({ threadId: thread.id, text, attachments: ready });
       } catch (e) {
         showError(e);
         setStarting(false);
+        setSent(undefined);
         return;
       }
     }
@@ -282,6 +288,9 @@ export function NewThreadView({
               {images.map((image, i) => (
                 <li key={i} className="relative">
                   <AttachmentImage attachment={image} className={image.mimeType.startsWith("image/") ? "size-14" : undefined} />
+                  {sent && (sent[i] > 0 || !image.mimeType.startsWith("image/")) && (
+                    <Progress value={(100 * sent[i]) / image.data.length} aria-label={image.name} className="mt-1" />
+                  )}
                   <Button
                     type="button"
                     size="icon-xs"

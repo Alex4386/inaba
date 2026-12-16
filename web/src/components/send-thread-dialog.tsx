@@ -1,3 +1,4 @@
+import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -9,11 +10,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { type Project, ProjectService, type Provider, type Thread, ThreadMode, ThreadService } from "@/gen/inaba/v1/host_pb";
+import { AttachmentSchema, type Project, ProjectService, type Provider, type Thread, ThreadMode, ThreadService } from "@/gen/inaba/v1/host_pb";
 import type { Host } from "@/gen/inaba/v1/server_pb";
 import { agentLanguageChoice, agentLanguageTag } from "@/lib/settings";
 import { errorText, showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
+import { uploadAttachments } from "@/lib/upload";
 
 /** What a host has to send a conversation to. */
 type There = { projects: Project[]; threads: Thread[]; providers: Provider[] };
@@ -106,7 +108,8 @@ export function SendThreadDialog({ link, thread, onClose, onOpen }: { link: Host
       await threads.startTurn({
         threadId: target.id,
         text: [record.note, words.trim()].filter(Boolean).join("\n\n"),
-        attachments: [{ name: SENT_FILE, mimeType: "text/markdown", data: new TextEncoder().encode(record.transcript) }],
+        // A long conversation can come to more than a message carries itself.
+        attachments: await uploadAttachments(threads, target.id, [create(AttachmentSchema, { name: SENT_FILE, mimeType: "text/markdown", data: new TextEncoder().encode(record.transcript) })], () => {}),
       });
       const host = hosts?.find((h) => h.id === hostId);
       const sent = { hostId, threadId: target.id };

@@ -162,7 +162,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.alex4386.inaba.yoke.R
+import me.alex4386.inaba.yoke.thread.ComposerInput
 import me.alex4386.inaba.yoke.thread.Conversation
+import me.alex4386.inaba.yoke.thread.Upload
 import me.alex4386.inaba.yoke.thread.backgroundTasks
 import me.alex4386.inaba.yoke.thread.FormSchema
 import me.alex4386.inaba.yoke.thread.numeric
@@ -1292,13 +1294,13 @@ fun WorkLog(key: String, turn: Host.ThreadLogItem.Turn, work: List<Host.ThreadLo
     }
 }
 
-/** A message still on its way to the host, dimmed, with how much it carries (SendingBubble). */
+/** A message still on its way to the host, dimmed, with how much it carries and how far each file going up ahead of it is (SendingBubble). */
 @Composable
 fun SendingBubble(s: Conversation.Sending) {
-    val size = s.attachments.sumOf { it.data.size().toLong() }
+    val size = ComposerInput.bytes(s.attachments)
     Column(Modifier.fillMaxWidth().padding(start = 40.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(Modifier.alpha(0.6f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (s.attachments.any { !it.data.isEmpty }) AttachmentStrip(s.attachments, s) { s.attachments[it] }
+            if (s.attachments.any { !it.data.isEmpty || Upload.local(it) }) AttachmentStrip(s.attachments, s, progress = s.progress) { s.attachments[it] }
             if (s.text.isNotEmpty()) Bubble(androidx.compose.ui.text.AnnotatedString(s.text))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1317,10 +1319,10 @@ fun SendingBubble(s: Conversation.Sending) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AttachmentStrip(attachments: List<Host.Attachment>, of: Any, onLongClick: (() -> Unit)? = null, load: suspend (Int) -> Host.Attachment) {
+private fun AttachmentStrip(attachments: List<Host.Attachment>, of: Any, onLongClick: (() -> Unit)? = null, progress: Map<Int, Float> = emptyMap(), load: suspend (Int) -> Host.Attachment) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         attachments.forEachIndexed { i, a ->
-            if (a.mimeType.startsWith("image/") && a.path.isEmpty()) SentImage(a, of to i, onLongClick) { load(i) } else FileChip(a)
+            Uploading(progress[i]) { if (a.mimeType.startsWith("image/") && a.path.isEmpty()) SentImage(a, of to i, onLongClick) { load(i) } else FileChip(a) }
         }
     }
 }

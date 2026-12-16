@@ -256,7 +256,7 @@ private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: 
                     LaunchedEffect(Unit) { if (vm.text.isEmpty()) focus.requestFocus() }
                     if (vm.attachments.isNotEmpty() || attach.reading > 0) {
                         Box(Modifier.padding(top = 8.dp)) {
-                            AttachmentRow(vm.attachments, attach.reading > 0, enabled = !vm.starting) { i -> vm.attachments = vm.attachments.filterIndexed { k, _ -> k != i } }
+                            AttachmentRow(vm.attachments, attach.reading > 0, enabled = !vm.starting, progress = vm.progress) { i -> vm.attachments = vm.attachments.filterIndexed { k, _ -> k != i } }
                         }
                     }
                     AttachMenu(attach, enabled = !vm.starting)

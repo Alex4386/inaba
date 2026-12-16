@@ -119,6 +119,8 @@ final class Conversation {
         let id = UUID()
         let text: String
         let attachments: [Inaba_V1_Attachment]
+        /// The share of each file going up ahead of the message the host has, by its index in attachments.
+        var uploaded: [Int: Double] = [:]
     }
 
     private var readSeq: UInt64 = 0
@@ -577,8 +579,11 @@ final class Conversation {
         let before = thread.activitySeq
         Task {
             var req = Inaba_V1_StartTurnRequest()
-            (req.threadID, req.text, req.attachments, req.interrupt) = (id, text, attachments, interrupt)
+            (req.threadID, req.text, req.interrupt) = (id, text, interrupt)
             do {
+                req.attachments = try await service.upload(attachments, threadID: id) { i, share in
+                    if let k = self.sending.firstIndex(where: { $0.id == sent.id }) { self.sending[k].uploaded[i] = share }
+                }
                 _ = try await service.startTurn(request: req).value()
                 LiveActivities.start(host: host, threadID: id, title: name, seq: before)
                 Task { await Pusher.shared.ask() }

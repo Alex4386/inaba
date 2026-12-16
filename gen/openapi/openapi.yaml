@@ -6611,6 +6611,46 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/threads/{thread_id}/uploads:
+        post:
+            tags:
+                - ThreadService
+            description: |-
+                Writes a file for a message into the thread's folder, under .inaba/uploads/, a piece at a time, so a
+                 large file goes up with its progress shown and no call carries more than a piece. The message then
+                 names it by the answer's path (Attachment.path) and size.
+            operationId: ThreadService_UploadAttachment
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UploadAttachmentRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UploadAttachmentResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/threads:search:
         get:
             tags:
@@ -7276,19 +7316,18 @@ components:
                 data:
                     type: string
                     description: |-
-                        The file itself: an image up to 5 MiB, any other file up to 10 MiB. The host
-                         writes a non-image file into the thread's folder, under .inaba/uploads/, and
-                         keeps only its path and size from then on, so data is empty in the event log
-                         and the queue.
+                        The file itself, for an image the agent is shown: up to 5 MiB, 20 MiB a message. Any other
+                         file, or a larger image, is uploaded first (UploadAttachment) and named by path and size.
+                         Apps from before uploads send any file here, up to 10 MiB: the host writes one that is not
+                         an image into the thread's folder, under .inaba/uploads/, and keeps only its path and size
+                         from then on, so data is empty in the event log and the queue.
                     format: bytes
                 path:
                     type: string
                     description: 'For a file in the thread''s folder: its path, relative to the folder. data is empty.'
                 size:
                     type: string
-                    description: |-
-                        The uploaded file's size in bytes, once the host has written it out; unset for a
-                         file that was pointed at by path.
+                    description: An uploaded file's size in bytes; unset for a file that was pointed at by path.
             description: |-
                 A file given to the agent with a message: an image the user added, or a file in
                  the thread's folder the message points at.
@@ -11775,6 +11814,37 @@ components:
                     type: boolean
                 channel:
                     type: string
+        UploadAttachmentRequest:
+            type: object
+            properties:
+                thread_id:
+                    type: string
+                name:
+                    type: string
+                    description: The file's name, as the message will show it; every piece gives the same one.
+                upload_id:
+                    type: string
+                    description: Empty for the first piece; for each after it, the first piece's answer.
+                offset:
+                    type: string
+                    description: |-
+                        Where in the file the piece goes: the size the earlier pieces came to. A piece sent again, its
+                         answer lost, goes where it went before and replaces what it wrote from there.
+                data:
+                    type: string
+                    description: At most 4 MiB, and the whole file at most 1 GiB.
+                    format: bytes
+        UploadAttachmentResponse:
+            type: object
+            properties:
+                upload_id:
+                    type: string
+                path:
+                    type: string
+                    description: 'Where the file is, in the thread''s folder: the attachment''s path.'
+                size:
+                    type: string
+                    description: How many bytes the file holds now.
         Usage:
             type: object
             properties:

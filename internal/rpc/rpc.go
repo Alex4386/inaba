@@ -16,12 +16,16 @@ import (
 // Mount serves the server's procedures by name and at their REST paths from the protos,
 // and the server streams given at their own GET paths, which the protos cannot hold.
 func Mount(mux *http.ServeMux, server *connect.Server, streams ...Stream) error {
-	connecthttp.Mount(mux, server)
+	connecthttp.Mount(mux, server, connecthttp.WithReadMaxBytes(MaxCallBytes))
 	for _, s := range streams {
 		mux.Handle(s.Pattern, serveStream(server, s))
 	}
-	return vanguard.Mount(mux, server)
+	return vanguard.Mount(mux, server, vanguard.WithMaxReadBytes(MaxCallBytes))
 }
+
+// MaxCallBytes is the most one call takes, over connect's and vanguard's 4 MiB: a message's images and the
+// files of apps from before uploads (rules.MaxAttachmentBytes) with its text, and an upload's piece, fit in it.
+const MaxCallBytes = 32 << 20
 
 // PermissionsHeader is how inaba-server tells a host what the caller may do: a
 // comma-separated list of permission names. The server sets it on every relayed

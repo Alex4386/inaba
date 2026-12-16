@@ -104,6 +104,8 @@ struct QueueEditSheet: View {
     @State private var kept: [Int] = []
     @State private var added: [Inaba_V1_Attachment] = []
     @State private var saving = false
+    /// The share of each file added that the host has, by its index in added, as it goes up ahead of the edit.
+    @State private var uploaded: [Int: Double] = [:]
     @State private var pickingFiles = false
     @State private var photos: [PhotosPickerItem] = []
 
@@ -120,8 +122,11 @@ struct QueueEditSheet: View {
                             .swipeActions { Button("Remove", role: .destructive) { kept.removeAll { $0 == k } } }
                     }
                     ForEach(Array(added.enumerated()), id: \.offset) { i, a in
-                        FileChip(attachment: a)
-                            .swipeActions { Button("Remove", role: .destructive) { added.remove(at: i) } }
+                        VStack(alignment: .leading) {
+                            FileChip(attachment: a)
+                            if let share = uploaded[i] { ProgressView(value: share) }
+                        }
+                        .swipeActions { Button("Remove", role: .destructive) { added.remove(at: i) } }
                     }
                     PhotosPicker(selection: $photos, matching: .images) { Label("Add Photos", systemImage: "photo.on.rectangle") }
                     Button("Add Files", systemImage: "folder") { pickingFiles = true }
@@ -182,15 +187,20 @@ struct QueueEditSheet: View {
         saving = true
         var req = Inaba_V1_EditQueuedRequest()
         (req.threadID, req.queuedID, req.text) = (conversation.id, queued.id, text)
-        if !added.isEmpty || kept.count != queued.attachments.count {
-            var edit = Inaba_V1_QueuedAttachmentsEdit()
-            (edit.keep, edit.add, edit.seen) = (kept.sorted().map(UInt32.init), added, queued.attachments.map(\.name))
-            req.attachments = edit
-        }
+        let edited = !added.isEmpty || kept.count != queued.attachments.count
         Task {
             // A failure keeps the editor open.
-            if await conversation.run({ _ = try await conversation.service.editQueued(request: req).value() }) { dismiss() }
-            saving = false
+            if await conversation.run({
+                if edited {
+                    var edit = Inaba_V1_QueuedAttachmentsEdit()
+                    (edit.keep, edit.seen) = (kept.sorted().map(UInt32.init), queued.attachments.map(\.name))
+                    let held = kept.reduce(0) { $0 + queued.attachments[$1].data.count }
+                    edit.add = try await conversation.service.upload(added, threadID: conversation.id, inlineHeld: held) { uploaded[$0] = $1 }
+                    req.attachments = edit
+                }
+                _ = try await conversation.service.editQueued(request: req).value()
+            }) { dismiss() }
+            (saving, uploaded) = (false, [:])
         }
     }
 }

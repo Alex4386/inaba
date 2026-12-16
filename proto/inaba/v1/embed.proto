@@ -113,10 +113,14 @@ message EmbedError {
 // inaba_attachment_limits' answer.
 message AttachmentLimits {
   uint32 max_count = 1;
+  // An image the message carries itself, for the agent to see; a larger one is uploaded.
   uint64 max_image_bytes = 2;
+  // A file, uploaded ahead of its message (UploadAttachment).
   uint64 max_file_bytes = 3;
-  // All of a message's files together.
+  // All the images a message carries itself together.
   uint64 max_total_bytes = 4;
+  // The most one UploadAttachment piece takes.
+  uint64 max_upload_piece_bytes = 5;
 }
 
 // The events a notification channel can be sent (NotificationChannel.events), in the order they

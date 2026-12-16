@@ -49,7 +49,7 @@ func inaba_channel_events(out **C.uint8_t, outLen *C.size_t) C.int32_t {
 func inaba_attachment_limits(out **C.uint8_t, outLen *C.size_t) C.int32_t {
 	b, err := proto.Marshal(&inabav1.AttachmentLimits{
 		MaxCount: rules.MaxAttachments, MaxImageBytes: rules.MaxImageBytes,
-		MaxFileBytes: rules.MaxFileBytes, MaxTotalBytes: rules.MaxAttachmentBytes,
+		MaxFileBytes: rules.MaxUploadBytes, MaxTotalBytes: rules.MaxAttachmentBytes, MaxUploadPieceBytes: rules.MaxUploadPiece,
 	})
 	return answer(b, err, out, outLen)
 }
@@ -57,6 +57,14 @@ func inaba_attachment_limits(out **C.uint8_t, outLen *C.size_t) C.int32_t {
 //export inaba_attachment_problem
 func inaba_attachment_problem(size C.int64_t, mimeType *C.uint8_t, n C.size_t, heldCount, heldBytes C.int64_t) C.int32_t {
 	return C.int32_t(rules.AttachmentProblem(int(size), string(view(mimeType, n)), int(heldCount), int(heldBytes)))
+}
+
+//export inaba_attachment_inline
+func inaba_attachment_inline(size C.int64_t, mimeType *C.uint8_t, n C.size_t, inlineHeld C.int64_t) C.int32_t {
+	if rules.Inline(int(size), string(view(mimeType, n)), int(inlineHeld)) {
+		return 1
+	}
+	return 0
 }
 
 //export inaba_layout_popouts

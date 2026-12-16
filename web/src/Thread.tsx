@@ -115,6 +115,8 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PageHeader } from "@/components/page-header";
 import { Spinner } from "@/components/ui/spinner";
+import { Progress } from "@/components/ui/progress";
+import { uploadAttachments } from "@/lib/upload";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { errorText, showError } from "@/lib/errors";
 import { type MessageKey, useI18n } from "@/lib/i18n";
@@ -1735,7 +1737,8 @@ function Chat({
   }, [link, threadId, rewinds]);
   // Messages on their way to the host, shown at once rather than when the host has them: one
   // with a screenshot can take a while over the relay.
-  const [sending, setSending] = useState<{ key: number; text: string; attachments: Attachment[] }[]>([]);
+  // Each with the bytes of its files the host has, by their places, as they are uploaded.
+  const [sending, setSending] = useState<{ key: number; text: string; attachments: Attachment[]; sent?: number[] }[]>([]);
   const sendKey = useRef(0);
   // Messages sent before the seat is known, waiting for it.
   const [held, setHeld] = useState<{ key: number; text: string; attachments: Attachment[]; interrupt: boolean }[]>([]);
@@ -1880,8 +1883,10 @@ function Chat({
     const key = ++sendKey.current;
     near.current = true;
     setSending((now) => [...now, { key, text, attachments }]);
-    void link.threads
-      .startTurn({ threadId, text, attachments, interrupt })
+    const sent = (index: number, bytes: number) =>
+      setSending((now) => now.map((m) => (m.key === key ? { ...m, sent: (m.sent ?? attachments.map(() => 0)).with(index, bytes) } : m)));
+    void uploadAttachments(link.threads, threadId, attachments, sent)
+      .then((ready) => link.threads.startTurn({ threadId, text, attachments: ready, interrupt }))
       // Sent once the host says so; the read after it does not hold the message as "Sending".
       .then(() => void refresh(), (e) => {
         showError(e);
@@ -2260,7 +2265,7 @@ function Chat({
               ),
             )}
             {[...sending, ...held].map((m) => (
-              <SendingMessage key={m.key} text={m.text} attachments={m.attachments} />
+              <SendingMessage key={m.key} text={m.text} attachments={m.attachments} sent={"sent" in m ? m.sent : undefined} />
             ))}
             <div ref={bottom} />
           </div>
@@ -2318,7 +2323,11 @@ function Chat({
         <QueueList
           queue={thread.queue}
           paused={thread.queuePaused}
-          onEdit={(queuedId, text, attachments) => link.threads.editQueued({ threadId, queuedId, text, attachments }).then(refresh)}
+          onEdit={async (queuedId, text, attachments) => {
+            const add = attachments && (await uploadAttachments(link.threads, threadId, attachments.add, () => {}));
+            await link.threads.editQueued({ threadId, queuedId, text, attachments: attachments && { ...attachments, add } });
+            await refresh();
+          }}
           onMove={(queuedId, toIndex) => run(link.threads.moveQueued({ threadId, queuedId, toIndex }))}
           onSendNow={(queuedId) => run(link.threads.sendQueuedNow({ threadId, queuedId }))}
           onRemove={(queuedId) => run(link.threads.cancelQueued({ threadId, queuedId }))}
@@ -2843,16 +2852,34 @@ const toolIcons: Record<string, ReactNode> = {
   think: <BrainIcon />,
 };
 
-/** A message of the user's still on its way to the host, dimmed, with how much it is carrying. */
-function SendingMessage({ text, attachments }: { text: string; attachments: Attachment[] }) {
+/** A message of the user's still on its way to the host, dimmed, with how much it is carrying and, as its files go up, how far each has got. */
+function SendingMessage({ text, attachments, sent }: { text: string; attachments: Attachment[]; sent?: number[] }) {
   const { t } = useI18n();
   const size = attachments.reduce((n, a) => n + a.data.length, 0);
+  // A bar for each file once the first goes up; the images the message carries itself are shown instead.
+  const uploads = sent ? attachments.flatMap((a, i) => (sent[i] > 0 || !a.mimeType.startsWith("image/") ? [{ a, sent: sent[i] }] : [])) : [];
   return (
     <div className="flex max-w-[85%] flex-col items-end gap-1 self-end" aria-busy="true">
+      {uploads.length > 0 && (
+        <ul className="flex w-60 flex-col gap-1.5" aria-label={t("chat.uploading")}>
+          {uploads.map(({ a, sent }) => (
+            <li key={a.name + a.data.length}>
+              <Progress value={(100 * sent) / a.data.length} aria-label={a.name} className="gap-1">
+                <span className="text-muted-foreground flex w-full justify-between gap-2 text-xs tabular-nums">
+                  <span className="truncate">{a.name}</span>
+                  <span className="shrink-0">
+                    {bytes(sent)} / {bytes(a.data.length)}
+                  </span>
+                </span>
+              </Progress>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex flex-col items-end gap-1 opacity-60">
-        {attachments.some((a) => a.data.length > 0) && (
+        {attachments.some((a) => a.data.length > 0 && a.mimeType.startsWith("image/")) && (
           <div className="flex flex-wrap justify-end gap-1.5">
-            {attachments.map((a, i) => a.data.length > 0 && <AttachmentImage key={i} attachment={a} className="max-h-40 max-w-60" />)}
+            {attachments.map((a, i) => a.data.length > 0 && a.mimeType.startsWith("image/") && <AttachmentImage key={i} attachment={a} className="max-h-40 max-w-60" />)}
           </div>
         )}
         {text && <div className="bg-muted rounded-2xl px-3.5 py-2 wrap-anywhere whitespace-pre-wrap">{text}</div>}

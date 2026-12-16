@@ -29,6 +29,8 @@ struct NewThreadView: View {
     @State private var base = ""
     @State private var branches: [String] = []
     @State private var starting = false
+    /// The share of each file going up ahead of the first message the host has, by its index in attachments.
+    @State private var uploaded: [Int: Double] = [:]
     /// The thread a send made before its first message failed, so sending again uses it rather than making another.
     @State private var made: Inaba_V1_Thread?
     @State private var problem: String?
@@ -119,7 +121,7 @@ struct NewThreadView: View {
                     .focused($focused)
                     .disabled(starting)
                 if !attachments.isEmpty || reading > 0 {
-                    NewThreadAttachments(attachments: $attachments, reading: reading, disabled: starting)
+                    NewThreadAttachments(attachments: $attachments, reading: reading, uploaded: uploaded, disabled: starting)
                 }
                 HStack(spacing: 16) {
                     PhotosPicker(selection: $photos, maxSelectionCount: ComposerInput.maxAttachments, matching: .images, preferredItemEncoding: .compatible) {
@@ -263,7 +265,7 @@ struct NewThreadView: View {
             return
         }
         starting = true
-        defer { starting = false }
+        defer { (starting, uploaded) = (false, [:]) }
         do {
             let thread: Inaba_V1_Thread
             if let made {
@@ -283,7 +285,8 @@ struct NewThreadView: View {
             }
             if structured, !message.isEmpty || !attachments.isEmpty {
                 var turn = Inaba_V1_StartTurnRequest()
-                (turn.threadID, turn.text, turn.attachments) = (thread.id, message, attachments)
+                (turn.threadID, turn.text) = (thread.id, message)
+                turn.attachments = try await service.threads.upload(attachments, threadID: thread.id) { uploaded[$0] = $1 }
                 _ = try await service.threads.startTurn(request: turn).value()
                 LiveActivities.start(host: host, threadID: thread.id, title: thread.title.isEmpty ? provider.shownName : thread.title, seq: thread.activitySeq)
             }
@@ -344,10 +347,13 @@ struct NewThreadView: View {
     }
 }
 
-/// The files going with the first message: images as thumbnails, other files by name, each removable.
+/// The files going with the first message: images as thumbnails, other files by name, each removable, and each
+/// uploaded with how far it has gone.
 struct NewThreadAttachments: View {
     @Binding var attachments: [Inaba_V1_Attachment]
     let reading: Int
+    /// How far each file going up has gone, by index.
+    let uploaded: [Int: Double]
     let disabled: Bool
     @ScaledMetric(relativeTo: .body) private var size = 56.0
 
@@ -358,6 +364,9 @@ struct NewThreadAttachments: View {
                     AttachmentPreview(attachment: a, side: size)
                         .frame(width: size, height: size)
                         .clipShape(.rect(cornerRadius: 10))
+                        .overlay(alignment: .bottom) {
+                            if let share = uploaded[i] { ProgressView(value: share).padding(6) }
+                        }
                         .contextMenu {
                             Button("Remove", systemImage: "trash", role: .destructive) { attachments.remove(at: i) }.disabled(disabled)
                         }

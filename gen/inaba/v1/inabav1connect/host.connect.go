@@ -66,6 +66,9 @@ const (
 	ThreadServiceDeleteThreadProcedure = "/inaba.v1.ThreadService/DeleteThread"
 	// ThreadServiceStartTurnProcedure is the procedure name of the ThreadService's StartTurn RPC.
 	ThreadServiceStartTurnProcedure = "/inaba.v1.ThreadService/StartTurn"
+	// ThreadServiceUploadAttachmentProcedure is the procedure name of the ThreadService's
+	// UploadAttachment RPC.
+	ThreadServiceUploadAttachmentProcedure = "/inaba.v1.ThreadService/UploadAttachment"
 	// ThreadServiceInterruptProcedure is the procedure name of the ThreadService's Interrupt RPC.
 	ThreadServiceInterruptProcedure = "/inaba.v1.ThreadService/Interrupt"
 	// ThreadServiceSetOptionProcedure is the procedure name of the ThreadService's SetOption RPC.
@@ -292,6 +295,13 @@ var (
 			Procedure:  ThreadServiceStartTurnProcedure,
 		}
 	})
+	threadServiceUploadAttachmentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("UploadAttachment"),
+			Procedure:  ThreadServiceUploadAttachmentProcedure,
+		}
+	})
 	threadServiceInterruptSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -490,6 +500,10 @@ type ThreadServiceClient interface {
 	// Starts a turn with the message, or queues the message when a turn is running.
 	// Queued messages run in order, each as its own turn, once the turns before them end.
 	StartTurn(context.Context, *v1.StartTurnRequest) (*v1.StartTurnResponse, error)
+	// Writes a file for a message into the thread's folder, under .inaba/uploads/, a piece at a time, so a
+	// large file goes up with its progress shown and no call carries more than a piece. The message then
+	// names it by the answer's path (Attachment.path) and size.
+	UploadAttachment(context.Context, *v1.UploadAttachmentRequest) (*v1.UploadAttachmentResponse, error)
 	// Stops the running turn and pauses the queue; with background, also every piece of background work
 	// the thread's agent runs, by starting the agent again on the same conversation.
 	Interrupt(context.Context, *v1.InterruptRequest) (*v1.InterruptResponse, error)
@@ -679,6 +693,10 @@ type ThreadServiceHandler interface {
 	// Starts a turn with the message, or queues the message when a turn is running.
 	// Queued messages run in order, each as its own turn, once the turns before them end.
 	StartTurn(context.Context, *v1.StartTurnRequest) (*v1.StartTurnResponse, error)
+	// Writes a file for a message into the thread's folder, under .inaba/uploads/, a piece at a time, so a
+	// large file goes up with its progress shown and no call carries more than a piece. The message then
+	// names it by the answer's path (Attachment.path) and size.
+	UploadAttachment(context.Context, *v1.UploadAttachmentRequest) (*v1.UploadAttachmentResponse, error)
 	// Stops the running turn and pauses the queue; with background, also every piece of background work
 	// the thread's agent runs, by starting the agent again on the same conversation.
 	Interrupt(context.Context, *v1.InterruptRequest) (*v1.InterruptResponse, error)
@@ -774,6 +792,7 @@ func RegisterThreadServiceHandler(server *connect.Server, svc ThreadServiceHandl
 		connect.Method{Spec: threadServiceUpdateThreadSpec(), Handler: adapter.updateThread},
 		connect.Method{Spec: threadServiceDeleteThreadSpec(), Handler: adapter.deleteThread},
 		connect.Method{Spec: threadServiceStartTurnSpec(), Handler: adapter.startTurn},
+		connect.Method{Spec: threadServiceUploadAttachmentSpec(), Handler: adapter.uploadAttachment},
 		connect.Method{Spec: threadServiceInterruptSpec(), Handler: adapter.interrupt},
 		connect.Method{Spec: threadServiceSetOptionSpec(), Handler: adapter.setOption},
 		connect.Method{Spec: threadServiceCancelQueuedSpec(), Handler: adapter.cancelQueued},
@@ -902,6 +921,10 @@ func (UnimplementedThreadServiceHandler) DeleteThread(context.Context, *v1.Delet
 
 func (UnimplementedThreadServiceHandler) StartTurn(context.Context, *v1.StartTurnRequest) (*v1.StartTurnResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.StartTurn is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) UploadAttachment(context.Context, *v1.UploadAttachmentRequest) (*v1.UploadAttachmentResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.UploadAttachment is not implemented")
 }
 
 func (UnimplementedThreadServiceHandler) Interrupt(context.Context, *v1.InterruptRequest) (*v1.InterruptResponse, error) {
@@ -1075,6 +1098,14 @@ func (c *threadServiceClient) DeleteThread(ctx context.Context, req *v1.DeleteTh
 func (c *threadServiceClient) StartTurn(ctx context.Context, req *v1.StartTurnRequest) (*v1.StartTurnResponse, error) {
 	var res v1.StartTurnResponse
 	if err := c.client.CallUnary(ctx, threadServiceStartTurnSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) UploadAttachment(ctx context.Context, req *v1.UploadAttachmentRequest) (*v1.UploadAttachmentResponse, error) {
+	var res v1.UploadAttachmentResponse
+	if err := c.client.CallUnary(ctx, threadServiceUploadAttachmentSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1384,6 +1415,18 @@ func (h threadServiceHandler) startTurn(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.StartTurn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) uploadAttachment(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UploadAttachmentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UploadAttachment(ctx, &req)
 	if err != nil {
 		return err
 	}

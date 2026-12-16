@@ -62,6 +62,15 @@ public enum ComposerInput {
     public static var maxImageBytes: Int { Int(limits.maxImageBytes) }
     public static var maxFileBytes: Int { Int(limits.maxFileBytes) }
     public static var maxTotalBytes: Int { Int(limits.maxTotalBytes) }
+    public static var maxUploadPieceBytes: Int { Int(limits.maxUploadPieceBytes) }
+
+    /// Whether a file goes in its message itself, as an image the agent is shown, beside the inline bytes the message
+    /// carries already (libinaba); any other file is uploaded ahead of it (AttachmentUpload).
+    public static func inline(size: Int, mimeType: String, inlineHeld: Int) -> Bool {
+        Array(mimeType.utf8).withUnsafeBufferPointer {
+            inaba_attachment_inline(Int64(size), $0.baseAddress, $0.count, Int64(inlineHeld))
+        } == 1
+    }
 
     public typealias Problem = Inaba_V1_AttachmentProblem
 

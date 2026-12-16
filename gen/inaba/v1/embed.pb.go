@@ -694,14 +694,18 @@ func (x *EmbedError) GetMessage() string {
 // The host's caps on a message's files (internal/rules), which the apps check as files are added:
 // inaba_attachment_limits' answer.
 type AttachmentLimits struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MaxCount      uint32                 `protobuf:"varint,1,opt,name=max_count,json=maxCount,proto3" json:"max_count,omitempty"`
-	MaxImageBytes uint64                 `protobuf:"varint,2,opt,name=max_image_bytes,json=maxImageBytes,proto3" json:"max_image_bytes,omitempty"`
-	MaxFileBytes  uint64                 `protobuf:"varint,3,opt,name=max_file_bytes,json=maxFileBytes,proto3" json:"max_file_bytes,omitempty"`
-	// All of a message's files together.
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	MaxCount uint32                 `protobuf:"varint,1,opt,name=max_count,json=maxCount,proto3" json:"max_count,omitempty"`
+	// An image the message carries itself, for the agent to see; a larger one is uploaded.
+	MaxImageBytes uint64 `protobuf:"varint,2,opt,name=max_image_bytes,json=maxImageBytes,proto3" json:"max_image_bytes,omitempty"`
+	// A file, uploaded ahead of its message (UploadAttachment).
+	MaxFileBytes uint64 `protobuf:"varint,3,opt,name=max_file_bytes,json=maxFileBytes,proto3" json:"max_file_bytes,omitempty"`
+	// All the images a message carries itself together.
 	MaxTotalBytes uint64 `protobuf:"varint,4,opt,name=max_total_bytes,json=maxTotalBytes,proto3" json:"max_total_bytes,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The most one UploadAttachment piece takes.
+	MaxUploadPieceBytes uint64 `protobuf:"varint,5,opt,name=max_upload_piece_bytes,json=maxUploadPieceBytes,proto3" json:"max_upload_piece_bytes,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *AttachmentLimits) Reset() {
@@ -758,6 +762,13 @@ func (x *AttachmentLimits) GetMaxFileBytes() uint64 {
 func (x *AttachmentLimits) GetMaxTotalBytes() uint64 {
 	if x != nil {
 		return x.MaxTotalBytes
+	}
+	return 0
+}
+
+func (x *AttachmentLimits) GetMaxUploadPieceBytes() uint64 {
+	if x != nil {
+		return x.MaxUploadPieceBytes
 	}
 	return 0
 }
@@ -990,12 +1001,13 @@ const file_inaba_v1_embed_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"&\n" +
 	"\n" +
 	"EmbedError\x12\x18\n" +
-	"\amessage\x18\x01 \x01(\tR\amessage\"\xa5\x01\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage\"\xda\x01\n" +
 	"\x10AttachmentLimits\x12\x1b\n" +
 	"\tmax_count\x18\x01 \x01(\rR\bmaxCount\x12&\n" +
 	"\x0fmax_image_bytes\x18\x02 \x01(\x04R\rmaxImageBytes\x12$\n" +
 	"\x0emax_file_bytes\x18\x03 \x01(\x04R\fmaxFileBytes\x12&\n" +
-	"\x0fmax_total_bytes\x18\x04 \x01(\x04R\rmaxTotalBytes\"'\n" +
+	"\x0fmax_total_bytes\x18\x04 \x01(\x04R\rmaxTotalBytes\x123\n" +
+	"\x16max_upload_piece_bytes\x18\x05 \x01(\x04R\x13maxUploadPieceBytes\"'\n" +
 	"\rChannelEvents\x12\x16\n" +
 	"\x06events\x18\x01 \x03(\tR\x06events\"\x80\x01\n" +
 	"\fPoppedOutTab\x12\x10\n" +

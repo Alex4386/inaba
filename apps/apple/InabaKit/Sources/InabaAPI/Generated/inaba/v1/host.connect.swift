@@ -47,6 +47,12 @@ public protocol Inaba_V1_ThreadServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `startTurn`(request: Inaba_V1_StartTurnRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_StartTurnResponse>
 
+    /// Writes a file for a message into the thread's folder, under .inaba/uploads/, a piece at a time, so a
+    /// large file goes up with its progress shown and no call carries more than a piece. The message then
+    /// names it by the answer's path (Attachment.path) and size.
+    @available(iOS 13, *)
+    func `uploadAttachment`(request: Inaba_V1_UploadAttachmentRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_UploadAttachmentResponse>
+
     /// Stops the running turn and pauses the queue; with background, also every piece of background work
     /// the thread's agent runs, by starting the agent again on the same conversation.
     @available(iOS 13, *)
@@ -231,6 +237,11 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
     }
 
     @available(iOS 13, *)
+    public func `uploadAttachment`(request: Inaba_V1_UploadAttachmentRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_UploadAttachmentResponse> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/UploadAttachment", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `interrupt`(request: Inaba_V1_InterruptRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_InterruptResponse> {
         return await self.client.unary(path: "/inaba.v1.ThreadService/Interrupt", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -366,6 +377,7 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
             public static let updateThread = Connect.MethodSpec(name: "UpdateThread", service: "inaba.v1.ThreadService", type: .unary)
             public static let deleteThread = Connect.MethodSpec(name: "DeleteThread", service: "inaba.v1.ThreadService", type: .unary)
             public static let startTurn = Connect.MethodSpec(name: "StartTurn", service: "inaba.v1.ThreadService", type: .unary)
+            public static let uploadAttachment = Connect.MethodSpec(name: "UploadAttachment", service: "inaba.v1.ThreadService", type: .unary)
             public static let interrupt = Connect.MethodSpec(name: "Interrupt", service: "inaba.v1.ThreadService", type: .unary)
             public static let setOption = Connect.MethodSpec(name: "SetOption", service: "inaba.v1.ThreadService", type: .unary)
             public static let cancelQueued = Connect.MethodSpec(name: "CancelQueued", service: "inaba.v1.ThreadService", type: .unary)
