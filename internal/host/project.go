@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"google.golang.org/protobuf/encoding/protojson"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,6 +133,113 @@ func (h *Host) CreateProject(ctx context.Context, req *inabav1.CreateProjectRequ
 		return nil, connect.NewError(connect.CodeInternal, "could not save the project").WithCause(err)
 	}
 	return project.message(), nil
+}
+
+// cloneTimeout bounds a clone: a large repository over a slow link takes a while.
+const cloneTimeout = 30 * time.Minute
+
+// cloneFolderKey is the setting of the folder clones go into.
+const cloneFolderKey = "projects.clone-folder"
+
+// cloneFolder is the folder clones go into, as set; the home folder until it is.
+func (h *Host) cloneFolder() string {
+	if f := h.setting(cloneFolderKey); f != "" {
+		return f
+	}
+	return "~"
+}
+
+// cloneTarget is where a URL's clone goes in a folder, the one set for clones unless another is given; "" when
+// the URL names no repository.
+func (h *Host) cloneTarget(url, folder string) string {
+	name := repoName(strings.TrimSpace(url))
+	if !folderName(name) {
+		return ""
+	}
+	if folder = strings.TrimSpace(folder); folder == "" {
+		folder = h.cloneFolder()
+	}
+	return filepath.Join(folder, name)
+}
+
+// folderName is whether a name can be a new folder's, and a project's.
+func folderName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`) && !rpc.LongName(name)
+}
+
+func (h *Host) GetCloneTarget(ctx context.Context, req *inabav1.GetCloneTargetRequest) (*inabav1.CloneTarget, error) {
+	if err := may(ctx, rpc.PermProjects); err != nil {
+		return nil, err
+	}
+	return &inabav1.CloneTarget{Folder: h.cloneFolder(), Path: h.cloneTarget(req.Url, req.Folder)}, nil
+}
+
+func (h *Host) SetCloneFolder(ctx context.Context, req *inabav1.SetCloneFolderRequest) (*inabav1.CloneTarget, error) {
+	if err := may(ctx, rpc.PermHostSettings); err != nil {
+		return nil, err
+	}
+	folder := strings.TrimSpace(req.Folder)
+	if folder == "" {
+		folder = "~"
+	}
+	if err := checkDir(expandHome(folder)); err != nil {
+		return nil, err
+	}
+	if err := h.saveSetting(cloneFolderKey, folder); err != nil {
+		return nil, err
+	}
+	return &inabav1.CloneTarget{Folder: folder}, nil
+}
+
+// CloneProject clones a repository into a new folder and adds it as a project.
+func (h *Host) CloneProject(ctx context.Context, req *inabav1.CloneProjectRequest) (*inabav1.Project, error) {
+	if err := may(ctx, rpc.PermProjects); err != nil {
+		return nil, err
+	}
+	if h.projects == nil {
+		return nil, errNoProjects
+	}
+	url := strings.TrimSpace(req.Url)
+	if url == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a repository to clone is needed")
+	}
+	path := strings.TrimSpace(req.Path)
+	if path == "" {
+		if path = h.cloneTarget(url, ""); path == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "say which folder to clone into")
+		}
+	}
+	dir := filepath.Clean(expandHome(path))
+	name, parent := filepath.Base(dir), filepath.Dir(dir)
+	if !folderName(name) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the new folder needs a name of its own")
+	}
+	if err := checkDir(parent); err != nil {
+		return nil, err
+	}
+	if _, err := os.Lstat(dir); !errors.Is(err, fs.ErrNotExist) {
+		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Sprintf("there is already a %s in that folder", name))
+	}
+	// "--" so a URL that starts with "-" is not read as an option.
+	if _, err := commandWithin(ctx, cloneTimeout, parent, nil, "git", "clone", "-q", "--", url, dir); err != nil {
+		// The folder was not there before, so what a stopped clone left of it is the clone's own.
+		_ = os.RemoveAll(dir)
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	}
+	project, err := h.projects.Add(name, dir)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, "cloned, but could not save the project").WithCause(err)
+	}
+	return project.message(), nil
+}
+
+// repoName is the folder git clone would make for a URL: its last part, without ".git".
+func repoName(url string) string {
+	url = strings.TrimRight(strings.TrimSuffix(strings.TrimRight(url, `/\`), ".git"), `/\`)
+	if i := strings.LastIndexAny(url, `/\:`); i >= 0 {
+		url = url[i+1:]
+	}
+	return url
 }
 
 // maxPicture bounds a project's picture; it travels with every project list.

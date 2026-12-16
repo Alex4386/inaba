@@ -291,6 +291,44 @@ function ProjectInstructions({ hostId, projectId }: { hostId: string; projectId:
   );
 }
 
+/** The folder Clone Repository puts a new clone in unless given another path. */
+function CloneFolder({ hostId }: { hostId: string }) {
+  const { t } = useI18n();
+  const client = useMemo(() => onHost(hostId, ProjectService), [hostId]);
+  // As saved, and as typed; null when it could not be read.
+  const [saved, setSaved] = useState<string | null>();
+  const [folder, setFolder] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    client.getCloneTarget({}).then((r) => (setSaved(r.folder), setFolder(r.folder)), () => setSaved(null));
+  }, [client]);
+  if (saved === undefined) return <Spinner />;
+  if (saved === null) return null;
+  return (
+    <Card>
+      <Row title={t("cloneFolder.title")} description={t("cloneFolder.help")} stretch>
+        <form
+          className="flex w-full gap-2 sm:w-auto"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSaving(true);
+            client
+              .setCloneFolder({ folder })
+              .then((r) => (setSaved(r.folder), setFolder(r.folder)), showError)
+              .finally(() => setSaving(false));
+          }}
+        >
+          <Input className="min-w-0 flex-1 sm:w-48 sm:flex-none" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="~" spellCheck={false} />
+          <Button type="submit" variant="outline" disabled={folder.trim() === saved || saving}>
+            {saving && <Spinner data-icon="inline-start" />}
+            {t("common.save")}
+          </Button>
+        </form>
+      </Row>
+    </Card>
+  );
+}
+
 // How long a thread may sit quiet before the host archives it; 0 never.
 const archiveDays = [0, 1, 3, 7, 14, 30, 90];
 
@@ -336,6 +374,7 @@ export function ProjectSettings({ hostId, open, onOpen, onName }: { hostId: stri
   return (
     <div className="grid gap-3">
       <ArchivePolicy hostId={hostId} />
+      <CloneFolder hostId={hostId} />
       <p className="text-muted-foreground text-sm">{t("projectSettings.description")}</p>
       <Card>
         {projects.length === 0 && <p className="text-muted-foreground px-4 py-3 text-sm">{t("projectSettings.none")}</p>}

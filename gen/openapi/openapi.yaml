@@ -3781,6 +3781,112 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/projects:clone:
+        post:
+            tags:
+                - ProjectService
+            description: |-
+                Clones a git repository into a new folder and adds that folder as a project. The host clones
+                 with its own git, credentials and SSH keys, and never waits to be asked for any: a clone that
+                 needs them and has none fails with git's message. Needs the permission to manage projects.
+            operationId: ProjectService_CloneProject
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CloneProjectRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Project'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+    /v1/hosts/{host_id}/projects:clone-folder:
+        put:
+            tags:
+                - ProjectService
+            description: Sets the folder clones go into. Needs the permission to change the host's settings.
+            operationId: ProjectService_SetCloneFolder
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetCloneFolderRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CloneTarget'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+    /v1/hosts/{host_id}/projects:clone-target:
+        get:
+            tags:
+                - ProjectService
+            description: |-
+                Where a clone goes unless told otherwise: the folder set for clones and, for a URL, the
+                 new folder in it that git clone would name. Needs the permission to manage projects.
+            operationId: ProjectService_GetCloneTarget
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: url
+                  in: query
+                  schema:
+                    type: string
+                - name: folder
+                  in: query
+                  description: |-
+                    A folder picked for this clone, in place of the one set for clones; CloneTarget.folder
+                     stays the one set.
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CloneTarget'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/provider-configs:
         get:
             tags:
@@ -7725,6 +7831,28 @@ components:
         ClearSnoozeResponse:
             type: object
             properties: {}
+        CloneProjectRequest:
+            type: object
+            properties:
+                url:
+                    type: string
+                    description: 'What git clone takes: https://…, ssh://…, user@host:path, or a path on the host.'
+                path:
+                    type: string
+                    description: |-
+                        The new folder to clone into, an absolute path or ~/…; its name is also the project's.
+                         Empty: CloneTarget.path. A folder already there is never cloned into.
+        CloneTarget:
+            type: object
+            properties:
+                folder:
+                    type: string
+                    description: 'The folder clones go into, as set: an absolute path, "~" or ~/…. "~" until set.'
+                path:
+                    type: string
+                    description: |-
+                        For the URL asked about, the folder its clone would be: folder and then the repository's
+                         name, as git clone names it. Empty when no URL was given or it names no repository.
         CloseBrowserResponse:
             type: object
             properties: {}
@@ -10933,6 +11061,12 @@ components:
                 control:
                     type: integer
                     format: enum
+        SetCloneFolderRequest:
+            type: object
+            properties:
+                folder:
+                    type: string
+                    description: An absolute path, "~" or ~/…, of a folder that is there; empty sets it back to "~".
         SetDesktopControlRequest:
             type: object
             properties:

@@ -1451,6 +1451,27 @@ service ProjectService {
       body: "*"
     };
   }
+  // Clones a git repository into a new folder and adds that folder as a project. The host clones
+  // with its own git, credentials and SSH keys, and never waits to be asked for any: a clone that
+  // needs them and has none fails with git's message. Needs the permission to manage projects.
+  rpc CloneProject(CloneProjectRequest) returns (Project) {
+    option (google.api.http) = {
+      post: "/v1/projects:clone"
+      body: "*"
+    };
+  }
+  // Where a clone goes unless told otherwise: the folder set for clones and, for a URL, the
+  // new folder in it that git clone would name. Needs the permission to manage projects.
+  rpc GetCloneTarget(GetCloneTargetRequest) returns (CloneTarget) {
+    option (google.api.http) = {get: "/v1/projects:clone-target"};
+  }
+  // Sets the folder clones go into. Needs the permission to change the host's settings.
+  rpc SetCloneFolder(SetCloneFolderRequest) returns (CloneTarget) {
+    option (google.api.http) = {
+      put: "/v1/projects:clone-folder"
+      body: "*"
+    };
+  }
   // Changes a project's name, icon, pin or new-thread defaults; a field left out stays as it is.
   rpc UpdateProject(UpdateProjectRequest) returns (Project) {
     option (google.api.http) = {
@@ -1477,6 +1498,32 @@ message CreateProjectRequest {
   // Defaults to the folder's name.
   string name = 1;
   string cwd = 2;
+}
+
+message CloneProjectRequest {
+  // What git clone takes: https://…, ssh://…, user@host:path, or a path on the host.
+  string url = 1;
+  // The new folder to clone into, an absolute path or ~/…; its name is also the project's.
+  // Empty: CloneTarget.path. A folder already there is never cloned into.
+  string path = 2;
+}
+
+message GetCloneTargetRequest {
+  string url = 1;
+  // A folder picked for this clone, in place of the one set for clones; CloneTarget.folder
+  // stays the one set.
+  string folder = 2;
+}
+message CloneTarget {
+  // The folder clones go into, as set: an absolute path, "~" or ~/…. "~" until set.
+  string folder = 1;
+  // For the URL asked about, the folder its clone would be: folder and then the repository's
+  // name, as git clone names it. Empty when no URL was given or it names no repository.
+  string path = 2;
+}
+message SetCloneFolderRequest {
+  // An absolute path, "~" or ~/…, of a folder that is there; empty sets it back to "~".
+  string folder = 1;
 }
 
 message ListProjectsRequest {}

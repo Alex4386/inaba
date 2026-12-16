@@ -597,7 +597,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
               onSelect={(id) => (id ? openThread(id) : home())}
               onThreadSettings={threadSettings}
               onNewThread={openProject}
-              onAddProject={() => setPalette("folder")}
+              onAddProject={() => setPalette("add")}
               onAllProjects={() => navigate(`/hosts/${shownHost}/projects`)}
               onProjectThreads={(p) => navigate(paths.projectThreads(shownHost, p.id))}
               onProjectSettings={projectSettings}
@@ -657,7 +657,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
           <ProjectsPage
             link={link}
             onOpen={(p) => navigate(paths.projectThreads(shownHost, p.id))}
-            onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("folder") : undefined}
+            onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("add") : undefined}
             onNewThread={openProject}
             onProjectSettings={projectSettings}
             canManage={canOn(host, Permission.MANAGE_PROJECTS)}
@@ -704,7 +704,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
               key={activeId}
               link={link}
               hostId={activeId}
-              onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("folder") : undefined}
+              onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("add") : undefined}
               onProviders={host && mayManage(host) ? () => setHostSettings({ host, section: "providers" }) : undefined}
             >
             <Empty>

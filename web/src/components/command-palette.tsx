@@ -1,10 +1,13 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ArrowLeftIcon, BotIcon, CornerLeftUpIcon, FolderGit2Icon, FolderIcon, FolderPlusIcon, FolderSearchIcon, PlusIcon, SearchIcon, SettingsIcon, SquareTerminalIcon, UserIcon } from "lucide-react";
+import { ArrowLeftIcon, BotIcon, CornerLeftUpIcon, FolderCheckIcon, FolderGit2Icon, FolderIcon, FolderPlusIcon, FolderSearchIcon, GitBranchIcon, PlusIcon, SearchIcon, SettingsIcon, SquareTerminalIcon, UserIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { HostLink } from "@/api";
 import { ProjectIcon, landed, newest, threadName, threadState } from "@/components/project-tree";
 import { Button } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { HostAvatar, hostSubtitle } from "@/components/host-icon";
 import { defaultFilter } from "cmdk";
@@ -17,12 +20,17 @@ import { cached } from "@/lib/host-cache";
 import { useI18n } from "@/lib/i18n";
 import { shortPath } from "@/lib/utils";
 
-export type PalettePage = "root" | "folder";
+// "add" asks how a project is added: from a folder on the host, or by cloning a repository into one ("clone").
+export type PalettePage = "root" | "add" | "clone" | "folder";
 
 // The value of the row a typed or browsed path offers, kept fixed whatever the path.
 const PATH_ROW = "\u0000path";
 // The value of a message found on the host: it already matches, so it is not filtered again.
 const HIT_ROW = "\u0000hit";
+// The two ways of adding a project, shown as cards.
+const ADD_LOCAL = "\u0000add-local";
+const ADD_CLONE = "\u0000add-clone";
+const CARD = "flex-col justify-center gap-2 rounded-lg border py-6 font-medium";
 // What reads as a folder path rather than a search: /…, ~ or ~/…, C:\….
 const PATH = /^(\/|~([\/\\]|$)|[A-Za-z]:[\/\\])/;
 
@@ -77,10 +85,18 @@ export function CommandPalette({
   const [reading, setReading] = useState(false);
   const [adding, setAdding] = useState(false);
   const open = page !== undefined;
+  // The row picked, held here so the arrow keys can also go sideways between the cards.
+  const [selected, setSelected] = useState("");
+  // The clone form as filled in, kept while its path is browsed for on the folder page (browsing).
+  const [clone, setClone] = useState(noClone);
+  const [browsing, setBrowsing] = useState(false);
+  // Each page starts at its first row, as cmdk picks it, and the cards at the first card.
+  useEffect(() => setSelected(page === "add" ? ADD_LOCAL : ""), [page]);
 
   useEffect(() => {
     setSearch("");
     setTyped(undefined);
+    setBrowsing(false);
     if (!open || !link) return;
     // What the sidebar last had shows at once; each list is replaced as the host answers.
     setThreads(cached(link.hostId, "threads", ThreadSchema) ?? []);
@@ -161,7 +177,29 @@ export function CommandPalette({
   // The text brought back from the filesystem: it stays in search until changed, instead of jumping straight back.
   const returned = useRef<string | undefined>(undefined);
   const input = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // The cards have no search to hold the focus, so the palette keeps it: the dialog takes it back to itself when the
+  // clone form's button that had it goes, after anything done here on the way in.
+  useEffect(() => {
+    if (page !== "add") return;
+    const take = () => root.current && !root.current.contains(document.activeElement) && root.current.focus();
+    requestAnimationFrame(take);
+    document.addEventListener("focusin", take);
+    return () => document.removeEventListener("focusin", take);
+  }, [page]);
   const back = () => {
+    // Browsed for from the clone form, the folder page goes back to it as it was.
+    if (browsing) {
+      setBrowsing(false);
+      onPage("clone");
+      return;
+    }
+    // Opened from adding a project, the folder page goes back to the choice of how.
+    if (typed === undefined) {
+      setSearch("");
+      onPage("add");
+      return;
+    }
     const text = typed ?? "";
     returned.current = text;
     setSearch(text);
@@ -210,11 +248,11 @@ export function CommandPalette({
     onClose();
     action();
   };
-  const addProject = async (cwd: string) => {
+  const addProject = async (make: (link: HostLink) => Promise<Project>) => {
     if (!link || adding) return;
     setAdding(true);
     try {
-      const project = await link.projects.createProject({ cwd });
+      const project = await make(link);
       toast.success(t("project.added", { name: project.name }));
       run(() => onNewThread(project));
     } catch (e) {
@@ -226,18 +264,57 @@ export function CommandPalette({
 
   return (
     <CommandDialog open={open} onOpenChange={(next) => !next && onClose()} title={t("search.open")} description={t("search.open")} className="top-1/2 -translate-y-1/2 sm:max-w-xl">
+      {page === "clone" ? (
+        <CloneForm
+          link={link}
+          draft={clone}
+          onDraft={setClone}
+          adding={adding}
+          onBack={() => onPage("add")}
+          onBrowse={() => {
+            startAt.current = { path: clone.parent || clone.folder, filter: "" };
+            setBrowsing(true);
+            onPage("folder");
+          }}
+          onClone={(url, path) => void addProject((l) => l.projects.cloneProject({ url, path }))}
+        />
+      ) : (
       <Command
+        ref={root}
+        // With no search on the cards, the palette itself takes the keys.
+        tabIndex={-1}
+        className="outline-none"
         // The typed-path row always shows: its value stays fixed, as cmdk breaks when a mounted item's value changes.
         // Hits rank last, so ones arriving late do not take the selection from a thread whose name matches.
         filter={(value, query, keywords) => (value.startsWith(PATH_ROW) ? 1 : value.startsWith(HIT_ROW) ? 0.001 : defaultFilter!(value, query, keywords))}
+        value={selected}
+        onValueChange={setSelected}
         onKeyDown={(e) => {
+          if (page === "add" && search === "" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+            e.preventDefault();
+            setSelected((v) => (v === ADD_LOCAL ? ADD_CLONE : ADD_LOCAL));
+            return;
+          }
           // On an empty search, Backspace steps back: up a folder, then out of the folder page.
           if (e.key !== "Backspace" || search !== "" || page !== "folder") return;
           e.preventDefault();
-          if (listing?.parent) browse(listing.parent);
+          if (page === "folder" && listing?.parent) browse(listing.parent);
           else back();
         }}
       >
+        {/* The cards are picked with the arrow keys and Enter, so they have no search above them: only what they are for. */}
+        {page === "add" && (
+          <div className="flex items-center gap-2 px-3 pt-3 pb-1">
+            <Button size="icon-sm" variant="ghost" aria-label={t("palette.back")} title={t("palette.back")} onClick={() => onPage("root")}>
+              <ArrowLeftIcon />
+            </Button>
+            <h2 className="flex-1 text-sm font-semibold">{t("project.add")}</h2>
+            <Button size="icon-sm" variant="ghost" aria-label={t("palette.close")} title={t("palette.close")} onClick={onClose}>
+              <XIcon />
+            </Button>
+          </div>
+        )}
+        {page !== "add" && (
         <div className="flex items-center">
           {page === "folder" && (
             <Button className="ml-2" size="icon-sm" variant="ghost" aria-label={t("palette.back")} title={t("palette.back")} onClick={back}>
@@ -245,13 +322,27 @@ export function CommandPalette({
             </Button>
           )}
           <div className="flex-1">
-            <CommandInput ref={input} value={search} onValueChange={type} placeholder={page === "folder" ? t("palette.folderPlaceholder") : t("search.placeholder")} />
+            <CommandInput ref={input} autoFocus value={search} onValueChange={type} placeholder={page === "folder" ? t("palette.folderPlaceholder") : t("search.placeholder")} />
           </div>
           {page === "folder" && reading && <Spinner className="text-muted-foreground mr-3" />}
         </div>
+        )}
         {/* On the folder page only its folders scroll, so the rows under them never cover any. */}
         <CommandList className={page === "folder" ? "max-h-none overflow-visible" : "max-h-[min(60vh,28rem)]"}>
           <CommandEmpty>{t("search.none")}</CommandEmpty>
+          {page === "add" && (
+            // Two cards side by side; the arrow keys go between them either way, and Enter picks one.
+            <CommandGroup className="px-3 pt-2 pb-3 **:[[cmdk-group-items]]:grid **:[[cmdk-group-items]]:grid-cols-2 **:[[cmdk-group-items]]:gap-2">
+              <CommandItem value={ADD_LOCAL} keywords={[t("palette.localDirectory")]} className={CARD} onSelect={() => onPage("folder")}>
+                <FolderIcon className="size-6" />
+                {t("palette.localDirectory")}
+              </CommandItem>
+              <CommandItem value={ADD_CLONE} keywords={[t("palette.cloneRepository")]} className={CARD} onSelect={() => (setClone(noClone), onPage("clone"))}>
+                <GitBranchIcon className="size-6" />
+                {t("palette.cloneRepository")}
+              </CommandItem>
+            </CommandGroup>
+          )}
           {page === "folder" && listing && (
             <CommandGroup heading={listing.path} className="max-h-[min(50vh,24rem)] overflow-y-auto **:[[cmdk-group-heading]]:break-all">
               {listing.parent && (
@@ -277,13 +368,18 @@ export function CommandPalette({
                   {t("palette.returnToSearch")}
                 </CommandItem>
               )}
-              {here ? (
+              {browsing ? (
+                <CommandItem forceMount value={PATH_ROW} onSelect={() => (setClone((c) => ({ ...c, parent: listing.path, edited: false })), setBrowsing(false), onPage("clone"))}>
+                  <FolderCheckIcon />
+                  <span className="font-medium">{t("palette.chooseFolder")}</span>
+                </CommandItem>
+              ) : here ? (
                 <CommandItem forceMount value={PATH_ROW} onSelect={() => run(() => onNewThread(here))}>
                   <ProjectIcon project={here} />
                   <span className="font-medium">{t("thread.newIn", { name: here.name })}</span>
                 </CommandItem>
               ) : (
-                <CommandItem forceMount value={PATH_ROW} disabled={adding} onSelect={() => void addProject(listing.path)}>
+                <CommandItem forceMount value={PATH_ROW} disabled={adding} onSelect={() => void addProject((l) => l.projects.createProject({ cwd: listing.path }))}>
                   {adding ? <Spinner /> : <FolderPlusIcon />}
                   <span className="font-medium">{t("palette.useFolder")}</span>
                 </CommandItem>
@@ -299,7 +395,7 @@ export function CommandPalette({
                 </CommandItem>
               ) : (
                 exact && (
-                  <CommandItem value={`${PATH_ROW}add`} disabled={adding} onSelect={() => void addProject(exact)}>
+                  <CommandItem value={`${PATH_ROW}add`} disabled={adding} onSelect={() => void addProject((l) => l.projects.createProject({ cwd: exact }))}>
                     {adding ? <Spinner /> : <FolderPlusIcon />}
                     {t("palette.addPath")}
                   </CommandItem>
@@ -391,7 +487,7 @@ export function CommandPalette({
                     </CommandItem>
                   ))}
                   {canManageProjects && (
-                    <CommandItem value={t("project.add")} onSelect={() => onPage("folder")}>
+                    <CommandItem value={t("project.add")} onSelect={() => (setSearch(""), onPage("add"))}>
                       <PlusIcon />
                       {t("project.add")}…
                     </CommandItem>
@@ -439,6 +535,93 @@ export function CommandPalette({
           </span>
         </footer>
       </Command>
+      )}
     </CommandDialog>
+  );
+}
+
+/** The clone form's fields; parent is a folder browsed for, in place of the host's folder for clones. */
+type CloneDraft = { url: string; path: string; edited: boolean; parent: string; folder: string };
+const noClone: CloneDraft = { url: "", path: "", edited: false, parent: "", folder: "" };
+
+/**
+ * Clone Repository: a git URL, and the folder the clone goes in. Until changed by hand the folder follows the URL,
+ * as the host names it: its folder for clones, or one browsed for, and the repository's name.
+ */
+function CloneForm({
+  link,
+  draft,
+  onDraft,
+  adding,
+  onBack,
+  onBrowse,
+  onClone,
+}: {
+  link?: HostLink;
+  draft: CloneDraft;
+  onDraft: (change: (draft: CloneDraft) => CloneDraft) => void;
+  adding: boolean;
+  onBack: () => void;
+  onBrowse: () => void;
+  onClone: (url: string, path: string) => void;
+}) {
+  const { t } = useI18n();
+  const { url, path, edited, parent } = draft;
+  useEffect(() => {
+    if (!link) return;
+    let stale = false;
+    const timer = setTimeout(
+      () =>
+        link.projects.getCloneTarget({ url: url.trim(), folder: parent }).then(
+          (r) => stale || onDraft((d) => ({ ...d, folder: r.folder, path: d.edited ? d.path : r.path })),
+          // A host from before clones says so when the clone is asked for.
+          () => {},
+        ),
+      200,
+    );
+    return () => ((stale = true), clearTimeout(timer));
+  }, [link, url, edited, parent, onDraft]);
+  return (
+    <form
+      className="grid gap-4 p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (url.trim() && !adding) onClone(url.trim(), path.trim());
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <Button type="button" size="icon-sm" variant="ghost" aria-label={t("palette.back")} title={t("palette.back")} onClick={onBack}>
+          <ArrowLeftIcon />
+        </Button>
+        <h2 className="text-sm font-semibold">{t("palette.cloneRepository")}</h2>
+      </div>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="clone-url">{t("palette.gitUrl")}</FieldLabel>
+          <Input id="clone-url" autoFocus required value={url} onChange={(e) => onDraft((d) => ({ ...d, url: e.target.value }))} placeholder={t("palette.clonePlaceholder")} autoComplete="off" spellCheck={false} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="clone-path">{t("palette.clonePath")}</FieldLabel>
+          <InputGroup>
+            <InputGroupInput id="clone-path" value={path} onChange={(e) => onDraft((d) => ({ ...d, path: e.target.value, edited: true }))} placeholder={parent || draft.folder} autoComplete="off" spellCheck={false} />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton size="xs" onClick={onBrowse}>
+                <FolderSearchIcon />
+                {t("palette.browse")}
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
+        </Field>
+      </FieldGroup>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onBack}>
+          {t("common.cancel")}
+        </Button>
+        <Button type="submit" disabled={!url.trim() || adding}>
+          {adding && <Spinner data-icon="inline-start" />}
+          {t("palette.clone")}
+        </Button>
+      </div>
+    </form>
   );
 }

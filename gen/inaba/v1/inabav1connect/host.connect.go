@@ -130,6 +130,15 @@ const (
 	// ProjectServiceCreateProjectProcedure is the procedure name of the ProjectService's CreateProject
 	// RPC.
 	ProjectServiceCreateProjectProcedure = "/inaba.v1.ProjectService/CreateProject"
+	// ProjectServiceCloneProjectProcedure is the procedure name of the ProjectService's CloneProject
+	// RPC.
+	ProjectServiceCloneProjectProcedure = "/inaba.v1.ProjectService/CloneProject"
+	// ProjectServiceGetCloneTargetProcedure is the procedure name of the ProjectService's
+	// GetCloneTarget RPC.
+	ProjectServiceGetCloneTargetProcedure = "/inaba.v1.ProjectService/GetCloneTarget"
+	// ProjectServiceSetCloneFolderProcedure is the procedure name of the ProjectService's
+	// SetCloneFolder RPC.
+	ProjectServiceSetCloneFolderProcedure = "/inaba.v1.ProjectService/SetCloneFolder"
 	// ProjectServiceUpdateProjectProcedure is the procedure name of the ProjectService's UpdateProject
 	// RPC.
 	ProjectServiceUpdateProjectProcedure = "/inaba.v1.ProjectService/UpdateProject"
@@ -1725,6 +1734,27 @@ var (
 			Procedure:  ProjectServiceCreateProjectProcedure,
 		}
 	})
+	projectServiceCloneProjectSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ProjectService").Methods().ByName("CloneProject"),
+			Procedure:  ProjectServiceCloneProjectProcedure,
+		}
+	})
+	projectServiceGetCloneTargetSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ProjectService").Methods().ByName("GetCloneTarget"),
+			Procedure:  ProjectServiceGetCloneTargetProcedure,
+		}
+	})
+	projectServiceSetCloneFolderSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ProjectService").Methods().ByName("SetCloneFolder"),
+			Procedure:  ProjectServiceSetCloneFolderProcedure,
+		}
+	})
 	projectServiceUpdateProjectSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -1758,6 +1788,15 @@ var (
 // ProjectServiceClient is a client for the inaba.v1.ProjectService service.
 type ProjectServiceClient interface {
 	CreateProject(context.Context, *v1.CreateProjectRequest) (*v1.Project, error)
+	// Clones a git repository into a new folder and adds that folder as a project. The host clones
+	// with its own git, credentials and SSH keys, and never waits to be asked for any: a clone that
+	// needs them and has none fails with git's message. Needs the permission to manage projects.
+	CloneProject(context.Context, *v1.CloneProjectRequest) (*v1.Project, error)
+	// Where a clone goes unless told otherwise: the folder set for clones and, for a URL, the
+	// new folder in it that git clone would name. Needs the permission to manage projects.
+	GetCloneTarget(context.Context, *v1.GetCloneTargetRequest) (*v1.CloneTarget, error)
+	// Sets the folder clones go into. Needs the permission to change the host's settings.
+	SetCloneFolder(context.Context, *v1.SetCloneFolderRequest) (*v1.CloneTarget, error)
 	// Changes a project's name, icon, pin or new-thread defaults; a field left out stays as it is.
 	UpdateProject(context.Context, *v1.UpdateProjectRequest) (*v1.Project, error)
 	ListProjects(context.Context, *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error)
@@ -1778,6 +1817,15 @@ func NewProjectServiceClient(client *connect.Client) ProjectServiceClient {
 // ProjectServiceHandler is an implementation of the inaba.v1.ProjectService service.
 type ProjectServiceHandler interface {
 	CreateProject(context.Context, *v1.CreateProjectRequest) (*v1.Project, error)
+	// Clones a git repository into a new folder and adds that folder as a project. The host clones
+	// with its own git, credentials and SSH keys, and never waits to be asked for any: a clone that
+	// needs them and has none fails with git's message. Needs the permission to manage projects.
+	CloneProject(context.Context, *v1.CloneProjectRequest) (*v1.Project, error)
+	// Where a clone goes unless told otherwise: the folder set for clones and, for a URL, the
+	// new folder in it that git clone would name. Needs the permission to manage projects.
+	GetCloneTarget(context.Context, *v1.GetCloneTargetRequest) (*v1.CloneTarget, error)
+	// Sets the folder clones go into. Needs the permission to change the host's settings.
+	SetCloneFolder(context.Context, *v1.SetCloneFolderRequest) (*v1.CloneTarget, error)
 	// Changes a project's name, icon, pin or new-thread defaults; a field left out stays as it is.
 	UpdateProject(context.Context, *v1.UpdateProjectRequest) (*v1.Project, error)
 	ListProjects(context.Context, *v1.ListProjectsRequest) (*v1.ListProjectsResponse, error)
@@ -1795,6 +1843,9 @@ func RegisterProjectServiceHandler(server *connect.Server, svc ProjectServiceHan
 	adapter := projectServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: projectServiceCreateProjectSpec(), Handler: adapter.createProject},
+		connect.Method{Spec: projectServiceCloneProjectSpec(), Handler: adapter.cloneProject},
+		connect.Method{Spec: projectServiceGetCloneTargetSpec(), Handler: adapter.getCloneTarget},
+		connect.Method{Spec: projectServiceSetCloneFolderSpec(), Handler: adapter.setCloneFolder},
 		connect.Method{Spec: projectServiceUpdateProjectSpec(), Handler: adapter.updateProject},
 		connect.Method{Spec: projectServiceListProjectsSpec(), Handler: adapter.listProjects},
 		connect.Method{Spec: projectServiceListDirectorySpec(), Handler: adapter.listDirectory},
@@ -1807,6 +1858,18 @@ type UnimplementedProjectServiceHandler struct{}
 
 func (UnimplementedProjectServiceHandler) CreateProject(context.Context, *v1.CreateProjectRequest) (*v1.Project, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ProjectService.CreateProject is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) CloneProject(context.Context, *v1.CloneProjectRequest) (*v1.Project, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ProjectService.CloneProject is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) GetCloneTarget(context.Context, *v1.GetCloneTargetRequest) (*v1.CloneTarget, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ProjectService.GetCloneTarget is not implemented")
+}
+
+func (UnimplementedProjectServiceHandler) SetCloneFolder(context.Context, *v1.SetCloneFolderRequest) (*v1.CloneTarget, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ProjectService.SetCloneFolder is not implemented")
 }
 
 func (UnimplementedProjectServiceHandler) UpdateProject(context.Context, *v1.UpdateProjectRequest) (*v1.Project, error) {
@@ -1832,6 +1895,30 @@ type projectServiceClient struct {
 func (c *projectServiceClient) CreateProject(ctx context.Context, req *v1.CreateProjectRequest) (*v1.Project, error) {
 	var res v1.Project
 	if err := c.client.CallUnary(ctx, projectServiceCreateProjectSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) CloneProject(ctx context.Context, req *v1.CloneProjectRequest) (*v1.Project, error) {
+	var res v1.Project
+	if err := c.client.CallUnary(ctx, projectServiceCloneProjectSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) GetCloneTarget(ctx context.Context, req *v1.GetCloneTargetRequest) (*v1.CloneTarget, error) {
+	var res v1.CloneTarget
+	if err := c.client.CallUnary(ctx, projectServiceGetCloneTargetSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *projectServiceClient) SetCloneFolder(ctx context.Context, req *v1.SetCloneFolderRequest) (*v1.CloneTarget, error) {
+	var res v1.CloneTarget
+	if err := c.client.CallUnary(ctx, projectServiceSetCloneFolderSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1877,6 +1964,42 @@ func (h projectServiceHandler) createProject(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.CreateProject(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) cloneProject(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CloneProjectRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CloneProject(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) getCloneTarget(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetCloneTargetRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetCloneTarget(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h projectServiceHandler) setCloneFolder(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetCloneFolderRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetCloneFolder(ctx, &req)
 	if err != nil {
 		return err
 	}

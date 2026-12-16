@@ -412,6 +412,21 @@ public protocol Inaba_V1_ProjectServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `createProject`(request: Inaba_V1_CreateProjectRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Project>
 
+    /// Clones a git repository into a new folder and adds that folder as a project. The host clones
+    /// with its own git, credentials and SSH keys, and never waits to be asked for any: a clone that
+    /// needs them and has none fails with git's message. Needs the permission to manage projects.
+    @available(iOS 13, *)
+    func `cloneProject`(request: Inaba_V1_CloneProjectRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Project>
+
+    /// Where a clone goes unless told otherwise: the folder set for clones and, for a URL, the
+    /// new folder in it that git clone would name. Needs the permission to manage projects.
+    @available(iOS 13, *)
+    func `getCloneTarget`(request: Inaba_V1_GetCloneTargetRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CloneTarget>
+
+    /// Sets the folder clones go into. Needs the permission to change the host's settings.
+    @available(iOS 13, *)
+    func `setCloneFolder`(request: Inaba_V1_SetCloneFolderRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CloneTarget>
+
     /// Changes a project's name, icon, pin or new-thread defaults; a field left out stays as it is.
     @available(iOS 13, *)
     func `updateProject`(request: Inaba_V1_UpdateProjectRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Project>
@@ -444,6 +459,21 @@ public final class Inaba_V1_ProjectServiceClient: Inaba_V1_ProjectServiceClientI
     }
 
     @available(iOS 13, *)
+    public func `cloneProject`(request: Inaba_V1_CloneProjectRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_Project> {
+        return await self.client.unary(path: "/inaba.v1.ProjectService/CloneProject", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `getCloneTarget`(request: Inaba_V1_GetCloneTargetRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_CloneTarget> {
+        return await self.client.unary(path: "/inaba.v1.ProjectService/GetCloneTarget", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `setCloneFolder`(request: Inaba_V1_SetCloneFolderRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_CloneTarget> {
+        return await self.client.unary(path: "/inaba.v1.ProjectService/SetCloneFolder", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `updateProject`(request: Inaba_V1_UpdateProjectRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_Project> {
         return await self.client.unary(path: "/inaba.v1.ProjectService/UpdateProject", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -466,6 +496,9 @@ public final class Inaba_V1_ProjectServiceClient: Inaba_V1_ProjectServiceClientI
     public enum Metadata {
         public enum Methods {
             public static let createProject = Connect.MethodSpec(name: "CreateProject", service: "inaba.v1.ProjectService", type: .unary)
+            public static let cloneProject = Connect.MethodSpec(name: "CloneProject", service: "inaba.v1.ProjectService", type: .unary)
+            public static let getCloneTarget = Connect.MethodSpec(name: "GetCloneTarget", service: "inaba.v1.ProjectService", type: .unary)
+            public static let setCloneFolder = Connect.MethodSpec(name: "SetCloneFolder", service: "inaba.v1.ProjectService", type: .unary)
             public static let updateProject = Connect.MethodSpec(name: "UpdateProject", service: "inaba.v1.ProjectService", type: .unary)
             public static let listProjects = Connect.MethodSpec(name: "ListProjects", service: "inaba.v1.ProjectService", type: .unary)
             public static let listDirectory = Connect.MethodSpec(name: "ListDirectory", service: "inaba.v1.ProjectService", type: .unary)

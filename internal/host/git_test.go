@@ -607,3 +607,91 @@ func TestFetchPullAndWhitespaceDiff(t *testing.T) {
 		t.Fatalf("a diverged pull changed the files: %v", err)
 	}
 }
+
+func TestCloneProject(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	for k, v := range map[string]string{
+		"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+		"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_SYSTEM": os.DevNull,
+	} {
+		t.Setenv(k, v)
+	}
+	ctx := Trusted(context.Background())
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	if err := h.OpenData(filepath.Join(testdir.New(t), "inaba.db")); err != nil {
+		t.Fatal(err)
+	}
+	root, parent := t.TempDir(), t.TempDir()
+	origin := filepath.Join(root, "thing.git")
+	if out, err := git(ctx, root, "init", "-q", "--bare", "-b", "main", origin); err != nil {
+		t.Fatal(err, out)
+	}
+
+	// Clones go into the home folder until another is set, and then into that one.
+	if target, _ := h.GetCloneTarget(ctx, &inabav1.GetCloneTargetRequest{Url: origin}); target.Folder != "~" || target.Path != filepath.Join("~", "thing") {
+		t.Fatalf("the target before a folder is set: %v", target)
+	}
+	if _, err := h.SetCloneFolder(ctx, &inabav1.SetCloneFolderRequest{Folder: filepath.Join(root, "missing")}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("set a folder that is not there: %v", err)
+	}
+	if _, err := h.SetCloneFolder(ctx, &inabav1.SetCloneFolderRequest{Folder: parent}); err != nil {
+		t.Fatal(err)
+	}
+	target, _ := h.GetCloneTarget(ctx, &inabav1.GetCloneTargetRequest{Url: origin + "/"})
+	if want := filepath.Join(parent, "thing"); target.Folder != parent || target.Path != want {
+		t.Fatalf("the target = %v, want %q", target, want)
+	}
+
+	// A folder picked for one clone stands in for the one set.
+	if target, _ := h.GetCloneTarget(ctx, &inabav1.GetCloneTargetRequest{Url: origin, Folder: root}); target.Folder != parent || target.Path != filepath.Join(root, "thing") {
+		t.Fatalf("the target in a folder picked: %v", target)
+	}
+
+	project, err := h.CloneProject(ctx, &inabav1.CloneProjectRequest{Url: origin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if project.Cwd != target.Path || project.Name != "thing" {
+		t.Fatalf("cloned to %q named %q, want %q", project.Cwd, project.Name, target.Path)
+	}
+	if _, err := os.Stat(filepath.Join(project.Cwd, ".git")); err != nil {
+		t.Fatal("not a clone:", err)
+	}
+	// The same folder again is refused, and left as it was.
+	if _, err := h.CloneProject(ctx, &inabav1.CloneProjectRequest{Url: origin}); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("cloned over a folder: %v", err)
+	}
+	// A path given is the clone's folder, named as it says.
+	other := filepath.Join(parent, "other")
+	if p, err := h.CloneProject(ctx, &inabav1.CloneProjectRequest{Url: origin, Path: other}); err != nil || p.Cwd != other || p.Name != "other" {
+		t.Fatalf("cloned to a path given: %v %v", p, err)
+	}
+	// A clone that fails says git's reason and leaves nothing behind.
+	gone := filepath.Join(parent, "gone")
+	_, err = h.CloneProject(ctx, &inabav1.CloneProjectRequest{Url: filepath.Join(root, "missing.git"), Path: gone})
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "missing.git") {
+		t.Fatalf("a failed clone: %v", err)
+	}
+	if _, err := os.Stat(gone); !os.IsNotExist(err) {
+		t.Fatal("a failed clone left its folder:", err)
+	}
+	for _, path := range []string{"relative", filepath.Join(root, "no", "such"), string(filepath.Separator)} {
+		if _, err := h.CloneProject(ctx, &inabav1.CloneProjectRequest{Url: origin, Path: path}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("cloned into %q: %v", path, err)
+		}
+	}
+}
+
+func TestRepoName(t *testing.T) {
+	for url, want := range map[string]string{
+		"https://github.com/a/b.git": "b", "https://github.com/a/b/": "b", "git@github.com:a/b.git": "b",
+		"host:b": "b", "/srv/b/.git": "b", `C:\src\b`: "b",
+	} {
+		if got := repoName(url); got != want {
+			t.Errorf("repoName(%q) = %q, want %q", url, got, want)
+		}
+	}
+}

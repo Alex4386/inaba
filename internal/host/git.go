@@ -47,7 +47,12 @@ func gitDiff(ctx context.Context, dir string, args ...string) (string, error) {
 // command runs a git-family tool (git, gh) without a terminal: anything that would
 // ask a person fails instead, with the tool's own message.
 func command(ctx context.Context, dir string, env []string, name string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
+	return commandWithin(ctx, gitTimeout, dir, env, name, args...)
+}
+
+// commandWithin is command given up on after timeout instead of gitTimeout.
+func commandWithin(ctx context.Context, timeout time.Duration, dir string, env []string, name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
