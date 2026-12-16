@@ -3,6 +3,7 @@
 package turns
 
 import (
+	"math"
 	"strings"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
@@ -14,6 +15,12 @@ type Turn struct {
 	Answer   string `json:"answer,omitempty"`
 	Question string `json:"question,omitempty" jsonschema:"a question it asked that is still open"`
 	Error    string `json:"error,omitempty"`
+}
+
+// Recent asks for a thread's newest events, back to where a turn began, which its latest turns are in: a
+// ListEvents without it reads from the start, so a long thread's latest turns were not among them.
+func Recent(threadID string) *inabav1.ListEventsRequest {
+	return &inabav1.ListEventsRequest{ThreadId: threadID, BeforeSeq: math.MaxUint64}
 }
 
 // Of folds a thread's events into its latest n turns.

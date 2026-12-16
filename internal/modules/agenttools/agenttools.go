@@ -400,7 +400,7 @@ func (t *tools) read(ctx context.Context, _ *mcp.CallToolRequest, in readIn) (*m
 
 // turns is the thread's latest n turns: what it was asked, said and asked back.
 func (t *tools) turns(id string, n int) ([]turns.Turn, error) {
-	evs, err := t.threads.ListEvents(trusted(), &inabav1.ListEventsRequest{ThreadId: id})
+	evs, err := t.threads.ListEvents(trusted(), turns.Recent(id))
 	if err != nil {
 		return nil, errors.New(message(err))
 	}

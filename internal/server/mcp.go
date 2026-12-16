@@ -464,7 +464,7 @@ func (c *mcpCall) readThread(_ context.Context, _ *mcp.CallToolRequest, in readT
 	if err != nil {
 		return nil, readThreadOut{}, hostErr(err)
 	}
-	evs, err := on.threads.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+	evs, err := on.threads.ListEvents(ctx, turns.Recent(th.Id))
 	if err != nil {
 		return nil, readThreadOut{}, hostErr(err)
 	}
@@ -528,7 +528,7 @@ func (c *mcpCall) waitThread(tctx context.Context, _ *mcp.CallToolRequest, in wa
 			return nil, waitThreadOut{}, hostErr(err)
 		}
 		if th.Status != inabav1.ThreadStatus_THREAD_STATUS_RUNNING || time.Now().After(deadline) {
-			evs, err := on.threads.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+			evs, err := on.threads.ListEvents(ctx, turns.Recent(th.Id))
 			if err != nil {
 				return nil, waitThreadOut{}, hostErr(err)
 			}

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 	"github.com/Alex4386/inaba/internal/ptyterm"
 	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/testdir"
+	"github.com/Alex4386/inaba/internal/turns"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
 
@@ -846,5 +848,28 @@ func TestLogStartReachesWhatTheTailUpdates(t *testing.T) {
 	th.events = append(th.events, &inabav1.Event{Seq: 31, Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: "x"}}})
 	if got, want := th.logStart(0, 5), th.turnStart(0, 5); got != want {
 		t.Errorf("logStart(0, 5) = %d, want %d", got, want)
+	}
+}
+
+// A long thread's latest turns are what turns.Recent reads, not its first thousand events.
+func TestRecentEventsReachTheLatestTurn(t *testing.T) {
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	th := &thread{}
+	for i := range 600 {
+		th.events = append(th.events,
+			&inabav1.Event{Payload: &inabav1.Event_UserMessage{UserMessage: &inabav1.UserMessage{Text: fmt.Sprint("ask ", i)}}},
+			&inabav1.Event{Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: fmt.Sprint("answer ", i)}}})
+	}
+	for i, e := range th.events {
+		e.Seq = uint64(i + 1)
+	}
+	h.threads = map[string]*thread{"t": th}
+	evs, err := h.ListEvents(context.Background(), turns.Recent("t"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := turns.Of(evs.Events, 1); len(got) != 1 || got[0].Asked != "ask 599" || got[0].Answer != "answer 599" {
+		t.Fatalf("latest turn %v", got)
 	}
 }

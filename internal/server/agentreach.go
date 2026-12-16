@@ -20,6 +20,7 @@ import (
 	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/store"
+	"github.com/Alex4386/inaba/internal/turns"
 )
 
 // How much an agent may do through its reach: acts (a message sent, a thread started) per thread and per grantor
@@ -477,7 +478,7 @@ func (l agentLink) ReachRead(ctx context.Context, req *inabav1.ReachReadRequest)
 	}
 	res := &inabav1.ReachReadResponse{Thread: th}
 	if req.Events {
-		evs, err := threads.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+		evs, err := threads.ListEvents(ctx, turns.Recent(th.Id))
 		if err != nil {
 			return nil, connect.NewError(connect.CodeOf(err), rpc.ErrorMessage(err))
 		}
