@@ -398,8 +398,9 @@ func launchOf(line []byte) (Launch, bool) {
 	return l, true
 }
 
-// endedBy is the tool calls a queued task notification says the tasks of ended: a queue operation's, or a queued
-// command's attachment, as Claude Code records some (a task the app stopped) with no queue operation.
+// endedBy is the tool calls a task notification says the tasks of ended: a queue operation's, a queued command's
+// attachment, as Claude Code records some (a task the app stopped) with no queue operation, or the user message it
+// is put in as, alone, when it comes while the session is idle (as after the turn ended on a usage limit).
 func endedBy(line []byte) []string {
 	var entry struct {
 		Type       string `json:"type"`
@@ -408,6 +409,12 @@ func endedBy(line []byte) []string {
 			Type   string `json:"type"`
 			Prompt string `json:"prompt"`
 		} `json:"attachment"`
+		Origin struct {
+			Kind string `json:"kind"`
+		} `json:"origin"`
+		Message struct {
+			Content json.RawMessage `json:"content"`
+		} `json:"message"`
 	}
 	if json.Unmarshal(line, &entry) != nil {
 		return nil
@@ -416,6 +423,11 @@ func endedBy(line []byte) []string {
 	switch {
 	case entry.Type == "attachment" && entry.Attachment.Type == "queued_command":
 		text = entry.Attachment.Prompt
+	// Only Claude Code's own, by its origin: a person's message quoting a notification ends nothing.
+	case entry.Type == "user" && entry.Origin.Kind == "task-notification":
+		if json.Unmarshal(entry.Message.Content, &text) != nil {
+			return nil
+		}
 	case entry.Type != "queue-operation":
 		return nil
 	}

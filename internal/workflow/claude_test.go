@@ -110,6 +110,8 @@ func TestIndex(t *testing.T) {
 		`{"type":"queue-operation","content":"<task-notification><tool-use-id>toolu_bash</tool-use-id></task-notification>"}`+"\r\n"+
 		`{"type":"attachment","attachment":{"type":"queued_command","commandMode":"task-notification","prompt":"<task-notification>\n<tool-use-id>toolu_gone</tool-use-id>\n<status>killed</status>\n</task-notification>"}}`+"\n"+
 		`{"type":"attachment","attachment":{"type":"edited_text_file","prompt":"<task-notification><tool-use-id>toolu_wf</tool-use-id></task-notification>"}}`+"\n"+
+		`{"type":"user","origin":{"kind":"task-notification"},"message":{"role":"user","content":"<task-notification>\n<tool-use-id>toolu_plain</tool-use-id>\n<status>failed</status>\n</task-notification>"}}`+"\n"+
+		`{"type":"user","message":{"role":"user","content":"look: <task-notification><tool-use-id>toolu_wf</tool-use-id></task-notification>"}}`+"\n"+
 		result("toolu_agent", `{"isAsync":true,"status":"async_launched","agentId":"a9"}`)[:40])
 	run := filepath.Join(folder, "subagents", "workflows", "wf_1")
 	put(t, filepath.Join(run, "journal.jsonl"), `{"type":"started","agentId":"a1","label":"look"}`+"\n"+`{"type":"result","agentId":"a1","result":"fine"}`+"\n")
@@ -131,7 +133,7 @@ func TestIndex(t *testing.T) {
 	for _, l := range launched {
 		calls = append(calls, l.CallID+"="+l.TaskID)
 	}
-	if strings.Join(calls, ",") != "toolu_wf=wq1,toolu_bash=b2,toolu_gone=wq2" || !slices.Equal(ended, []string{"toolu_bash", "toolu_gone"}) {
+	if strings.Join(calls, ",") != "toolu_wf=wq1,toolu_bash=b2,toolu_gone=wq2" || !slices.Equal(ended, []string{"toolu_bash", "toolu_gone", "toolu_plain"}) {
 		t.Fatalf("launched %v, ended %v", calls, ended)
 	}
 	if l, ok := x.Launch("toolu_wf"); !ok || l.RunDir() != run || l.Name != "review" {
