@@ -1,8 +1,9 @@
 import { ArrowDownIcon, ArrowUpIcon, CheckIcon, FileIcon, PaperclipIcon, PencilIcon, SendHorizontalIcon, XIcon } from "lucide-react";
-import { type DragEvent, type ReactNode, useRef, useState } from "react";
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Attachment, QueuedMessage } from "@/gen/inaba/v1/host_pb";
 import { AttachmentImage } from "@/components/composer";
+import { Sortable, SortableItem, SortableItemHandle } from "@/components/reui/sortable";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,12 +13,14 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
- * The messages waiting for the running turn, each one editable, movable, sendable at once
- * or removable. Watchers get it inside a disabled fieldset, so every control is off for them.
+ * The messages waiting for the running turn, each one editable, movable (dragged by its text, or a
+ * place at a time), sendable at once or removable. Watchers get it inside a disabled fieldset, so
+ * every control is off for them, and locked, as dragging pays no mind to the fieldset.
  */
 export function QueueList({
   queue,
   paused,
+  locked,
   onEdit,
   onMove,
   onSendNow,
@@ -26,6 +29,7 @@ export function QueueList({
 }: {
   queue: QueuedMessage[];
   paused: boolean;
+  locked: boolean;
   /**
    * Resolves once the new text is saved; a failure keeps the editor open. attachments, when
    * they changed, are the indexes of the message's own ones it keeps, the files added and
@@ -55,6 +59,10 @@ export function QueueList({
   const picker = useRef<HTMLInputElement>(null);
   // The message a move, send or removal is on its way for, and which button did it; one at a time.
   const [busy, setBusy] = useState<{ id: string; what: string }>();
+  // The order a drag left, shown until the host's queue comes back moved (or, refused, as it was).
+  const [moved, setMoved] = useState<QueuedMessage[]>();
+  useEffect(() => setMoved(undefined), [queue]);
+  const shown = moved ?? queue;
   const act = (id: string, what: string, call: () => Promise<unknown>) => {
     if (busy) return;
     setBusy({ id, what });
@@ -127,10 +135,19 @@ export function QueueList({
   );
   if (queue.length === 0) return null;
   return (
-    <ul className="grid grid-cols-1 gap-1" aria-label={t("queue.title")}>
-      {queue.map((queued, i) =>
+    <Sortable
+      value={shown}
+      getItemValue={(q) => q.id}
+      onValueChange={setMoved}
+      onValueCommit={(_, { activeIndex, overIndex, previousValue }) => {
+        const id = previousValue[activeIndex].id;
+        act(id, "drag", () => onMove(id, overIndex));
+      }}
+      render={<ul className="grid grid-cols-1 gap-1" aria-label={t("queue.title")} />}
+    >
+      {shown.map((queued, i) =>
         editing === queued.id ? (
-          <li key={queued.id} className="grid gap-1 rounded-lg border border-dashed p-1" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+          <SortableItem key={queued.id} value={queued.id} render={<li />} className="grid gap-1 rounded-lg border border-dashed p-1" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
             {(kept.length > 0 || added.length > 0 || reading > 0) && (
               <ul className="flex flex-wrap gap-1.5 px-1 pt-1.5" aria-label={t("composer.attachments")}>
                 {kept.map((k) => chip(base[k], () => setKept((now) => now.filter((j) => j !== k)), `kept-${k}`))}
@@ -185,10 +202,16 @@ export function QueueList({
                 <XIcon />
               </Button>
             </div>
-          </li>
+          </SortableItem>
         ) : (
-          <li key={queued.id} className={cn("text-muted-foreground flex items-center gap-1 rounded-lg border border-dashed py-1 pr-1 pl-3 text-sm", busy?.id === queued.id && "opacity-60")}>
-            <span className="min-w-0 flex-1 truncate">{queued.resume ? t("chat.restarted") : queued.text}</span>
+          <SortableItem key={queued.id} value={queued.id} render={<li />} className={cn("text-muted-foreground bg-background flex items-center gap-1 rounded-lg border border-dashed py-1 pr-1 pl-3 text-sm", busy?.id === queued.id && "opacity-60")}>
+            {locked || busy ? (
+              <span className="min-w-0 flex-1 truncate">{queued.resume ? t("chat.restarted") : queued.text}</span>
+            ) : (
+              <SortableItemHandle render={<span />} className="min-w-0 flex-1 truncate">
+                {queued.resume ? t("chat.restarted") : queued.text}
+              </SortableItemHandle>
+            )}
             {queued.attachments.length > 0 && <PaperclipIcon className="size-3.5 shrink-0" />}
             <Button type="button" size="icon-xs" variant="ghost" aria-label={t("queue.moveUp")} title={t("queue.moveUp")} disabled={Boolean(busy) || i === 0} onClick={() => act(queued.id, "up", () => onMove(queued.id, i - 1))}>
               {icon(queued.id, "up", <ArrowUpIcon />)}
@@ -220,7 +243,7 @@ export function QueueList({
             <Button type="button" size="icon-xs" variant="ghost" aria-label={t("queue.remove")} title={t("queue.remove")} disabled={Boolean(busy)} onClick={() => act(queued.id, "remove", () => onRemove(queued.id))}>
               {icon(queued.id, "remove", <XIcon />)}
             </Button>
-          </li>
+          </SortableItem>
         ),
       )}
       {paused && (
@@ -232,6 +255,6 @@ export function QueueList({
           </Button>
         </li>
       )}
-    </ul>
+    </Sortable>
   );
 }

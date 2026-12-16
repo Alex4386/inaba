@@ -2324,6 +2324,7 @@ function Chat({
         <QueueList
           queue={thread.queue}
           paused={thread.queuePaused}
+          locked={locked}
           onEdit={async (queuedId, text, attachments) => {
             const add = attachments && (await uploadAttachments(link.threads, threadId, attachments.add, () => {}));
             await link.threads.editQueued({ threadId, queuedId, text, attachments: attachments && { ...attachments, add } });
