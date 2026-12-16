@@ -1,6 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { describe, expect, it } from "vitest";
-import { unreachable } from "./errors";
+import { toast } from "sonner";
+import { describe, expect, it, vi } from "vitest";
+import { sayReconnecting, showError, unreachable } from "./errors";
 
 describe("unreachable", () => {
   it("knows a call that never reached the host from one the host answered", () => {
@@ -23,5 +24,21 @@ describe("unreachable", () => {
       new Error("Failed to fetch"),
     ])
       expect(unreachable(e)).toBe(false);
+  });
+});
+
+describe("showError", () => {
+  it("leaves a call that could not reach the host to the reconnecting banner while it is up", () => {
+    const shown = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const away = new ConnectError("the host is not connected", Code.Unavailable);
+    sayReconnecting(true);
+    showError(away);
+    expect(shown).not.toHaveBeenCalled();
+    showError(new ConnectError("no such thread", Code.NotFound));
+    expect(shown).toHaveBeenCalledTimes(1);
+    sayReconnecting(false);
+    showError(away);
+    expect(shown).toHaveBeenCalledTimes(2);
+    shown.mockRestore();
   });
 });

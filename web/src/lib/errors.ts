@@ -21,10 +21,15 @@ export function errorText(error: unknown): string {
   return error instanceof ConnectError ? error.rawMessage : String(error);
 }
 
+// Set while the page says it is reconnecting to the host (App's banner): a call that could not reach it is no news then.
+let reconnecting = false;
+export const sayReconnecting = (on: boolean) => void (reconnecting = on);
+
 // The same message twice is one toast: a host restarting fails many calls at once.
 export const showError = (error: unknown) => {
   // The sign-in page says the session ended; the server's own words would only repeat it, raw.
   if (sessionEnded(error)) return;
+  if (reconnecting && unreachable(error)) return;
   const text = errorText(error);
   toast.error(text, { id: text });
 };

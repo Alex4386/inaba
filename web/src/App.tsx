@@ -37,7 +37,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { UserMenu } from "@/components/user-menu";
-import { errorText, showError } from "@/lib/errors";
+import { errorText, sayReconnecting, showError } from "@/lib/errors";
 import { sessionEnded, setOnSessionEnded } from "@/lib/session";
 import { cached, cacheUser, clearCache, keep } from "@/lib/host-cache";
 import { poll } from "@/lib/poll";
@@ -496,6 +496,19 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [activeId, offline && !away, config.iceUrls],
   );
+  // Calls that cannot reach the host, as while it restarts, put up the same banner as the server saying it is away, and
+  // their errors go unsaid while it is up. Said at once, before the failed call's own error is shown.
+  const [unreached, setUnreached] = useState(false);
+  useEffect(() => {
+    setUnreached(false);
+    if (!link) return;
+    return link.onReachable(() => {
+      if (!link.reachable) sayReconnecting(true);
+      setUnreached(!link.reachable);
+    });
+  }, [link]);
+  const reconnecting = Boolean(host) && (away || unreached);
+  useEffect(() => sayReconnecting(reconnecting), [reconnecting]);
   // Back: everything waiting on it tries again at once.
   useEffect(() => {
     if (!offline) link?.wake();
@@ -629,7 +642,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
       </Sidebar>
       <SidebarInset className="min-h-0 min-w-0">
         {host && <UpdateBanner key={updateAsk} host={host} onOpen={() => setHostSettings({ host, section: "about", toUpdate: true })} />}
-        {away && host && (
+        {reconnecting && host && (
           <div role="status" className="bg-warning/15 text-foreground flex h-8 shrink-0 items-center justify-center gap-2 border-b px-3 text-xs">
             <Spinner className="size-3.5" />
             {t("host.reconnecting", { name: host.name })}

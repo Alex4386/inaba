@@ -314,6 +314,11 @@ export class HostLink {
   /** Has every stream and poll waiting on settle try again now, as when the server says the host is back. */
   wake() {
     for (const wake of [...this.wakers]) wake();
+    // The direct connection went with the host: ask for it again now, rather than at its next try.
+    if (!this.pc && !this.closed) {
+      clearTimeout(this.retry);
+      void this.connect();
+    }
   }
 
   /**
@@ -380,6 +385,9 @@ export class HostLink {
       if (pc.connectionState === "connected" && !this.direct) {
         this.direct = true;
         this.onChange();
+        // A direct connection is the host answering, though no call has yet: a call that failed while it was away
+        // need not be followed by another for the page to know it is back.
+        this.heard(true);
       } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected" || pc.connectionState === "closed") lost();
     };
     try {
