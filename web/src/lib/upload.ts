@@ -5,7 +5,7 @@ import type {
   UploadAttachmentRequestSchema,
   UploadAttachmentResponse,
 } from "@/gen/inaba/v1/host_pb";
-import { inline, maxUploadPiece } from "@/lib/composer-input";
+import { type Held, inline, maxUploadPiece } from "@/lib/composer-input";
 import { unreachable } from "@/lib/errors";
 
 type Uploader = {
@@ -25,14 +25,15 @@ const tries = 3;
 export async function uploadAttachments(
   threads: Uploader,
   threadId: string,
-  attachments: Attachment[],
+  attachments: Held[],
   sent: (index: number, bytes: number) => void,
 ): Promise<Attachment[]> {
   let held = 0;
   const out: Attachment[] = [];
   for (const [i, a] of attachments.entries()) {
+    // One named by path, or the host's already, has no bytes here and no file to read them from.
     if (
-      a.data.length === 0 ||
+      (!a.file && a.data.length === 0) ||
       inline({ size: a.data.length, type: a.mimeType }, held)
     ) {
       held += a.data.length;
@@ -42,9 +43,15 @@ export async function uploadAttachments(
     let uploadId = "";
     let path = "";
     let offset = 0;
+    const size = a.file?.size ?? a.data.length;
     try {
-      while (offset < a.data.length) {
-        const data = a.data.subarray(offset, offset + maxUploadPiece);
+      while (offset < size) {
+        // A file left on disk is read a piece at a time, never whole.
+        const data = a.file
+          ? new Uint8Array(
+              await a.file.slice(offset, offset + maxUploadPiece).arrayBuffer(),
+            )
+          : a.data.subarray(offset, offset + maxUploadPiece);
         for (let attempt = 1; ; attempt++) {
           try {
             ({ uploadId, path } = await threads.uploadAttachment({
@@ -70,7 +77,11 @@ export async function uploadAttachments(
         e instanceof ConnectError &&
         e.code === Code.Unimplemented
       ) {
-        out.push(a);
+        out.push(
+          a.file
+            ? { ...a, data: new Uint8Array(await a.file.arrayBuffer()) }
+            : a,
+        );
         continue;
       }
       throw e;

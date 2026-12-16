@@ -53,6 +53,7 @@ import { pageTitle, useHead } from "@/lib/head";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { bytes } from "@/components/metrics";
+import { attachedBytes } from "@/lib/composer-input";
 import { DockviewReact, type DockviewApi, type DockviewTheme, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps, type IWatermarkPanelProps } from "dockview-react";
 import { createPortal } from "react-dom";
 import "dockview-react/dist/styles/dockview.css";
@@ -1861,7 +1862,7 @@ function Chat({
     if (pending || !held.length) return;
     setHeld([]);
     if (!locked) for (const m of held) send(m.text, m.attachments, m.interrupt);
-    else setDraft({ text: held.map((m) => m.text).join("\n\n"), images: held.flatMap((m) => m.attachments.filter((a) => a.data.length > 0)), restore: true });
+    else setDraft({ text: held.map((m) => m.text).join("\n\n"), images: held.flatMap((m) => m.attachments.filter((a) => attachedBytes(a) > 0)), restore: true });
   }, [pending, locked, held]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving before the seat is known keeps what waited for it as the thread's draft, ahead of what the composer
   // saves as it goes, which is why it waits a moment. shortcut: held images are lost, as drafts keep only text.
@@ -1890,7 +1891,7 @@ function Chat({
       // Sent once the host says so; the read after it does not hold the message as "Sending".
       .then(() => void refresh(), (e) => {
         showError(e);
-        setDraft({ text, images: attachments.filter((a) => a.data.length > 0), restore: true });
+        setDraft({ text, images: attachments.filter((a) => attachedBytes(a) > 0), restore: true });
       })
       .finally(() => setSending((now) => now.filter((m) => m.key !== key)));
   };
@@ -2855,7 +2856,7 @@ const toolIcons: Record<string, ReactNode> = {
 /** A message of the user's still on its way to the host, dimmed, with how much it is carrying and, as its files go up, how far each has got. */
 function SendingMessage({ text, attachments, sent }: { text: string; attachments: Attachment[]; sent?: number[] }) {
   const { t } = useI18n();
-  const size = attachments.reduce((n, a) => n + a.data.length, 0);
+  const size = attachments.reduce((n, a) => n + attachedBytes(a), 0);
   // A bar for each file once the first goes up; the images the message carries itself are shown instead.
   const uploads = sent ? attachments.flatMap((a, i) => (sent[i] > 0 || !a.mimeType.startsWith("image/") ? [{ a, sent: sent[i] }] : [])) : [];
   return (
@@ -2863,12 +2864,12 @@ function SendingMessage({ text, attachments, sent }: { text: string; attachments
       {uploads.length > 0 && (
         <ul className="flex w-60 flex-col gap-1.5" aria-label={t("chat.uploading")}>
           {uploads.map(({ a, sent }) => (
-            <li key={a.name + a.data.length}>
-              <Progress value={(100 * sent) / a.data.length} aria-label={a.name} className="gap-1">
+            <li key={a.name + attachedBytes(a)}>
+              <Progress value={(100 * sent) / attachedBytes(a)} aria-label={a.name} className="gap-1">
                 <span className="text-muted-foreground flex w-full justify-between gap-2 text-xs tabular-nums">
                   <span className="truncate">{a.name}</span>
                   <span className="shrink-0">
-                    {bytes(sent)} / {bytes(a.data.length)}
+                    {bytes(sent)} / {bytes(attachedBytes(a))}
                   </span>
                 </span>
               </Progress>

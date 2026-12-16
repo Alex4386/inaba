@@ -34,7 +34,7 @@ import { PageHeader } from "@/components/page-header";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { acceptAttachments, maxPromptChars, readAttachment } from "@/lib/composer-input";
+import { acceptAttachments, attachedBytes, maxPromptChars, readAttachment } from "@/lib/composer-input";
 import { showError } from "@/lib/errors";
 import { uploadAttachments } from "@/lib/upload";
 import { cached, keep } from "@/lib/host-cache";
@@ -289,7 +289,7 @@ export function NewThreadView({
                 <li key={i} className="relative">
                   <AttachmentImage attachment={image} className={image.mimeType.startsWith("image/") ? "size-14" : undefined} />
                   {sent && (sent[i] > 0 || !image.mimeType.startsWith("image/")) && (
-                    <Progress value={(100 * sent[i]) / image.data.length} aria-label={image.name} className="mt-1" />
+                    <Progress value={(100 * sent[i]) / attachedBytes(image)} aria-label={image.name} className="mt-1" />
                   )}
                   <Button
                     type="button"

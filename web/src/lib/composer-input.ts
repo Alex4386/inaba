@@ -66,14 +66,21 @@ export function acceptAttachments(list: FileList | File[], held: readonly Attach
   });
 }
 
-/** A file read in as an attachment to send, or undefined, with the error shown, when it cannot be read. */
-export async function readAttachment(file: File): Promise<Attachment | undefined> {
-  // shortcut: the whole file is read in, up to maxFileBytes, and uploaded from memory; read pieces from the File if large files run the tab out of memory.
+/** An attachment as the composer holds it: a file other than an image stays on disk, read a piece at a time as it uploads. */
+export type Held = Attachment & { file?: Blob };
+
+/** The bytes of a file attached, whether read in, left on disk to upload, or the host's already; 0 for one named by path. */
+export const attachedBytes = (a: Attachment) => a.data.length || Number(a.size ?? 0);
+
+/** A file taken in as an attachment to send, or undefined, with the error shown, when it cannot be read. */
+export async function readAttachment(file: File): Promise<Held | undefined> {
+  // The host tells images from other files by the type, so an unknown type must not be left empty.
+  const mimeType = file.type || "application/octet-stream";
+  const attachment: Held = { $typeName: "inaba.v1.Attachment", name: file.name, mimeType, data: new Uint8Array(), path: "" };
+  // Only an image is read in, to be shown and perhaps carried in the message itself.
+  if (!mimeType.startsWith("image/")) return { ...attachment, size: BigInt(file.size), file };
   try {
-    const data = new Uint8Array(await file.arrayBuffer());
-    // The host tells images from other files by the type, so an unknown type must not be left empty.
-    const mimeType = file.type || "application/octet-stream";
-    return { $typeName: "inaba.v1.Attachment", name: file.name, mimeType, data, path: "" };
+    return { ...attachment, data: new Uint8Array(await file.arrayBuffer()) };
   } catch (e) {
     showError(e);
   }

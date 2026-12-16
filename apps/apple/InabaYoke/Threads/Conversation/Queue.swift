@@ -145,7 +145,7 @@ struct QueueEditSheet: View {
                 for url in urls {
                     let scoped = url.startAccessingSecurityScopedResource()
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    if let data = try? Data(contentsOf: url) { add(url.lastPathComponent, UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "", data) }
+                    if let data = try? Data(contentsOf: url, options: .alwaysMapped) { add(url.lastPathComponent, UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "", data) }
                 }
             }
             .onChange(of: photos) { _, items in

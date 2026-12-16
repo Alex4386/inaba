@@ -11,7 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { Attachment, Thread, Usage } from "@/gen/inaba/v1/host_pb";
 import { stopTurnHelp } from "@/lib/background";
-import { acceptAttachments, type BuiltinCommand, builtinCommands, commandTakesText, formatBytes, maxPromptChars, parseBuiltin, readAttachment } from "@/lib/composer-input";
+import { acceptAttachments, attachedBytes, type BuiltinCommand, builtinCommands, commandTakesText, formatBytes, maxPromptChars, parseBuiltin, readAttachment } from "@/lib/composer-input";
 import { loadDraft, loadHistory, pushHistory, recallList, recallStep, saveDraft } from "@/lib/drafts";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -521,13 +521,13 @@ export function AttachmentImage({ attachment, className }: { attachment: Attachm
   const { locale } = useI18n();
   const url = useMemo(() => URL.createObjectURL(new Blob([attachment.data as BlobPart], { type: attachment.mimeType })), [attachment]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  if (attachment.data.length > 0 && !attachment.mimeType.startsWith("image/"))
+  if (attachedBytes(attachment) > 0 && !attachment.mimeType.startsWith("image/"))
     return (
       <span className={cn("bg-muted/50 flex h-14 max-w-48 items-center gap-2 rounded-lg border px-2.5 text-left", className)} title={attachment.name}>
         <FileIcon className="text-muted-foreground size-4 shrink-0" />
         <span className="grid min-w-0 text-xs">
           <span className="truncate">{attachment.name}</span>
-          <span className="text-muted-foreground tabular-nums">{formatBytes(attachment.data.length, locale)}</span>
+          <span className="text-muted-foreground tabular-nums">{formatBytes(attachedBytes(attachment), locale)}</span>
         </span>
       </span>
     );

@@ -36,8 +36,10 @@ public enum AttachmentUpload {
     }
 
     /// Sends one file up in order, each piece after the last is answered.
-    /// shortcut: the file is held whole as Data, as the composer reads it; read pieces from its URL with FileHandle
-    /// should files near the 1 GiB cap be common.
+    /// A file the composer took from disk is mapped, not read in (Data(contentsOf:options: .alwaysMapped)): each piece
+    /// is read from disk as it goes up, and the memory it took is the system's to drop again.
+    /// shortcut: the mapping is of the picked file itself, so one evicted or cut short by its provider mid-upload
+    /// crashes the app; copy it to a file of our own first if that is ever seen.
     static func upload(_ a: Inaba_V1_Attachment, threadID: String, piece: Piece, progress: (Double) async -> Void) async throws -> Inaba_V1_Attachment {
         let step = max(1, ComposerInput.maxUploadPieceBytes)
         var req = Inaba_V1_UploadAttachmentRequest()

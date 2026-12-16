@@ -318,7 +318,7 @@ struct NewThreadView: View {
             let data = await Task.detached { () -> Data? in
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                return try? Data(contentsOf: url)
+                return try? Data(contentsOf: url, options: .alwaysMapped)
             }.value
             guard let data else { continue }
             take(data, name: url.lastPathComponent, type: UTType(filenameExtension: url.pathExtension) ?? .data)

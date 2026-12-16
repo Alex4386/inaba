@@ -483,7 +483,7 @@ struct Composer: View {
                 let read = await Task.detached {
                     let scoped = url.startAccessingSecurityScopedResource()
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    return Result { try Data(contentsOf: url) }
+                    return Result { try Data(contentsOf: url, options: .alwaysMapped) }
                 }.value
                 switch read {
                 case .success(let data): accept(url.lastPathComponent, UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "", data)

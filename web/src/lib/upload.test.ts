@@ -115,4 +115,43 @@ describe("uploadAttachments", () => {
     );
     expect([got[0].path, got[0].data.length]).toEqual(["", 5]);
   });
+
+  it("reads a file left on disk a piece at a time, and whole for a host from before uploads", async () => {
+    const big = maxUploadPiece + 3;
+    const blob = new Blob([new Uint8Array(big).fill(7)]);
+    const lazy = {
+      ...create(AttachmentSchema, {
+        name: "d.bin",
+        mimeType: "application/octet-stream",
+        size: BigInt(big),
+      }),
+      file: blob,
+    };
+    const pieces: number[] = [];
+    const threads = {
+      uploadAttachment: async (req: { data?: Uint8Array }) => {
+        pieces.push(req.data?.length ?? 0);
+        expect(req.data?.[0]).toBe(7);
+        return create(UploadAttachmentResponseSchema, {
+          uploadId: "u",
+          path: "p",
+        });
+      },
+    };
+    const got = await uploadAttachments(threads, "t", [lazy], () => {});
+    expect(pieces).toEqual([maxUploadPiece, 3]);
+    expect([got[0].path, got[0].size, got[0].data.length]).toEqual([
+      "p",
+      BigInt(big),
+      0,
+    ]);
+    const old = {
+      uploadAttachment: async () => {
+        throw new ConnectError("unimplemented", Code.Unimplemented);
+      },
+    };
+    expect(
+      (await uploadAttachments(old, "t", [lazy], () => {}))[0].data.length,
+    ).toBe(big);
+  });
 });
