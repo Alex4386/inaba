@@ -1882,7 +1882,8 @@ function Chat({
     setSending((now) => [...now, { key, text, attachments }]);
     void link.threads
       .startTurn({ threadId, text, attachments, interrupt })
-      .then(refresh, (e) => {
+      // Sent once the host says so; the read after it does not hold the message as "Sending".
+      .then(() => void refresh(), (e) => {
         showError(e);
         setDraft({ text, images: attachments.filter((a) => a.data.length > 0), restore: true });
       })

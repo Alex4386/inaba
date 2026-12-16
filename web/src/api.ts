@@ -39,11 +39,28 @@ function concat(a: Uint8Array, b: Uint8Array): Uint8Array<ArrayBuffer> {
   return out;
 }
 
+// What is under way over each direct connection, ended by closePeer: a connection closed here fires no close on its
+// channels, so a call on one would wait forever for the rest of its answer (a message stays "Sending").
+const underway = new WeakMap<RTCPeerConnection, Set<() => void>>();
+
+function whenClosed(pc: RTCPeerConnection, end: () => void): () => void {
+  let ends = underway.get(pc);
+  if (!ends) underway.set(pc, (ends = new Set()));
+  ends.add(end);
+  return () => void ends.delete(end);
+}
+
+export function closePeer(pc: RTCPeerConnection) {
+  pc.close();
+  for (const end of [...(underway.get(pc) ?? [])]) end();
+  underway.delete(pc);
+}
+
 /**
  * One API call over its own data channel, spoken as HTTP/1.0: the request goes out
  * as text, and the response body is everything until the host closes the channel.
  */
-function channelFetch(pc: RTCPeerConnection, path: string, init: RequestInit = {}): Promise<Response> {
+export function channelFetch(pc: RTCPeerConnection, path: string, init: RequestInit = {}): Promise<Response> {
   return new Promise((resolve, reject) => {
     const dc = pc.createDataChannel("rpc");
     dc.binaryType = "arraybuffer";
@@ -60,10 +77,12 @@ function channelFetch(pc: RTCPeerConnection, path: string, init: RequestInit = {
     let pending = new Uint8Array();
     let stream: ReadableStreamDefaultController<BufferSource> | undefined;
     const fail = (error: unknown) => {
+      forget();
       if (stream) stream.error(error);
       else reject(error);
       dc.close();
     };
+    const forget = whenClosed(pc, () => fail(new TypeError("The direct connection closed before the host answered.")));
     init.signal?.addEventListener("abort", () => fail(new DOMException("The call was cancelled.", "AbortError")));
 
     dc.onopen = () => {
@@ -98,6 +117,7 @@ function channelFetch(pc: RTCPeerConnection, path: string, init: RequestInit = {
       resolve(new Response(decoded, { status: Number(statusLine.split(" ")[1]), headers }));
     };
     dc.onclose = () => {
+      forget();
       if (stream) {
         try {
           stream.close();
@@ -139,6 +159,7 @@ function channelSocket(pc: RTCPeerConnection, path: string): HostSocket {
   const close = (code: number) => {
     if (state === WebSocket.CLOSED) return;
     state = WebSocket.CLOSED;
+    forget();
     dc.close();
     socket.onclose?.({ code });
   };
@@ -167,6 +188,7 @@ function channelSocket(pc: RTCPeerConnection, path: string): HostSocket {
     onclose: null,
     onerror: null,
   };
+  const forget = whenClosed(pc, () => close(1006));
   dc.onopen = () => dc.send(path);
   dc.onmessage = (event) => {
     if (state === WebSocket.CONNECTING) {
@@ -337,7 +359,7 @@ export class HostLink {
   close() {
     this.closed = true;
     clearTimeout(this.retry);
-    this.pc?.close();
+    if (this.pc) closePeer(this.pc);
   }
 
   private async connect() {
@@ -347,7 +369,7 @@ export class HostLink {
     const lost = () => {
       if (this.pc !== pc) return;
       this.pc = undefined;
-      pc.close();
+      closePeer(pc);
       if (this.direct) {
         this.direct = false;
         this.onChange();
