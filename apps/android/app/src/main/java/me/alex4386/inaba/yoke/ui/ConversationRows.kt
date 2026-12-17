@@ -622,6 +622,15 @@ internal fun ToolRow(t: Host.ThreadLogItem.Tool, vm: Conversation, key: String) 
                     t.imagesList.forEachIndexed { i, a -> SentImage(a, t.imagesSeq to i) { vm.attachment(t.imagesSeq, i) } }
                 }
             }
+            // When the call began, as the web and the iPhone show it under what it gave back; an older host does not say.
+            if (t.hasAt()) {
+                val at = ThreadLog.ms(t.at)
+                val whole = timeText(at)
+                Text(
+                    DateUtils.formatDateTime(LocalContext.current, at, DateUtils.FORMAT_SHOW_TIME), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { contentDescription = whole },
+                )
+            }
         }
         // The host's group for this row when it has one (a subagent's too, whose steps show only there), else the log's.
         val agents = vm.agentGroups[t.id]?.agentsList ?: t.agentsList
