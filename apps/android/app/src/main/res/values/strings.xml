@@ -433,6 +433,15 @@
     <string name="cant_open_folder_detail">Can’t open this folder.</string>
     <string name="use_this_folder">Use This Folder</string>
     <string name="cant_add_folder">Can’t Add This Folder</string>
+    <string name="local_directory">Local Directory</string>
+    <string name="clone_repository">Clone Repository</string>
+    <string name="clone">Clone</string>
+    <string name="git_url">Git URL</string>
+    <string name="clone_placeholder">https://… or git@…</string>
+    <string name="path">Path</string>
+    <string name="browse">Browse…</string>
+    <string name="choose_this_folder">Choose This Folder</string>
+    <string name="cant_clone_repository">Can’t Clone This Repository</string>
     <string name="name">Name</string>
     <string name="save_name">Save Name</string>
     <string name="name_detail">What the threads list calls it, for everyone.</string>
@@ -897,6 +906,8 @@
         <item quantity="other">After %d Days</item>
     </plurals>
     <string name="archive_quiet_detail">Threads nothing happened in for this long are archived by themselves, except pinned or working ones. Archiving can be undone.</string>
+    <string name="clone_folder">Clone Folder</string>
+    <string name="clone_folder_detail">Where Clone Repository puts a new clone unless given another path: an absolute path or ~/….</string>
     <string name="remove_host">Remove Host</string>
     <string name="remove_host_confirm">Remove %1$s?</string>
     <string name="remove_host_shared">Nobody on this server can use it any more. The machine keeps its threads; run inaba login there to add it again.</string>

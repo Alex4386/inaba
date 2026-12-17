@@ -137,6 +137,14 @@ import me.alex4386.inaba.yoke.thread.shownName
 import me.alex4386.inaba.yoke.thread.toggled
 import me.alex4386.inaba.yoke.thread.underHome
 import me.alex4386.inaba.yoke.thread.upFolder
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.text.input.KeyboardType
+import kotlinx.coroutines.delay
+import inaba.v1.ProjectServiceClient
 
 // Adding a project and a project's own settings: Inaba Yoke's Workspace/AddProjectView.swift and
 // Workspace/ProjectSettingsView.swift (with InstructionRow and InstructionEditor of HostSettings/InstructionsView.swift).
@@ -198,9 +206,11 @@ internal fun ProblemDialog(title: String, text: String, onDismiss: () -> Unit) {
 // Adding a project
 
 /**
- * Adding a project: the host's folders, from its home, gone into one at a time or reached by a path typed; the folder
- * on screen becomes the project, and a new thread in it opens (AddProjectView, ProjectFolderPicker). The system's back
- * goes to the folder before; the bar's Close leaves.
+ * Adding a project: Local Directory or Clone Repository first, as on the web and the iPhone (AddProjectView). Local
+ * Directory is the host's folders, from its home, gone into one at a time or reached by a path typed; the folder on
+ * screen becomes the project (ProjectFolderPicker). Clone Repository takes a git URL and the path to clone to, which
+ * follows the URL into the host's clone folder, or one picked with Browse… in the same folders (CloneProjectForm).
+ * Either way a new thread in the project opens. The system's back goes to the page before; the bar's Close leaves.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -209,6 +219,14 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
     val scope = rememberCoroutineScope()
     // The folders gone through; none is the home folder. Absolute, or from ~.
     var stack by rememberSaveable { mutableStateOf(listOf<String>()) }
+    // Which page: null the choice, then LOCAL, CLONE, or PICK (the folders, for the clone's).
+    var mode by rememberSaveable { mutableStateOf<String?>(null) }
+    // The clone's form, kept here as Browse… takes its place: the URL, the path, whether the person edited it, and the
+    // folder Browse… picked (empty is the host's clone folder).
+    var url by rememberSaveable { mutableStateOf("") }
+    var target by rememberSaveable { mutableStateOf("") }
+    var edited by rememberSaveable { mutableStateOf(false) }
+    var parent by rememberSaveable { mutableStateOf("") }
     val path = stack.lastOrNull().orEmpty()
     var listing by remember(path) { mutableStateOf<Host.ListDirectoryResponse?>(null) }
     var error by remember(path) { mutableStateOf<String?>(null) }
@@ -238,6 +256,7 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
             error = Problem.describe(e)
         }
     }
+    BackHandler(enabled = mode != null && stack.isEmpty()) { mode = if (mode == PICK) CLONE else null }
     BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
     val go = { p: String -> stack = stack + p }
     val add = {
@@ -259,6 +278,21 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
             }
         }
     }
+    if (mode == null) {
+        AddProjectChoice(background, to) { picked ->
+            stack = emptyList()
+            mode = picked
+        }
+        return
+    }
+    if (mode == CLONE) {
+        val form = CloneForm(url, target, edited, parent)
+        CloneProjectForm(api, workspace, to, background, form, { url = it }, { t, e -> target = t; edited = e }, back = { mode = null }) {
+            stack = emptyList()
+            mode = PICK
+        }
+        return
+    }
     val shown = listing
     Scaffold(
         containerColor = background,
@@ -270,8 +304,23 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
             )
         },
         bottomBar = {
-            Button(onClick = { add() }, enabled = shown != null && !adding, modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp)) {
-                if (adding) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.use_this_folder))
+            val picking = mode == PICK
+            Button(
+                onClick = {
+                    if (picking && shown != null) {
+                        // Back to the form, the path following the URL into the folder picked.
+                        parent = shown.path
+                        edited = false
+                        stack = emptyList()
+                        mode = CLONE
+                    } else {
+                        add()
+                    }
+                },
+                enabled = shown != null && !adding, modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp),
+            ) {
+                if (adding) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(if (picking) R.string.choose_this_folder else R.string.use_this_folder))
             }
         },
     ) { padding ->
@@ -317,6 +366,124 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
         }
     }
     problem?.let { ProblemDialog(stringResource(R.string.cant_add_folder), it) { problem = null } }
+}
+
+private const val LOCAL = "local"
+private const val CLONE = "clone"
+private const val PICK = "pick"
+
+/** Add Project's first page: a folder already on the host, or a repository cloned to it. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AddProjectChoice(background: Color, to: HostRoutes, pick: (String) -> Unit) {
+    Scaffold(
+        containerColor = background,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.add_project)) },
+                navigationIcon = { IconButton(onClick = to::back) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = background, scrolledContainerColor = background),
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        ) {
+            group(listOf(
+                { shapes -> ActionRow(stringResource(R.string.local_directory), Icons.Outlined.Folder, shapes, more = true) { pick(LOCAL) } },
+                { shapes -> ActionRow(stringResource(R.string.clone_repository), Icons.Outlined.Download, shapes, more = true) { pick(CLONE) } },
+            ))
+        }
+    }
+}
+
+/** The clone's form as Add Project keeps it. */
+private class CloneForm(val url: String, val target: String, val edited: Boolean, val parent: String)
+
+/**
+ * Clone Repository: the git URL, and the path it is cloned to on the host, which follows the URL (the host reads the
+ * repository's name from it) into the host's clone folder or the folder picked, until the person edits it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CloneProjectForm(
+    api: ProjectServiceClient, workspace: HostWorkspace, to: HostRoutes, background: Color, form: CloneForm,
+    setUrl: (String) -> Unit, setTarget: (String, Boolean) -> Unit, back: () -> Unit, browse: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var cloning by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(form.url, form.parent, form.edited) {
+        if (form.edited) return@LaunchedEffect
+        delay(250)
+        val got = try {
+            api.getCloneTarget(Host.GetCloneTargetRequest.newBuilder().setUrl(form.url).setFolder(form.parent).build()).getOrThrow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return@LaunchedEffect
+        }
+        setTarget(got.path, false)
+    }
+    val clone = {
+        if (!cloning) {
+            cloning = true
+            scope.launch {
+                try {
+                    val req = Host.CloneProjectRequest.newBuilder().setUrl(form.url.trim()).setPath(form.target.trim()).build()
+                    val made = api.cloneProject(req).getOrThrow()
+                    workspace.refresh()
+                    to.added(made)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    problem = Problem.describe(e)
+                } finally {
+                    cloning = false
+                }
+            }
+        }
+    }
+    val mono = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr)
+    Scaffold(
+        containerColor = background,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.clone_repository)) },
+                navigationIcon = { IconButton(onClick = back, enabled = !cloning) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = background, scrolledContainerColor = background),
+            )
+        },
+        bottomBar = {
+            Button(
+                onClick = { clone() }, enabled = !cloning && form.url.isNotBlank() && form.target.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp),
+            ) {
+                if (cloning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.clone))
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).padding(horizontal = 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                form.url, setUrl, Modifier.fillMaxWidth(), singleLine = true, enabled = !cloning, textStyle = mono,
+                label = { Text(stringResource(R.string.git_url)) }, placeholder = { Text(stringResource(R.string.clone_placeholder)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+            )
+            OutlinedTextField(
+                form.target, { setTarget(it, true) }, Modifier.fillMaxWidth(), singleLine = true, enabled = !cloning, textStyle = mono,
+                label = { Text(stringResource(R.string.path)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+            )
+            OutlinedButton(onClick = browse, enabled = !cloning) {
+                Icon(Icons.Outlined.Folder, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.browse))
+            }
+        }
+    }
+    problem?.let { ProblemDialog(stringResource(R.string.cant_clone_repository), it) { problem = null } }
 }
 
 // A project's settings

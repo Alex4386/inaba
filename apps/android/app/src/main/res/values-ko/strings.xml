@@ -418,6 +418,15 @@
     <string name="cant_open_folder_detail">이 폴더를 열 수 없습니다.</string>
     <string name="use_this_folder">이 폴더 사용</string>
     <string name="cant_add_folder">이 폴더를 추가할 수 없음</string>
+    <string name="local_directory">로컬 디렉터리</string>
+    <string name="clone_repository">저장소 복제</string>
+    <string name="clone">복제</string>
+    <string name="git_url">Git URL</string>
+    <string name="clone_placeholder">https://… 또는 git@…</string>
+    <string name="path">경로</string>
+    <string name="browse">찾아보기…</string>
+    <string name="choose_this_folder">이 폴더 선택</string>
+    <string name="cant_clone_repository">이 저장소를 복제할 수 없음</string>
     <string name="name">이름</string>
     <string name="save_name">이름 저장</string>
     <string name="name_detail">모두의 스레드 목록에 보이는 이름입니다.</string>
@@ -878,6 +887,8 @@
         <item quantity="other">%d일 뒤</item>
     </plurals>
     <string name="archive_quiet_detail">이 기간 동안 아무 활동이 없던 스레드는 자동으로 보관됩니다. 고정했거나 작업 중인 스레드는 제외합니다. 보관은 되돌릴 수 있습니다.</string>
+    <string name="clone_folder">복제 폴더</string>
+    <string name="clone_folder_detail">저장소 복제에서 다른 경로를 주지 않으면 새 복제본이 들어가는 폴더입니다. 절대 경로나 ~/… 로 적습니다.</string>
     <string name="remove_host">호스트 제거</string>
     <string name="remove_host_confirm">%1$s을(를) 삭제할까요?</string>
     <string name="remove_host_shared">이 서버의 누구도 더 이상 사용할 수 없습니다. 컴퓨터에 스레드는 남아 있으며, 그곳에서 inaba login을 실행하면 다시 추가됩니다.</string>

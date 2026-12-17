@@ -418,6 +418,15 @@
     <string name="cant_open_folder_detail">このフォルダを開けません。</string>
     <string name="use_this_folder">このフォルダを使用</string>
     <string name="cant_add_folder">このフォルダを追加できません</string>
+    <string name="local_directory">ローカルディレクトリ</string>
+    <string name="clone_repository">リポジトリをクローン</string>
+    <string name="clone">クローン</string>
+    <string name="git_url">Git URL</string>
+    <string name="clone_placeholder">https://… または git@…</string>
+    <string name="path">パス</string>
+    <string name="browse">参照…</string>
+    <string name="choose_this_folder">このフォルダを選択</string>
+    <string name="cant_clone_repository">このリポジトリをクローンできません</string>
     <string name="name">名前</string>
     <string name="save_name">名前を保存</string>
     <string name="name_detail">全員のスレッド一覧に表示される名前です。</string>
@@ -878,6 +887,8 @@
         <item quantity="other">%d日後</item>
     </plurals>
     <string name="archive_quiet_detail">この期間何も起きなかったスレッドは、自動でアーカイブされます。ピン留め中や作業中のスレッドは除きます。アーカイブは元に戻せます。</string>
+    <string name="clone_folder">クローン先フォルダ</string>
+    <string name="clone_folder_detail">リポジトリをクローンするとき、ほかのパスを指定しなければ新しいクローンが入るフォルダです。絶対パスか ~/… で指定します。</string>
     <string name="remove_host">ホストを削除</string>
     <string name="remove_host_confirm">%1$sを削除しますか？</string>
     <string name="remove_host_shared">このサーバの誰も使えなくなります。マシンのスレッドは残ります。そこでinaba loginを実行すると再び追加されます。</string>

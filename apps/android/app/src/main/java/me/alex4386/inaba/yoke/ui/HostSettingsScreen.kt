@@ -105,6 +105,9 @@ import me.alex4386.inaba.yoke.thread.bytes
 import me.alex4386.inaba.yoke.thread.platformName
 import me.alex4386.inaba.yoke.thread.share
 import me.alex4386.inaba.yoke.thread.uptimeParts
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import me.alex4386.inaba.yoke.thread.may
 
 // One host's settings, and the machine itself: Inaba Yoke's HostSettings/HostSettingsView.swift and HostAboutView.swift
 // (with its HostUpdateSection, and MeterRow of HostSettingsSupport.swift). A sheet with a stack of its own there; a
@@ -165,8 +168,36 @@ internal fun HostSettingsScreen(inaba: Inaba, vm: HostWorkspace, openAt: String?
         // An older host without the policy, or one that does not answer, simply has no row for it.
         if (host.online) archiveDays = runCatching { inaba.housekeeping(host.id).getArchivePolicy(Host.GetArchivePolicyRequest.getDefaultInstance()).getOrThrow().afterDays }.getOrNull()
     }
+    // The folder Clone Repository clones into, as saved and as typed; null until read, or when it could not be.
+    var cloneFolder by remember { mutableStateOf<String?>(null) }
+    var cloneTyped by remember { mutableStateOf("") }
+    val mayChange = host.may(Server.Permission.PERMISSION_HOST_SETTINGS)
+    LaunchedEffect(host.online, mayChange) {
+        // An older host that cannot clone has no row for it.
+        if (!host.online || !mayChange) return@LaunchedEffect
+        runCatching { inaba.projects(host.id).getCloneTarget(Host.GetCloneTargetRequest.getDefaultInstance()).getOrThrow().folder }.getOrNull()?.let {
+            cloneFolder = it
+            cloneTyped = it
+        }
+    }
     var removing by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    val saveCloneFolder = {
+        if (cloneTyped != cloneFolder) {
+            scope.launch {
+                try {
+                    val req = Host.SetCloneFolderRequest.newBuilder().setFolder(cloneTyped.trim()).build()
+                    val saved = inaba.projects(host.id).setCloneFolder(req).getOrThrow().folder
+                    cloneFolder = saved
+                    cloneTyped = saved
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    problem = Problem.describe(e)
+                }
+            }
+        }
+    }
     when (page) {
         "about" -> HostAboutPage(inaba, vm, host) { page = null }
         "update" -> Screen(stringResource(R.string.software_update), onBack = { page = null }, background = background) { padding ->
@@ -217,6 +248,21 @@ internal fun HostSettingsScreen(inaba: Inaba, vm: HostWorkspace, openAt: String?
                         }
                     }
                     item { Footer(stringResource(R.string.archive_quiet_detail)) }
+                }
+                val saved = cloneFolder
+                if (host.online && saved != null) {
+                    gap()
+                    item {
+                        val mono = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr)
+                        OutlinedTextField(
+                            cloneTyped, { cloneTyped = it }, Modifier.fillMaxWidth(), singleLine = true, textStyle = mono,
+                            label = { Text(stringResource(R.string.clone_folder)) }, placeholder = { Text("~", style = mono) },
+                            trailingIcon = if (cloneTyped != saved) ({ TextButton(onClick = { saveCloneFolder() }) { Text(stringResource(R.string.save)) } }) else null,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { saveCloneFolder() }),
+                        )
+                    }
+                    item { Footer(stringResource(R.string.clone_folder_detail)) }
                 }
                 if (host.removable) {
                     gap()
