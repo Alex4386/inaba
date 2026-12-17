@@ -76,6 +76,10 @@ const handshakeWait = 2 * time.Minute
 type turnWait struct {
 	inserted, ran bool
 	done          chan turnEnd2
+	// The fork point the agent marked before a message while the prompt went in, and that message's id: kept
+	// only if the prompt's answer names the same message, so a cursor is never filed under another message.
+	cursor   *inabav1.SessionCursor
+	cursorOf string
 }
 
 type turnEnd2 struct {
@@ -191,6 +195,20 @@ func (s *session) start2(ctx context.Context, cfg provider.Config) error {
 	req := session2Request{Meta: sessionMeta(), Cwd: cfg.Cwd, McpServers: mcpServers2(mcpServers(cfg.MCPServers, sdk.McpCapabilities{Http: has(v.caps.Mcp.Http)}))}
 	if has(v.caps.SystemPrompt) {
 		req.SystemPrompt = systemPrompt(cfg.Language, cfg.Instructions)
+	}
+	if cfg.ForkSessionID != "" && !cfg.Replay && !cfg.CatchUp && has(v.caps.Fork) {
+		fork := req
+		fork.SessionId, fork.CursorId = cfg.ForkSessionID, cfg.ForkCursorID
+		res, err := sdk.SendRequest[session2Response](v.conn, ctx, "session/fork", fork)
+		if err == nil {
+			s.mu.Lock()
+			s.id, s.forked = sdk.SessionId(res.SessionId), true
+			s.mu.Unlock()
+			s.setup2(res)
+			return nil
+		}
+		// A cursor the agent no longer has, or a session gone: the host hands the conversation over as text.
+		slog.Info("acp: session/fork failed; starting the session as without it", "session", cfg.ForkSessionID, "cursor", cfg.ForkCursorID, "err", err)
 	}
 	if cfg.NativeSessionID != "" {
 		resume := req
@@ -384,11 +402,18 @@ func (s *session) onLine2(line []byte) bool {
 		// Only session/prompt answers with a message id.
 		var res prompt2Response
 		if m.ID != nil && json.Unmarshal(m.Result, &res) == nil && res.MessageId != "" {
+			var cursor *inabav1.SessionCursor
 			s.mu.Lock()
 			if w := s.v2.wait; w != nil && !w.inserted {
 				w.inserted, w.ran = true, s.v2.state != "idle"
+				if w.cursorOf == res.MessageId {
+					cursor = w.cursor
+				}
 			}
 			s.mu.Unlock()
+			if cursor != nil {
+				s.emit(&inabav1.Event{Payload: &inabav1.Event_SessionCursor{SessionCursor: cursor}})
+			}
 		}
 		return false
 	}
@@ -437,7 +462,29 @@ func (s *session) update2(sid string, raw json.RawMessage) {
 		// shortcut: an agent that sends its answers whole rather than in chunks shows none; read them if one does.
 		return
 	case "cursor_update":
-		// Where a fork may start from; inaba forks its own way, and it is nothing to show.
+		// Where a fork may start from, kept only for a fork before the message this session's prompt put in,
+		// which a rewind to it or a fork of the thread there starts from; the id is the agent's, never read.
+		// Others (the end, reading, a replay's, another client's message) are nothing inaba forks from, nor
+		// anything to show. It goes out with the prompt's answer, once that names the same message (onLine2).
+		var c struct {
+			CursorId     string `json:"cursorId"`
+			Capabilities struct {
+				Fork json.RawMessage `json:"fork"`
+			} `json:"capabilities"`
+			Anchor struct {
+				Type      string `json:"type"`
+				MessageId string `json:"messageId"`
+				Position  string `json:"position"`
+			} `json:"anchor"`
+		}
+		if root && !importing && json.Unmarshal(raw, &c) == nil && c.CursorId != "" && has(c.Capabilities.Fork) &&
+			c.Anchor.Type == "user_message" && c.Anchor.Position == "before" && c.Anchor.MessageId != "" {
+			s.mu.Lock()
+			if w := s.v2.wait; w != nil && !w.inserted {
+				w.cursor, w.cursorOf = &inabav1.SessionCursor{SessionId: sid, CursorId: c.CursorId}, c.Anchor.MessageId
+			}
+			s.mu.Unlock()
+		}
 		return
 	case "tool_call_content_chunk":
 		// shortcut: a tool call's content in pieces is not folded into its output; do so if an agent sends it so.

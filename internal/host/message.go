@@ -454,10 +454,21 @@ func (h *Host) Rewind(ctx context.Context, req *inabav1.RewindRequest) (*inabav1
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "a turn is running; wait for it or stop it first")
 	}
 	var msg *inabav1.UserMessage
+	var at *inabav1.SessionCursor
 	t.mu.Lock()
 	for _, e := range current(t.events) {
-		if p, ok := e.Payload.(*inabav1.Event_UserMessage); ok && e.Seq == req.Seq {
-			msg = p.UserMessage
+		switch p := e.Payload.(type) {
+		case *inabav1.Event_UserMessage:
+			if e.Seq == req.Seq {
+				msg = p.UserMessage
+			}
+		case *inabav1.Event_SessionCursor:
+			if p.SessionCursor.Seq == req.Seq {
+				at = &inabav1.SessionCursor{SessionId: p.SessionCursor.SessionId, CursorId: p.SessionCursor.CursorId}
+			}
+		case *inabav1.Event_ProviderChanged:
+			// A point in the session of the agent the thread had then, which another cannot fork.
+			at = nil
 		}
 	}
 	t.mu.Unlock()
@@ -476,10 +487,12 @@ func (h *Host) Rewind(ctx context.Context, req *inabav1.RewindRequest) (*inabav1
 			return nil, err
 		}
 	}
-	// The agent's session holds the turns being taken back; the next turn starts a new one.
+	// The agent's session holds the turns being taken back; the next turn starts a new one, forked off it at the
+	// agent's cursor before the message where it marked one, or else handed the conversation kept, as text.
 	t.closeSession()
 	t.mu.Lock()
 	t.meta.NativeSessionId = ""
+	t.meta.ForkFrom = at
 	t.meta.Usage = nil
 	t.mu.Unlock()
 	t.emit(&inabav1.Event{Payload: &inabav1.Event_Rewound{Rewound: &inabav1.Rewound{ToSeq: req.Seq}}})

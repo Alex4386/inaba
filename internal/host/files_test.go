@@ -408,3 +408,87 @@ func TestWatchingAStoppedWorkflowAgentEnds(t *testing.T) {
 		t.Fatalf("stream: %v %q", err, all)
 	}
 }
+
+// A fork's agent session is forked off the original's as the fork is made: at the agent's point before the
+// message that follows the turn, or at its end after the last; the points copied along are the fork's messages'.
+func TestForkForksTheAgentsSession(t *testing.T) {
+	p := fakeProvider{cursors: true, opened: make(chan provider.Config, 16)}
+	h := New(p)
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	for _, text := range []string{"first", "second"} {
+		h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: text})
+		settle(t, h, th.Id)
+	}
+	evs, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+	first := evs.Events[slices.IndexFunc(evs.Events, func(e *inabav1.Event) bool { return e.GetUserMessage().GetText() == "first" })].Seq
+	last := evs.Events[len(evs.Events)-1].Seq
+	// forkAt forks th at seq and returns the fork and the cursor its agent session was last started at.
+	forkAt := func(seq uint64) (*inabav1.Thread, provider.Config) {
+		t.Helper()
+		for len(p.opened) > 0 {
+			<-p.opened
+		}
+		fork, err := h.ForkThread(ctx, &inabav1.ForkThreadRequest{ThreadId: th.Id, Seq: seq})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cfg provider.Config
+		for len(p.opened) > 0 {
+			cfg = <-p.opened
+		}
+		if fork.Rewound || fork.ForkFrom != nil || fork.NativeSessionId != "native-1" {
+			t.Fatalf("the fork at %d: rewound %v, forks from %v, session %q", seq, fork.Rewound, fork.ForkFrom, fork.NativeSessionId)
+		}
+		return fork, cfg
+	}
+
+	middle, cfg := forkAt(first)
+	if cfg.ForkSessionID != "native-1" || cfg.ForkCursorID != "before:second" {
+		t.Fatalf("the fork of the first turn started with %+v", cfg)
+	}
+	copied, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: middle.Id})
+	var asked, marked uint64
+	for _, e := range copied.Events {
+		if e.GetUserMessage() != nil {
+			asked = e.Seq
+		}
+		if c := e.GetSessionCursor(); c != nil {
+			marked = c.Seq
+		}
+	}
+	if asked == 0 || marked != asked {
+		t.Fatalf("the copied point lies before %d, the copied message is %d", marked, asked)
+	}
+	if _, cfg := forkAt(last); cfg.ForkSessionID != "native-1" || cfg.ForkCursorID != "" {
+		t.Fatalf("the fork of the last turn started with %+v", cfg)
+	}
+
+	h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: middle.Id, Text: "third"})
+	settle(t, h, middle.Id)
+	evs, _ = h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: middle.Id})
+	if reply := evs.Events[len(evs.Events)-2].GetTextDelta().GetText(); reply != "echo third resumed=" {
+		t.Fatalf("the fork's agent was sent %q", reply)
+	}
+	// A fork of the fork has a session of its own, not the one this was forked from.
+	out, err := forkEvents(evs.Events, evs.Events[len(evs.Events)-1].Seq)
+	if err != nil || slices.ContainsFunc(out, func(e *inabav1.Event) bool { return e.GetForked() != nil }) {
+		t.Fatalf("forkEvents kept the fork's mark: %v", err)
+	}
+}
+
+// An agent that marks no fork points keeps the session the fork started with, as before there were any.
+func TestForkOfAnAgentWithoutCursorsKeepsItsSession(t *testing.T) {
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: "first"})
+	settle(t, h, th.Id)
+	evs, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+	fork, err := h.ForkThread(ctx, &inabav1.ForkThreadRequest{ThreadId: th.Id, Seq: evs.Events[len(evs.Events)-1].Seq})
+	if err != nil || fork.ForkFrom != nil || fork.NativeSessionId != "native-1" || !fork.Rewound {
+		t.Fatalf("fork: %v forks from %v, session %q, rewound %v", err, fork.GetForkFrom(), fork.GetNativeSessionId(), fork.GetRewound())
+	}
+}

@@ -23,11 +23,14 @@ func (h *Host) ForkThread(ctx context.Context, req *inabav1.ForkThreadRequest) (
 	}
 	meta := src.snapshot()
 	src.mu.Lock()
-	carried, err := forkEvents(current(src.events), req.Seq)
-	src.mu.Unlock()
+	events := current(src.events)
+	carried, err := forkEvents(events, req.Seq)
 	if err != nil {
+		src.mu.Unlock()
 		return nil, err
 	}
+	from := forkCursor(events, carried, meta)
+	src.mu.Unlock()
 	create := &inabav1.CreateThreadRequest{Provider: meta.Provider, ProjectId: meta.ProjectId, Cwd: meta.Cwd, Title: cmpOr(req.Title, meta.Title), Options: map[string]string{}, Language: meta.Language}
 	for _, o := range meta.Options {
 		create.Options[o.Id] = o.Value
@@ -62,18 +65,36 @@ func (h *Host) ForkThread(ctx context.Context, req *inabav1.ForkThreadRequest) (
 	if err != nil {
 		return nil, err
 	}
+	// No turn starts in the fork while its session is swapped for the forked one.
+	t.op.Lock()
+	defer t.op.Unlock()
 	// What already happened in the original is history to the modules, not news.
+	if from != nil {
+		// Its agent's session is forked off the original's, rather than the one just started (below).
+		t.closeSession()
+	}
 	t.mu.Lock()
 	t.copying = true
 	t.mu.Unlock()
+	// The fork's own seq of each copied message, by the original's.
+	seqOf := map[uint64]uint64{}
 	for _, e := range carried {
 		c := proto.Clone(e).(*inabav1.Event)
 		// The original thread already counts the turn and what it used.
 		if ended := c.GetTurnEnded(); ended != nil {
 			ended.Usage, ended.Copied = nil, true
 		}
+		// The original's session is left as it was, so a rewind of the fork into these turns forks there too.
+		if cursor := c.GetSessionCursor(); cursor != nil {
+			if cursor.Seq = seqOf[cursor.Seq]; cursor.Seq == 0 {
+				continue
+			}
+		}
 		copied := &inabav1.Event{Payload: c.Payload, Time: c.Time}
 		t.emit(copied)
+		if c.GetUserMessage() != nil {
+			seqOf[e.Seq] = copied.Seq
+		}
 		// The turn's snapshots go along under the fork's own number, so rewinding or forking the fork finds them.
 		if c.GetUserMessage() != nil {
 			for _, side := range []string{"-before", "-after"} {
@@ -88,8 +109,18 @@ func (h *Host) ForkThread(ctx context.Context, req *inabav1.ForkThreadRequest) (
 	// The copied events carry their old times; the fork itself is new.
 	t.meta.UpdatedAt = timestamppb.Now()
 	t.meta.Rewound = true
+	if from != nil {
+		t.meta.NativeSessionId, t.meta.ForkFrom = "", from
+	}
 	t.save.meta(t.meta)
 	t.mu.Unlock()
+	if from != nil {
+		// Forked now, not at the first message: the original's session goes on, and its end would by then
+		// hold turns the fork does not have. Failing, the first message starts a session as without it.
+		if err := t.openSession(ctx); err != nil {
+			slog.Warn("the fork's agent session starts at its first message", "thread", fork.Id, "reason", err)
+		}
+	}
 	return t.snapshot(), nil
 }
 
@@ -98,6 +129,40 @@ func cmpOr(a, b string) string {
 		return a
 	}
 	return b
+}
+
+// forkCursor is where a thread forked off the original with carried starts its agent session: the agent's
+// cursor before the message that follows them, or the end of the original's session when none follows and the
+// session holds the whole conversation; nil for neither, the conversation then going over as text.
+func forkCursor(events, carried []*inabav1.Event, meta *inabav1.Thread) *inabav1.SessionCursor {
+	if len(carried) == 0 {
+		return nil
+	}
+	last := carried[len(carried)-1].Seq
+	next := slices.IndexFunc(events, func(e *inabav1.Event) bool { return e.Seq > last && e.GetUserMessage() != nil })
+	if next < 0 {
+		// Only a session whose agent has marked fork points in it can be forked.
+		marked := slices.ContainsFunc(events, func(e *inabav1.Event) bool {
+			return e.GetSessionCursor().GetSessionId() == meta.NativeSessionId
+		})
+		if meta.NativeSessionId == "" || meta.Rewound || meta.HandoffFrom != "" || !marked {
+			return nil
+		}
+		return &inabav1.SessionCursor{SessionId: meta.NativeSessionId}
+	}
+	var at *inabav1.SessionCursor
+	for _, e := range events {
+		switch p := e.Payload.(type) {
+		case *inabav1.Event_SessionCursor:
+			if p.SessionCursor.Seq == events[next].Seq {
+				at = &inabav1.SessionCursor{SessionId: p.SessionCursor.SessionId, CursorId: p.SessionCursor.CursorId}
+			}
+		case *inabav1.Event_ProviderChanged:
+			// A point in the session of the agent the thread had then.
+			at = nil
+		}
+	}
+	return at
 }
 
 // forkEvents returns the conversation through the end of the turn holding seq, less
@@ -115,7 +180,7 @@ func forkEvents(events []*inabav1.Event, seq uint64) ([]*inabav1.Event, error) {
 	open := false
 	for _, e := range events[:end] {
 		switch e.Payload.(type) {
-		case *inabav1.Event_OptionsChanged, *inabav1.Event_CommandsChanged, *inabav1.Event_UsageChanged, *inabav1.Event_ModeChanged, *inabav1.Event_Raw, *inabav1.Event_LayoutChanged:
+		case *inabav1.Event_OptionsChanged, *inabav1.Event_CommandsChanged, *inabav1.Event_UsageChanged, *inabav1.Event_ModeChanged, *inabav1.Event_Raw, *inabav1.Event_LayoutChanged, *inabav1.Event_Forked:
 			continue
 		case *inabav1.Event_TurnStarted:
 			open = true

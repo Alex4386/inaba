@@ -21,8 +21,9 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   it, exits or says nothing for two minutes is started again in v1, and kept in v1 for the host run once that works;
   any other error fails that start (`acp.go`'s `connect`). The v2 side is `v2.go` and its hand-written types `v2types.go` (acp-go-sdk is v1 only);
   updates with v1's shape still go through v1's `onUpdate`. A v2 agent's fork points before each message
-  (`cursor_update`) are logged as `SessionCursor` events; Rewind and ForkThread set `Thread.fork_from` from them, and
-  the host's `openSession` passes it as `provider.Config.ForkSessionID/ForkCursorID`, which `start2` sends as
+  (`cursor_update`) are logged as `SessionCursor` events, once `session/prompt`'s answer names the same message;
+  Rewind and ForkThread set `Thread.fork_from` from them (ForkThread opens the forked session at once, Rewind at
+  the next turn), and the host's `openSession` passes it as `provider.Config.ForkSessionID/ForkCursorID`, which `start2` sends as
   `session/fork` (`provider.Forker` says whether it took; `Event.forked` marks it in the log). In v2 a turn ends at the session's `idle`, not when
   `session/prompt` answers; a turn the agent starts itself is emitted by the session as TurnStarted/TurnEnded, which
   the host runs the queue after (`agentEmit`) and the thread log shows as the agent's own (a TurnStarted with no

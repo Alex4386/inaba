@@ -72,8 +72,9 @@ message Thread {
   repeated Command commands = 17;
   // How full the agent's context window is, when the agent reports it.
   Usage usage = 18;
-  // The conversation was rewound. The agent cannot forget turns, so the next turn
-  // starts a new agent session and hands it the conversation as it now stands.
+  // The conversation was rewound. The agent cannot forget turns, so the next turn starts a new agent
+  // session: forked at the agent's cursor before the message rewound to (fork_from) where it can be,
+  // or else handed the conversation as it now stands, as text.
   bool rewound = 19;
   // The provider the thread switched away from, until its next turn: that turn starts the new
   // provider's agent and hands it the conversation so far.
@@ -130,6 +131,22 @@ message Thread {
   // needsYou, when the question was asked; done and failed, when the turn ended. Unset when not known,
   // and from an older host.
   google.protobuf.Timestamp phase_since = 34;
+  // Where the thread's next agent session starts from, forked off the agent's session there: set by a
+  // rewind or a fork of the thread, used and cleared when that session opens. Unset: a session starts
+  // as it would otherwise.
+  SessionCursor fork_from = 35;
+}
+
+// A point in an agent's session a new session can be forked from (ACP v2 session cursors).
+message SessionCursor {
+  // The agent's session it lies in. A fork leaves the source as it was, so the point stays good after
+  // the thread moves on.
+  string session_id = 1;
+  // As the agent gave it, never built or read. Empty: the session as it stands, its end.
+  string cursor_id = 2;
+  // The seq of the user message it lies just before; 0 where it marks no message (Thread.fork_from,
+  // Event.forked).
+  uint64 seq = 3;
 }
 
 // One piece of work a thread's agent runs in the background, past its turn: a command, a subagent, or
@@ -335,6 +352,12 @@ message Event {
     PromptSuggestions prompt_suggestions = 30;
     Compaction compaction = 31;
     QueueChanged queue_changed = 32;
+    // The agent marked a point its session can be forked from, just before a message; the host stamps
+    // its seq. Bookkeeping: clients show nothing for it.
+    SessionCursor session_cursor = 33;
+    // The thread's agent session was forked from this point, so it holds the conversation as it then
+    // stood. Bookkeeping: clients show nothing for it.
+    SessionCursor forked = 34;
   }
 }
 

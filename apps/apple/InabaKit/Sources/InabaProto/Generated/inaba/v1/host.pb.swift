@@ -301,8 +301,9 @@ public struct Inaba_V1_Thread: @unchecked Sendable {
   /// Clears the value of `usage`. Subsequent reads from it will return its default value.
   public mutating func clearUsage() {_uniqueStorage()._usage = nil}
 
-  /// The conversation was rewound. The agent cannot forget turns, so the next turn
-  /// starts a new agent session and hands it the conversation as it now stands.
+  /// The conversation was rewound. The agent cannot forget turns, so the next turn starts a new agent
+  /// session: forked at the agent's cursor before the message rewound to (fork_from) where it can be,
+  /// or else handed the conversation as it now stands, as text.
   public var rewound: Bool {
     get {return _storage._rewound}
     set {_uniqueStorage()._rewound = newValue}
@@ -422,11 +423,45 @@ public struct Inaba_V1_Thread: @unchecked Sendable {
   /// Clears the value of `phaseSince`. Subsequent reads from it will return its default value.
   public mutating func clearPhaseSince() {_uniqueStorage()._phaseSince = nil}
 
+  /// Where the thread's next agent session starts from, forked off the agent's session there: set by a
+  /// rewind or a fork of the thread, used and cleared when that session opens. Unset: a session starts
+  /// as it would otherwise.
+  public var forkFrom: Inaba_V1_SessionCursor {
+    get {return _storage._forkFrom ?? Inaba_V1_SessionCursor()}
+    set {_uniqueStorage()._forkFrom = newValue}
+  }
+  /// Returns true if `forkFrom` has been explicitly set.
+  public var hasForkFrom: Bool {return _storage._forkFrom != nil}
+  /// Clears the value of `forkFrom`. Subsequent reads from it will return its default value.
+  public mutating func clearForkFrom() {_uniqueStorage()._forkFrom = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// A point in an agent's session a new session can be forked from (ACP v2 session cursors).
+public struct Inaba_V1_SessionCursor: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The agent's session it lies in. A fork leaves the source as it was, so the point stays good after
+  /// the thread moves on.
+  public var sessionID: String = String()
+
+  /// As the agent gave it, never built or read. Empty: the session as it stands, its end.
+  public var cursorID: String = String()
+
+  /// The seq of the user message it lies just before; 0 where it marks no message (Thread.fork_from,
+  /// Event.forked).
+  public var seq: UInt64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 /// One piece of work a thread's agent runs in the background, past its turn: a command, a subagent, or
@@ -1101,6 +1136,26 @@ public struct Inaba_V1_Event: @unchecked Sendable {
     set {_uniqueStorage()._payload = .queueChanged(newValue)}
   }
 
+  /// The agent marked a point its session can be forked from, just before a message; the host stamps
+  /// its seq. Bookkeeping: clients show nothing for it.
+  public var sessionCursor: Inaba_V1_SessionCursor {
+    get {
+      if case .sessionCursor(let v)? = _storage._payload {return v}
+      return Inaba_V1_SessionCursor()
+    }
+    set {_uniqueStorage()._payload = .sessionCursor(newValue)}
+  }
+
+  /// The thread's agent session was forked from this point, so it holds the conversation as it then
+  /// stood. Bookkeeping: clients show nothing for it.
+  public var forked: Inaba_V1_SessionCursor {
+    get {
+      if case .forked(let v)? = _storage._payload {return v}
+      return Inaba_V1_SessionCursor()
+    }
+    set {_uniqueStorage()._payload = .forked(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public enum OneOf_Payload: Equatable, Sendable {
@@ -1127,6 +1182,12 @@ public struct Inaba_V1_Event: @unchecked Sendable {
     case promptSuggestions(Inaba_V1_PromptSuggestions)
     case compaction(Inaba_V1_Compaction)
     case queueChanged(Inaba_V1_QueueChanged)
+    /// The agent marked a point its session can be forked from, just before a message; the host stamps
+    /// its seq. Bookkeeping: clients show nothing for it.
+    case sessionCursor(Inaba_V1_SessionCursor)
+    /// The thread's agent session was forked from this point, so it holds the conversation as it then
+    /// stood. Bookkeeping: clients show nothing for it.
+    case forked(Inaba_V1_SessionCursor)
 
   }
 
@@ -5764,7 +5825,7 @@ extension Inaba_V1_Provider: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
 
 extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Thread"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}provider\0\u{1}cwd\0\u{1}title\0\u{1}mode\0\u{1}status\0\u{3}native_session_id\0\u{3}last_seq\0\u{3}created_at\0\u{3}project_id\0\u{3}updated_at\0\u{1}activity\0\u{1}queue\0\u{3}queue_paused\0\u{1}options\0\u{1}worktree\0\u{1}commands\0\u{1}usage\0\u{1}rewound\0\u{2}\u{2}labels\0\u{1}layout\0\u{1}named\0\u{3}handoff_from\0\u{3}last_turn_failed\0\u{3}activity_seq\0\u{3}background_agents\0\u{1}language\0\u{3}resume_command\0\u{3}waiting_for\0\u{3}background_agents_total\0\u{3}background_tasks\0\u{1}phase\0\u{3}phase_since\0\u{c}\u{14}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}provider\0\u{1}cwd\0\u{1}title\0\u{1}mode\0\u{1}status\0\u{3}native_session_id\0\u{3}last_seq\0\u{3}created_at\0\u{3}project_id\0\u{3}updated_at\0\u{1}activity\0\u{1}queue\0\u{3}queue_paused\0\u{1}options\0\u{1}worktree\0\u{1}commands\0\u{1}usage\0\u{1}rewound\0\u{2}\u{2}labels\0\u{1}layout\0\u{1}named\0\u{3}handoff_from\0\u{3}last_turn_failed\0\u{3}activity_seq\0\u{3}background_agents\0\u{1}language\0\u{3}resume_command\0\u{3}waiting_for\0\u{3}background_agents_total\0\u{3}background_tasks\0\u{1}phase\0\u{3}phase_since\0\u{3}fork_from\0\u{c}\u{14}\u{1}")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -5800,6 +5861,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     var _backgroundTasks: [Inaba_V1_BackgroundTask] = []
     var _phase: String = String()
     var _phaseSince: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _forkFrom: Inaba_V1_SessionCursor? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -5843,6 +5905,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       _backgroundTasks = source._backgroundTasks
       _phase = source._phase
       _phaseSince = source._phaseSince
+      _forkFrom = source._forkFrom
     }
   }
 
@@ -5894,6 +5957,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
         case 32: try { try decoder.decodeRepeatedMessageField(value: &_storage._backgroundTasks) }()
         case 33: try { try decoder.decodeSingularStringField(value: &_storage._phase) }()
         case 34: try { try decoder.decodeSingularMessageField(value: &_storage._phaseSince) }()
+        case 35: try { try decoder.decodeSingularMessageField(value: &_storage._forkFrom) }()
         default: break
         }
       }
@@ -6005,6 +6069,9 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       try { if let v = _storage._phaseSince {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 34)
       } }()
+      try { if let v = _storage._forkFrom {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 35)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -6047,10 +6114,51 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
         if _storage._backgroundTasks != rhs_storage._backgroundTasks {return false}
         if _storage._phase != rhs_storage._phase {return false}
         if _storage._phaseSince != rhs_storage._phaseSince {return false}
+        if _storage._forkFrom != rhs_storage._forkFrom {return false}
         return true
       }
       if !storagesAreEqual {return false}
     }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_SessionCursor: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SessionCursor"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}cursor_id\0\u{1}seq\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.cursorID) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    if !self.cursorID.isEmpty {
+      try visitor.visitSingularStringField(value: self.cursorID, fieldNumber: 2)
+    }
+    if self.seq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_SessionCursor, rhs: Inaba_V1_SessionCursor) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.cursorID != rhs.cursorID {return false}
+    if lhs.seq != rhs.seq {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -6701,7 +6809,7 @@ extension Inaba_V1_NewThreadDefaults: SwiftProtobuf.Message, SwiftProtobuf._Mess
 
 extension Inaba_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Event"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}seq\0\u{3}thread_id\0\u{1}time\0\u{4}\u{7}user_message\0\u{3}text_delta\0\u{3}tool_call\0\u{3}permission_request\0\u{3}permission_resolved\0\u{3}turn_started\0\u{3}turn_ended\0\u{3}mode_changed\0\u{1}raw\0\u{3}options_changed\0\u{3}turn_changes\0\u{3}commands_changed\0\u{3}usage_changed\0\u{1}rewound\0\u{1}plan\0\u{3}layout_changed\0\u{3}thread_title\0\u{3}provider_changed\0\u{3}form_request\0\u{1}notice\0\u{3}prompt_suggestions\0\u{1}compaction\0\u{3}queue_changed\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}seq\0\u{3}thread_id\0\u{1}time\0\u{4}\u{7}user_message\0\u{3}text_delta\0\u{3}tool_call\0\u{3}permission_request\0\u{3}permission_resolved\0\u{3}turn_started\0\u{3}turn_ended\0\u{3}mode_changed\0\u{1}raw\0\u{3}options_changed\0\u{3}turn_changes\0\u{3}commands_changed\0\u{3}usage_changed\0\u{1}rewound\0\u{1}plan\0\u{3}layout_changed\0\u{3}thread_title\0\u{3}provider_changed\0\u{3}form_request\0\u{1}notice\0\u{3}prompt_suggestions\0\u{1}compaction\0\u{3}queue_changed\0\u{3}session_cursor\0\u{1}forked\0")
 
   fileprivate class _StorageClass {
     var _seq: UInt64 = 0
@@ -7042,6 +7150,32 @@ extension Inaba_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
             _storage._payload = .queueChanged(v)
           }
         }()
+        case 33: try {
+          var v: Inaba_V1_SessionCursor?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .sessionCursor(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .sessionCursor(v)
+          }
+        }()
+        case 34: try {
+          var v: Inaba_V1_SessionCursor?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .forked(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .forked(v)
+          }
+        }()
         default: break
         }
       }
@@ -7155,6 +7289,14 @@ extension Inaba_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
       case .queueChanged?: try {
         guard case .queueChanged(let v)? = _storage._payload else { preconditionFailure() }
         try visitor.visitSingularMessageField(value: v, fieldNumber: 32)
+      }()
+      case .sessionCursor?: try {
+        guard case .sessionCursor(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 33)
+      }()
+      case .forked?: try {
+        guard case .forked(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 34)
       }()
       case nil: break
       }

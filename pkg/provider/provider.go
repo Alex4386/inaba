@@ -41,6 +41,10 @@ type Config struct {
 	// Rewind is told, before the rest comes in, that the session no longer has the held turns from the
 	// one at index held on: it was taken back somewhere else.
 	Rewind func(held int)
+	// Start by forking ForkSessionID at ForkCursorID, as the agent gave it (empty: the session's end), where
+	// the agent can: the new session holds the conversation as it stood there. Where it cannot, the session
+	// starts as it would otherwise; Forker says which.
+	ForkSessionID, ForkCursorID string
 }
 
 // HeldTurn is one of the person's messages a thread has of its session: the text, and the agent's ids for
@@ -187,6 +191,12 @@ type AgentReader interface {
 // only Cwd, NativeSessionID and Env are read. The reader may keep what it read, to read only what is new.
 type AgentRecords interface {
 	AgentRecords(cfg Config) AgentReader
+}
+
+// Forker is a Session that says whether it was opened as a fork of Config.ForkSessionID. A Session that is
+// not a Forker never forked.
+type Forker interface {
+	Forked() bool
 }
 
 // RawCaller sends a request of the agent's own protocol, for features inaba has no

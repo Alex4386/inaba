@@ -21,8 +21,8 @@ type fakeAgent2Impl struct {
 	// The sessions cancelled and the terminals and tool calls stopped, as they come.
 	cancelled chan string
 	stopped   chan string
-	// What the client gave the last session, for prompts that report it.
-	mcp, meta string
+	// What the client gave the last session, for prompts that report it; fork, the last session/fork's params.
+	mcp, meta, fork string
 }
 
 type msg2 struct {
@@ -119,7 +119,7 @@ func (a *fakeAgent2Impl) handle(m msg2) {
 			return
 		}
 		a.reply(m.ID, map[string]any{"protocolVersion": 2, "info": map[string]any{"name": "fake-agent-2", "version": "2.0.0"},
-			"capabilities": map[string]any{"session": map[string]any{"prompt": map[string]any{"image": map[string]any{}}, "mcp": map[string]any{"http": map[string]any{}}, "systemPrompt": map[string]any{"mode": map[string]any{}}}}})
+			"capabilities": map[string]any{"session": map[string]any{"prompt": map[string]any{"image": map[string]any{}}, "mcp": map[string]any{"http": map[string]any{}}, "systemPrompt": map[string]any{"mode": map[string]any{}}, "fork": map[string]any{}}}})
 	case "session/new":
 		var p struct {
 			McpServers []json.RawMessage `json:"mcpServers"`
@@ -151,6 +151,17 @@ func (a *fakeAgent2Impl) handle(m msg2) {
 		}
 		a.state(p.SessionId, "idle", nil)
 		a.reply(m.ID, map[string]any{})
+	case "session/fork":
+		var p struct {
+			CursorId string `json:"cursorId"`
+		}
+		_ = json.Unmarshal(m.Params, &p)
+		if p.CursorId == "bad" {
+			a.fail(m.ID, -32602, "no such cursor")
+			return
+		}
+		a.fork = string(m.Params)
+		a.reply(m.ID, map[string]any{"sessionId": "f2"})
 	case "session/list":
 		a.reply(m.ID, map[string]any{"sessions": []any{map[string]any{"sessionId": "s-v2", "cwd": "/w", "title": "A v2 session", "updatedAt": "2026-11-20T10:00:00Z"}}})
 	case "session/set_config_option":
@@ -208,6 +219,18 @@ func (a *fakeAgent2Impl) prompt(m msg2) {
 		// The end of work from before, which comes before the message is in.
 		idle(nil)
 	}
+	// A fork point before the message, as Claude's adapter marks one while its prompt runs; an end cursor, one
+	// that cannot fork, and ("stray") one before another message, which are no fork points before this one.
+	anchor := "m-" + text
+	if text == "stray" {
+		anchor = "m-elsewhere"
+	}
+	a.update(sid, map[string]any{"sessionUpdate": "cursor_update", "cursorId": "before:" + anchor, "capabilities": map[string]any{"fork": map[string]any{}},
+		"anchor": map[string]any{"type": "user_message", "messageId": anchor, "position": "before"}})
+	a.update(sid, map[string]any{"sessionUpdate": "cursor_update", "cursorId": "after:m-" + text, "capabilities": map[string]any{"fork": map[string]any{}},
+		"anchor": map[string]any{"type": "user_message", "messageId": "m-" + text, "position": "after"}})
+	a.update(sid, map[string]any{"sessionUpdate": "cursor_update", "cursorId": "read:m-" + text, "capabilities": map[string]any{},
+		"anchor": map[string]any{"type": "user_message", "messageId": "m-" + text, "position": "before"}})
 	a.reply(m.ID, map[string]any{"messageId": "m-" + text})
 	switch text {
 	case "stale":
@@ -275,6 +298,10 @@ func (a *fakeAgent2Impl) prompt(m msg2) {
 	case "mcp":
 		a.state(sid, "running", nil)
 		a.say(sid, "r1", a.mcp+"|"+a.meta)
+		idle(nil)
+	case "fork":
+		a.state(sid, "running", nil)
+		a.say(sid, "r1", a.fork)
 		idle(nil)
 	default:
 		a.state(sid, "running", nil)

@@ -326,6 +326,13 @@ only when the public URL is an https origin with no path (the well-known address
   licence key is a secret kept out of the database and the API, so it is never set in the UI. A person's sign-ins
   keep the addresses they were used from (the latest 50 each), gone with the sign-in.
 
+- **A rewind, or a fork of a thread, goes on in the agent's own session where it can.** The new session is
+  forked off the old one through ACP v2's `session/fork`, at the cursor the agent announced before the message
+  rewound or forked at (or at the session's end, for a fork after the last turn, taken as the fork is made), so it keeps the tool calls, the
+  older turns and the prompt cache. Cursors are kept as `SessionCursor` events, only those that can fork and lie
+  before a user message, their ids as the agent gave them, never built or parsed. The conversation handed over as
+  text (up to 64 KB) stays the fallback: for a message with no cursor, a v1 or non-ACP agent, an agent without
+  `session.fork`, and a fork refused or failed. Claude's adapter's `_session/rewind` (JetBrains AIR only) is not used.
 - **Versions mix.** Hosts and servers update separately. A change keeps working against older
   ones: a new call rather than a new meaning for an old one, and a fallback where an old peer
   cannot answer.

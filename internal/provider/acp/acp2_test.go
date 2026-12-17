@@ -301,6 +301,62 @@ func TestV2Resume(t *testing.T) {
 	}
 }
 
+// The agent's fork points before each message come as SessionCursor events; its other cursors do not.
+func TestV2Cursors(t *testing.T) {
+	sess, rec := open2(t, providerConfig(t, ""))
+	for _, text := range []string{"hi", "stray"} {
+		if _, err := sess.Prompt(context.Background(), provider.Prompt{Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	var got []string
+	for _, e := range rec.events {
+		if c := e.GetSessionCursor(); c != nil {
+			got = append(got, c.SessionId+"/"+c.CursorId)
+		}
+	}
+	if strings.Join(got, ",") != "s2/before:m-hi" {
+		t.Fatalf("cursors %v", got)
+	}
+}
+
+// A session asked to start as a fork is one where the agent forks it; one it refuses, or one taken up with its
+// history, starts as without it.
+func TestV2Fork(t *testing.T) {
+	cfg := providerConfig(t, "")
+	cfg.ForkSessionID, cfg.ForkCursorID = "s-old", "before:m-x"
+	sess, rec := open2(t, cfg)
+	if sess.NativeSessionID() != "f2" || !sess.(provider.Forker).Forked() {
+		t.Fatalf("fork: %q, forked %v", sess.NativeSessionID(), sess.(provider.Forker).Forked())
+	}
+	if _, err := sess.Prompt(context.Background(), provider.Prompt{Text: "fork"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"sessionId":"s-old"`, `"cursorId":"before:m-x"`, `"cwd":` + quote(cfg.Cwd)} {
+		if !strings.Contains(rec.text(), want) {
+			t.Errorf("no %s in %s", want, rec.text())
+		}
+	}
+	cfg.ForkCursorID = "bad"
+	if sess, _ := open2(t, cfg); sess.NativeSessionID() != "s2" || sess.(provider.Forker).Forked() {
+		t.Fatalf("a refused fork: %q", sess.NativeSessionID())
+	}
+	for _, catchUp := range []bool{false, true} {
+		cfg := providerConfig(t, "s-old")
+		cfg.Replay, cfg.CatchUp = !catchUp, catchUp
+		cfg.ForkSessionID = "s-old"
+		sess, rec := open2(t, cfg)
+		if _, err := sess.Prompt(context.Background(), provider.Prompt{Text: "fork"}); err != nil {
+			t.Fatal(err)
+		}
+		if sess.NativeSessionID() != "s-old" || sess.(provider.Forker).Forked() || strings.Contains(rec.text(), "s-old") {
+			t.Fatalf("taken up with catch-up %v: %q, asked to fork %q", catchUp, sess.NativeSessionID(), rec.text())
+		}
+	}
+}
+
 // MCP servers go by absolute path and marked as started ones, and Claude is asked to spare its subagents.
 func TestV2SessionSetup(t *testing.T) {
 	cfg := providerConfig(t, "")

@@ -64,3 +64,23 @@ func TestHeldTurnsFollowRewinds(t *testing.T) {
 		t.Fatalf("after a rewind here: %+v", held)
 	}
 }
+
+// A session forked off the agent's own after a rewind has the turns kept, and those since, under ids of its own.
+func TestHeldTurnsOfAForkedSession(t *testing.T) {
+	user := func(seq uint64, text string) *inabav1.Event {
+		return &inabav1.Event{Seq: seq, Payload: &inabav1.Event_UserMessage{UserMessage: &inabav1.UserMessage{Text: text}}}
+	}
+	answer := &inabav1.Event{Seq: 2, Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: "ok", MessageId: "a1"}}}
+	copied := &inabav1.Event{Seq: 3, Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{Copied: true}}}
+	rewound := &inabav1.Event{Seq: 6, Payload: &inabav1.Event_Rewound{Rewound: &inabav1.Rewound{ToSeq: 5}}}
+	forked := &inabav1.Event{Seq: 7, Payload: &inabav1.Event_Forked{Forked: &inabav1.SessionCursor{SessionId: "s"}}}
+	events := []*inabav1.Event{user(1, "one"), answer, copied, user(4, "two"), user(5, "three"), rewound, forked, user(8, "four")}
+	held, seqs := heldTurns(events)
+	if len(held) != 3 || held[0].Text != "one" || !slices.Equal(held[0].IDs, []string{"a1"}) || held[2].Text != "four" || !slices.Equal(seqs, []uint64{1, 4, 8}) {
+		t.Fatalf("held %+v at %v", held, seqs)
+	}
+	// Without the fork, the rewind began the session anew.
+	if held, _ := heldTurns(slices.Delete(slices.Clone(events), 6, 7)); len(held) != 1 || held[0].Text != "four" {
+		t.Fatalf("with no fork: %+v", held)
+	}
+}

@@ -54,12 +54,14 @@ type sessionCaps2 struct {
 		Http json.RawMessage `json:"http"`
 	} `json:"mcp"`
 	SystemPrompt json.RawMessage `json:"systemPrompt"`
+	Fork         json.RawMessage `json:"fork"`
 }
 
 // has reports whether an optional object was given: present and not null.
 func has(raw json.RawMessage) bool { return len(raw) > 0 && string(raw) != "null" }
 
-// session2Request is session/new's, and session/resume's with sessionId and replayFrom.
+// session2Request is session/new's, session/resume's with sessionId and replayFrom, and session/fork's with
+// sessionId and cursorId.
 type session2Request struct {
 	Meta         sdk.Meta          `json:"_meta,omitempty"`
 	SessionId    string            `json:"sessionId,omitempty"`
@@ -67,13 +69,14 @@ type session2Request struct {
 	McpServers   []json.RawMessage `json:"mcpServers"`
 	SystemPrompt *sdk.SystemPrompt `json:"systemPrompt,omitempty"`
 	ReplayFrom   *replayFrom2      `json:"replayFrom,omitempty"`
+	CursorId     string            `json:"cursorId,omitempty"`
 }
 
 type replayFrom2 struct {
 	Type string `json:"type"`
 }
 
-// session2Response is session/new's and session/resume's answer; the options and commands are in v2's
+// session2Response is session/new's, session/resume's and session/fork's answer; the options and commands are in v2's
 // shape, which v1ConfigOptions and v1Commands read.
 type session2Response struct {
 	SessionId         string          `json:"sessionId"`

@@ -93,6 +93,8 @@ type session struct {
 	// (bringIn), as only then is it known where it parts from what the thread has.
 	importing bool
 	replay    []sdk.SessionUpdate
+	// The session was opened as a fork of Config.ForkSessionID (v2 only).
+	forked bool
 	// The agent's id for the message the last text was part of, put on the first piece of each.
 	textID  string
 	pending map[string]chan answer
@@ -481,6 +483,8 @@ func (p *Provider) Sessions(ctx context.Context, cwd string) ([]provider.NativeS
 }
 
 func (s *session) NativeSessionID() string { return string(s.id) }
+
+func (s *session) Forked() bool { return s.forked }
 
 func (s *session) Prompt(ctx context.Context, p provider.Prompt) (string, error) {
 	blocks, err := s.promptBlocks(p)

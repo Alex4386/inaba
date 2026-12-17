@@ -148,13 +148,17 @@ func (h *Host) followTerminal(ctx context.Context, t *thread) {
 
 // heldTurns are the person's messages the thread's current agent session has had, with the agent's ids for
 // them, their answers and tool calls, and the seq of each: those since it last began anew, as a rewind here or
-// another provider makes it. A rewind in the session elsewhere only takes back the turns it did.
+// another provider makes it. A rewind in the session elsewhere only takes back the turns it did. A session
+// forked off the agent's own (Forked) began with the conversation as it then stood.
 func heldTurns(events []*inabav1.Event) ([]provider.HeldTurn, []uint64) {
-	var held []provider.HeldTurn
-	var seqs []uint64
+	// held is what the session has; conv is the conversation as it stands, whichever sessions had it.
+	var held, conv []provider.HeldTurn
+	var seqs, convSeqs []uint64
 	add := func(id string) {
-		if n := len(held); n > 0 && id != "" && !slices.Contains(held[n-1].IDs, id) {
-			held[n-1].IDs = append(held[n-1].IDs, id)
+		for _, turns := range [][]provider.HeldTurn{held, conv} {
+			if n := len(turns); n > 0 && id != "" && !slices.Contains(turns[n-1].IDs, id) {
+				turns[n-1].IDs = append(turns[n-1].IDs, id)
+			}
 		}
 	}
 	for i, e := range events {
@@ -162,7 +166,9 @@ func heldTurns(events []*inabav1.Event) ([]provider.HeldTurn, []uint64) {
 		case *inabav1.Event_UserMessage:
 			if !neverSent(events[i:]) {
 				held = append(held, provider.HeldTurn{Text: p.UserMessage.Text})
+				conv = append(conv, provider.HeldTurn{Text: p.UserMessage.Text})
 				seqs = append(seqs, e.Seq)
+				convSeqs = append(convSeqs, e.Seq)
 				add(p.UserMessage.MessageId)
 			}
 		case *inabav1.Event_TextDelta:
@@ -170,14 +176,22 @@ func heldTurns(events []*inabav1.Event) ([]provider.HeldTurn, []uint64) {
 		case *inabav1.Event_ToolCall:
 			add(p.ToolCall.Id)
 		case *inabav1.Event_Rewound:
+			n, _ := slices.BinarySearch(convSeqs, p.Rewound.ToSeq)
+			conv, convSeqs = conv[:n], convSeqs[:n]
 			if !p.Rewound.Elsewhere {
 				held, seqs = nil, nil
 				continue
 			}
-			n, _ := slices.BinarySearch(seqs, p.Rewound.ToSeq)
+			n, _ = slices.BinarySearch(seqs, p.Rewound.ToSeq)
 			held, seqs = held[:n], seqs[:n]
 		case *inabav1.Event_ProviderChanged:
-			held, seqs = nil, nil
+			held, seqs, conv, convSeqs = nil, nil, nil, nil
+		case *inabav1.Event_Forked:
+			// The fork has the agent's turns under ids of its own, so they are matched by their text.
+			held, seqs = nil, slices.Clone(convSeqs)
+			for _, turn := range conv {
+				held = append(held, provider.HeldTurn{Text: turn.Text, IDs: slices.Clone(turn.IDs)})
+			}
 		case *inabav1.Event_TurnEnded:
 			// A fork's copied turns are another thread's session's; its own began after the last of them.
 			if p.TurnEnded.Copied {

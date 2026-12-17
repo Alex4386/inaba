@@ -30,7 +30,12 @@ import (
 	"github.com/Alex4386/inaba/pkg/provider"
 )
 
-type fakeProvider struct{}
+// fakeProvider is an agent; with cursors, one that marks a fork point before each message and forks there when
+// asked, unless it refuses to or fails to start then. Each Open's cfg goes to opened, when set.
+type fakeProvider struct {
+	cursors, refuse, failFork bool
+	opened                    chan provider.Config
+}
 
 func (fakeProvider) ID() string { return "fake" }
 func (fakeProvider) TerminalCommand(string) []string {
@@ -39,8 +44,15 @@ func (fakeProvider) TerminalCommand(string) []string {
 	}
 	return []string{"sh", "-c", "echo term-ready; cat"}
 }
-func (fakeProvider) Open(_ context.Context, cfg provider.Config, emit provider.Emit) (provider.Session, error) {
-	s := &fakeSession{emit: emit, cwd: cfg.Cwd, resumed: cfg.NativeSessionID, stop: make(chan struct{}, 1), killed: make(chan struct{}, 1)}
+func (p fakeProvider) Open(_ context.Context, cfg provider.Config, emit provider.Emit) (provider.Session, error) {
+	if p.opened != nil {
+		p.opened <- cfg
+	}
+	if p.failFork && cfg.ForkSessionID != "" {
+		return nil, errors.New("the agent died forking")
+	}
+	s := &fakeSession{emit: emit, cwd: cfg.Cwd, resumed: cfg.NativeSessionID, stop: make(chan struct{}, 1), killed: make(chan struct{}, 1),
+		cursors: p.cursors, forked: p.cursors && !p.refuse && cfg.ForkSessionID != ""}
 	// Like a real agent, it starts on its default model and says what it offers.
 	s.report("opus")
 	return s, nil
@@ -52,9 +64,12 @@ type fakeSession struct {
 	resumed string
 	stop    chan struct{}
 	killed  chan struct{}
+	cursors bool
+	forked  bool
 }
 
 func (s *fakeSession) NativeSessionID() string { return "native-1" }
+func (s *fakeSession) Forked() bool            { return s.forked }
 
 func (s *fakeSession) report(model string) {
 	s.emit(&inabav1.Event{Payload: &inabav1.Event_OptionsChanged{OptionsChanged: &inabav1.OptionsChanged{Options: []*inabav1.SessionOption{{
@@ -69,6 +84,9 @@ func (s *fakeSession) SetOption(_ context.Context, _, value string) error {
 }
 func (s *fakeSession) Prompt(_ context.Context, p provider.Prompt) (string, error) {
 	text := p.Text
+	if s.cursors {
+		s.emit(&inabav1.Event{Payload: &inabav1.Event_SessionCursor{SessionCursor: &inabav1.SessionCursor{SessionId: "native-1", CursorId: "before:" + text}}})
+	}
 	if text == "hang" {
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "t", Title: "Run tests"}}})
 		select {

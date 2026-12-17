@@ -8713,6 +8713,18 @@ components:
                     $ref: '#/components/schemas/Compaction'
                 queue_changed:
                     $ref: '#/components/schemas/QueueChanged'
+                session_cursor:
+                    allOf:
+                        - $ref: '#/components/schemas/SessionCursor'
+                    description: |-
+                        The agent marked a point its session can be forked from, just before a message; the host stamps
+                         its seq. Bookkeeping: clients show nothing for it.
+                forked:
+                    allOf:
+                        - $ref: '#/components/schemas/SessionCursor'
+                    description: |-
+                        The thread's agent session was forked from this point, so it holds the conversation as it then
+                         stood. Bookkeeping: clients show nothing for it.
         ExchangeAppCodeRequest:
             type: object
             properties:
@@ -10990,6 +11002,23 @@ components:
                     type: integer
                     description: Browser sign-ins that still work.
                     format: uint32
+        SessionCursor:
+            type: object
+            properties:
+                session_id:
+                    type: string
+                    description: |-
+                        The agent's session it lies in. A fork leaves the source as it was, so the point stays good after
+                         the thread moves on.
+                cursor_id:
+                    type: string
+                    description: 'As the agent gave it, never built or read. Empty: the session as it stands, its end.'
+                seq:
+                    type: string
+                    description: |-
+                        The seq of the user message it lies just before; 0 where it marks no message (Thread.fork_from,
+                         Event.forked).
+            description: A point in an agent's session a new session can be forked from (ACP v2 session cursors).
         SessionOption:
             type: object
             properties:
@@ -11580,8 +11609,9 @@ components:
                 rewound:
                     type: boolean
                     description: |-
-                        The conversation was rewound. The agent cannot forget turns, so the next turn
-                         starts a new agent session and hands it the conversation as it now stands.
+                        The conversation was rewound. The agent cannot forget turns, so the next turn starts a new agent
+                         session: forked at the agent's cursor before the message rewound to (fork_from) where it can be,
+                         or else handed the conversation as it now stands, as text.
                 handoff_from:
                     type: string
                     description: |-
@@ -11675,6 +11705,13 @@ components:
                          needsYou, when the question was asked; done and failed, when the turn ended. Unset when not known,
                          and from an older host.
                     format: date-time
+                fork_from:
+                    allOf:
+                        - $ref: '#/components/schemas/SessionCursor'
+                    description: |-
+                        Where the thread's next agent session starts from, forked off the agent's session there: set by a
+                         rewind or a fork of the thread, used and cleared when that session opens. Unset: a session starts
+                         as it would otherwise.
         ThreadSeen:
             type: object
             properties:

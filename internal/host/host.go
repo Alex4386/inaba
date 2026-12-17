@@ -402,6 +402,18 @@ func (t *thread) agentEmit(e *inabav1.Event) {
 		t.emit(e)
 		// Answered with no turn open, the thread is idle again: what queued meanwhile goes on.
 		t.runNextLater()
+	case e.GetSessionCursor() != nil:
+		// The provider gives it with the answer that its prompt went in, which is the message runTurn emitted
+		// just before sending it.
+		t.mu.Lock()
+		for _, was := range slices.Backward(t.events) {
+			if was.GetUserMessage() != nil {
+				e.GetSessionCursor().Seq = was.Seq
+				break
+			}
+		}
+		t.mu.Unlock()
+		t.emit(e)
 	default:
 		t.emit(e)
 	}
@@ -647,7 +659,8 @@ func (t *thread) messageStart(i uint64) uint64 {
 // quiet is whether an event leaves the conversation as it reads, so text either side of it is one message.
 func quiet(e *inabav1.Event) bool {
 	switch e.Payload.(type) {
-	case *inabav1.Event_OptionsChanged, *inabav1.Event_CommandsChanged, *inabav1.Event_UsageChanged, *inabav1.Event_LayoutChanged, *inabav1.Event_ThreadTitle, *inabav1.Event_QueueChanged:
+	case *inabav1.Event_OptionsChanged, *inabav1.Event_CommandsChanged, *inabav1.Event_UsageChanged, *inabav1.Event_LayoutChanged, *inabav1.Event_ThreadTitle, *inabav1.Event_QueueChanged,
+		*inabav1.Event_SessionCursor, *inabav1.Event_Forked:
 		return true
 	}
 	return false
@@ -661,6 +674,10 @@ func (t *thread) openSession(ctx context.Context) error {
 	// A thread taking up a session from elsewhere has none of its conversation yet: it is brought in.
 	t.mu.Lock()
 	cfg.Replay, cfg.CatchUp = t.importing, t.catchUp
+	from := meta.ForkFrom
+	if from != nil && !cfg.Replay && !cfg.CatchUp {
+		cfg.ForkSessionID, cfg.ForkCursorID = from.SessionId, from.CursorId
+	}
 	if (cfg.Replay || cfg.CatchUp) && t.holds {
 		var seqs []uint64
 		cfg.Held, seqs = heldTurns(t.events)
@@ -678,6 +695,14 @@ func (t *thread) openSession(ctx context.Context) error {
 	}
 	sess, err := t.prov.Open(ctx, cfg, t.agentEmit)
 	if err != nil {
+		if cfg.ForkSessionID != "" {
+			// The fork may be what failed (the agent died on it, or ran out of time): not tried again, the
+			// conversation going over as text in the session the next turn starts.
+			t.mu.Lock()
+			t.meta.ForkFrom = nil
+			t.save.meta(t.meta)
+			t.mu.Unlock()
+		}
 		return connect.NewError(connect.CodeUnavailable, "could not start "+meta.Provider+": "+err.Error()).WithCause(err)
 	}
 	// A fresh agent process starts from its defaults. Put back what the user had chosen.
@@ -686,12 +711,22 @@ func (t *thread) openSession(ctx context.Context) error {
 		chosen[was.Id] = was.Value
 	}
 	t.applyOptions(ctx, sess, chosen)
+	f, _ := sess.(provider.Forker)
+	forked := cfg.ForkSessionID != "" && f != nil && f.Forked()
 	t.mu.Lock()
 	closing := t.closing
 	if !closing {
 		t.sess = sess
 		t.importing, t.catchUp = false, false
 		t.meta.NativeSessionId = sess.NativeSessionID()
+		if t.meta.ForkFrom != nil {
+			// Tried once: a fork refused is not tried again, the conversation going over as text instead.
+			t.meta.ForkFrom = nil
+			if forked {
+				// The fork holds the conversation as it stands, so none is handed over.
+				t.meta.Rewound = false
+			}
+		}
 		t.save.meta(t.meta)
 	}
 	t.mu.Unlock()
@@ -699,6 +734,9 @@ func (t *thread) openSession(ctx context.Context) error {
 		// The host closed while it started; nothing would end it otherwise.
 		_ = sess.Close()
 		return connect.NewError(connect.CodeUnavailable, "the host is closing")
+	}
+	if forked {
+		t.emit(&inabav1.Event{Payload: &inabav1.Event_Forked{Forked: &inabav1.SessionCursor{SessionId: from.SessionId, CursorId: from.CursorId}}})
 	}
 	return nil
 }
@@ -1103,6 +1141,8 @@ func (h *Host) switchProvider(ctx context.Context, t *thread, id string) error {
 	t.meta.Provider = id
 	t.meta.NativeSessionId = ""
 	t.meta.Options = nil
+	// A point in the old agent's session, which the new one cannot fork.
+	t.meta.ForkFrom = nil
 	// Kept from the first switch, if turns have not run since: the conversation is still the old agent's.
 	if t.meta.HandoffFrom == "" {
 		t.meta.HandoffFrom = cmp.Or(was.DisplayName, meta.Provider)

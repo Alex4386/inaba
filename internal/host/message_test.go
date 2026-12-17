@@ -975,3 +975,92 @@ func TestTheLargestCallsGetThroughTheAPI(t *testing.T) {
 		t.Fatalf("a message of %d MiB of images: %v", rules.MaxAttachmentBytes>>20, err)
 	}
 }
+
+// rewindAndSend sends three messages to an agent that marks fork points, rewinds to the third over a restart of
+// the host, sends another, and returns what the agent was then started with and sent, and the thread after it.
+func rewindAndSend(t *testing.T, p fakeProvider) (provider.Config, string, *inabav1.Thread, []*inabav1.Event) {
+	t.Helper()
+	path := filepath.Join(testdir.New(t), "inaba.db")
+	ctx := Trusted(context.Background())
+	p.opened = make(chan provider.Config, 16)
+	h := New(p)
+	if err := h.OpenData(path); err != nil {
+		t.Fatal(err)
+	}
+	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	for _, text := range []string{"first", "second", "third"} {
+		if _, err := h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: text}); err != nil {
+			t.Fatal(err)
+		}
+		settle(t, h, th.Id)
+	}
+	evs, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+	var third uint64
+	for _, e := range evs.Events {
+		if e.GetUserMessage().GetText() == "third" {
+			third = e.Seq
+		}
+	}
+	if _, err := h.Rewind(ctx, &inabav1.RewindRequest{ThreadId: th.Id, Seq: third}); err != nil {
+		t.Fatal(err)
+	}
+	h.Close()
+	// The point to fork at outlives the host.
+	h = New(p)
+	t.Cleanup(h.Close)
+	if err := h.OpenData(path); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := h.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: th.Id})
+	if want := (&inabav1.SessionCursor{SessionId: "native-1", CursorId: "before:third"}); !proto.Equal(got.ForkFrom, want) || !got.Rewound {
+		t.Fatalf("after the rewind the thread forks from %v (rewound %v), want %v", got.ForkFrom, got.Rewound, want)
+	}
+	for len(p.opened) > 0 {
+		<-p.opened
+	}
+	// An agent that fails to start says so here, which the caller reads off the thread.
+	_, _ = h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: "fourth"})
+	got = settle(t, h, th.Id)
+	evs, _ = h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+	return <-p.opened, evs.Events[len(evs.Events)-2].GetTextDelta().GetText(), got, evs.Events
+}
+
+// A rewind goes on in the agent's own session, forked at the point it marked before the message rewound to: it
+// is sent the message alone.
+func TestRewindForksAtTheMessagesCursor(t *testing.T) {
+	cfg, reply, th, events := rewindAndSend(t, fakeProvider{cursors: true})
+	if cfg.ForkSessionID != "native-1" || cfg.ForkCursorID != "before:third" {
+		t.Fatalf("the agent was started with fork %q at %q", cfg.ForkSessionID, cfg.ForkCursorID)
+	}
+	if reply != "echo fourth resumed=" {
+		t.Fatalf("the agent was sent %q", reply)
+	}
+	if th.Rewound || th.ForkFrom != nil {
+		t.Fatalf("after the fork: rewound %v, fork from %v", th.Rewound, th.ForkFrom)
+	}
+	if !slices.ContainsFunc(events, func(e *inabav1.Event) bool { return e.GetForked().GetCursorId() == "before:third" }) {
+		t.Fatal("the log does not say the session was forked")
+	}
+}
+
+// An agent that will not fork there is handed the conversation as text, as with no point to fork at.
+func TestRewindWithARefusedForkHandsTheConversationOver(t *testing.T) {
+	cfg, reply, th, events := rewindAndSend(t, fakeProvider{cursors: true, refuse: true})
+	if cfg.ForkCursorID != "before:third" {
+		t.Fatalf("the agent was not asked to fork: %+v", cfg)
+	}
+	if !strings.Contains(reply, "<user>\nfirst\n</user>") || !strings.Contains(reply, "<user>\nsecond\n</user>") || strings.Contains(reply, "third") {
+		t.Fatalf("the agent was sent %q", reply)
+	}
+	if th.Rewound || th.ForkFrom != nil || slices.ContainsFunc(events, func(e *inabav1.Event) bool { return e.GetForked() != nil }) {
+		t.Fatalf("after the refused fork: rewound %v, fork from %v", th.Rewound, th.ForkFrom)
+	}
+}
+
+// A fork the agent's start failed on is not tried again: the next message hands the conversation over as text.
+func TestRewindWithAFailedForkIsNotTriedAgain(t *testing.T) {
+	cfg, _, th, _ := rewindAndSend(t, fakeProvider{cursors: true, failFork: true})
+	if cfg.ForkCursorID != "before:third" || th.ForkFrom != nil || !th.Rewound {
+		t.Fatalf("after the failed fork (%q): fork from %v, rewound %v", cfg.ForkCursorID, th.ForkFrom, th.Rewound)
+	}
+}
