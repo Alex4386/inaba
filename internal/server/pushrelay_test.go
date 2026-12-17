@@ -139,3 +139,46 @@ func TestAppDevicesNeedARelayAndGetSealedNotifications(t *testing.T) {
 		}
 	}
 }
+
+// An iPhone may register the P-256 key in its Secure Enclave, which its Live Activity's widget can use where it cannot
+// reach the Keychain; what it is sent is sealed to that key. Android keeps its X25519 key, and only whole points go.
+func TestAnIPhoneRegistersItsSecureEnclaveKey(t *testing.T) {
+	var got push.RelayRequest
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&got)
+	}))
+	defer relay.Close()
+	s, err := New(context.Background(), Config{DataPath: filepath.Join(testdir.New(t), "s.db"), PushRelay: true, PushRelays: []string{relay.URL}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := notifications{s: s}
+	ann, _ := s.store.AddLocalUser("ann", "pw", false, nil)
+	key, _ := ecdh.P256().GenerateKey(rand.Reader)
+	pub := key.PublicKey().Bytes()
+	register := func(platform inabav1.PushPlatform, key []byte) (*inabav1.PushDevice, error) {
+		return n.RegisterDevice(as(ann), &inabav1.RegisterDeviceRequest{Platform: platform, Endpoint: "aGFuZGxl", PublicKey: base64.RawURLEncoding.EncodeToString(key), RelayUrl: relay.URL})
+	}
+	if _, err := register(inabav1.PushPlatform_PUSH_PLATFORM_FCM, pub); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("a P-256 key from FCM: %v", err)
+	}
+	off := append([]byte{}, pub...)
+	off[64] ^= 1
+	if _, err := register(inabav1.PushPlatform_PUSH_PLATFORM_APNS, off); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("a point off the curve: %v", err)
+	}
+	if _, err := register(inabav1.PushPlatform_PUSH_PLATFORM_APNS, pub); err != nil {
+		t.Fatal(err)
+	}
+	devices, _ := s.store.Devices(ann.ID)
+	if len(devices) != 1 {
+		t.Fatalf("devices %+v", devices)
+	}
+	if err := s.senders["apns"].Send(context.Background(), devices[0], push.Message{Title: "Needs you"}); err != nil {
+		t.Fatal(err)
+	}
+	sealed, _ := base64.RawURLEncoding.DecodeString(got.Sealed)
+	if plain, err := pushseal.Open(key, sealed); err != nil || sealed[0] != 2 || !strings.Contains(string(plain), "Needs you") {
+		t.Fatalf("opened %q, %v", plain, err)
+	}
+}

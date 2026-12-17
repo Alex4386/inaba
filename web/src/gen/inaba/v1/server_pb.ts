@@ -3566,9 +3566,11 @@ export type RegisterDeviceRequest = Message<"inaba.v1.RegisterDeviceRequest"> & 
   label: string;
 
   /**
-   * For an app (PUSH_PLATFORM_APNS, PUSH_PLATFORM_FCM), its X25519 public key, base64url (32 bytes):
-   * its notifications are sealed to it, so the relay and the push service carry what they cannot
-   * read. The endpoint is then the handle its push relay gave for its device token.
+   * For an app (PUSH_PLATFORM_APNS, PUSH_PLATFORM_FCM), its X25519 public key, base64url (32 bytes),
+   * or for PUSH_PLATFORM_APNS an uncompressed P-256 key held in the device's Secure Enclave (65 bytes),
+   * which an older server refuses, and the app then gives its X25519 key: its notifications are
+   * sealed to it, so the relay and the push service carry what they cannot read. The endpoint is
+   * then the handle its push relay gave for its device token.
    *
    * @generated from field: string public_key = 6;
    */

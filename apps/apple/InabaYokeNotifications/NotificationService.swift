@@ -12,8 +12,7 @@ final class NotificationService: UNNotificationServiceExtension {
         let content = (request.content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
         self.content = content
         if let sealed = request.content.userInfo["s"] as? String,
-           let key = PushKey.load(group: "group.me.alex4386.inaba.yoke"),
-           let message = try? SealedPush.open(base64URL: sealed, with: key) {
+           let message = try? SealedPush.open(base64URL: sealed, with: PushKey.keys(group: "group.me.alex4386.inaba.yoke")) {
             content.title = message.title
             content.body = message.body
             // One stack per thread: the tag is the thread's id, then what happened.

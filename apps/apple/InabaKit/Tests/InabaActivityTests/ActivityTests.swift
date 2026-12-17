@@ -20,6 +20,27 @@ final class ActivityTests: XCTestCase {
         XCTAssertThrowsError(try Sealed.open(TurnState.self, Data(), with: key))
     }
 
+    // Sealed by the server's Go to the same seed as a P-256 key (internal/pushseal TestTheAppOpensWhatGoSealsToAP256Key):
+    // version 2, what is sealed to the Secure Enclave's key, which the widget and the extension open in Swift.
+    let sealedToP256 = "AgQuFSfX9Dz4eE7vVxecY2owLKJTgOrX4ZbSIEbyh-vXzqpNaNSmmyGp8JI0zWp_xeHGzN2EBGBcpCq6ofOlhKspjnBnnn2jOQ5Kw7eMKuT4zPvz_Vd2lWiJ5UqI0_CWgtzL1w-On4BKspCeMmwUKIpT1LK8cPCyLEHzYHYC9W1e"
+
+    func testTheWidgetOpensWhatTheServerSealedToTheSecureEnclavesKey() throws {
+        let seed = try XCTUnwrap(Data(base64URL: priv))
+        let p256 = try P256.KeyAgreement.PrivateKey(rawRepresentation: seed)
+        let x25519 = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: seed)
+        let want = TurnState(phase: .waiting, at: 1_765_000_000)
+        XCTAssertEqual(try Sealed.open(TurnState.self, base64URL: sealedToP256, with: PushKeys(p256: p256)), want)
+        // Each version opens with its own key, whichever the device holds besides.
+        XCTAssertEqual(try Sealed.open(TurnState.self, base64URL: sealed, with: PushKeys(x25519: x25519, p256: p256)), want)
+        XCTAssertThrowsError(try Sealed.open(TurnState.self, base64URL: sealedToP256, with: PushKeys(x25519: x25519)))
+        XCTAssertThrowsError(try Sealed.open(TurnState.self, base64URL: sealed, with: PushKeys(p256: p256)))
+        XCTAssertThrowsError(try Sealed.open(TurnState.self, base64URL: sealedToP256, with: PushKeys(p256: P256.KeyAgreement.PrivateKey())))
+        var bad = try XCTUnwrap(Data(base64URL: sealedToP256))
+        bad[bad.count - 1] ^= 1
+        XCTAssertThrowsError(try Sealed.open(TurnState.self, bad, with: PushKeys(p256: p256)))
+        XCTAssertTrue(PushKey.works(p256))
+    }
+
     // A state with no counts, an older server's, still decodes; one with them says how far its agents are.
     func testTheTurnCarriesItsBackgroundAgents() throws {
         let old = try JSONDecoder().decode(TurnState.self, from: Data(#"{"phase":"working","at":1765000000}"#.utf8))

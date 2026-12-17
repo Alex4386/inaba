@@ -112,7 +112,7 @@ enum LiveActivities {
                 fresh[a.id] = nil
             }
             // Its content as it is, as a relaunch forgets shown, so the same state is not set again.
-            let current = shown[a.id].flatMap({ $0.phase == phase ? $0 : nil }) ?? a.content.state.turn(key: { PushKey.load(group: Pusher.group) })
+            let current = shown[a.id].flatMap({ $0.phase == phase ? $0 : nil }) ?? a.content.state.turn(keys: { PushKey.keys(group: Pusher.group) })
             // The host's name the server pushed stays: the thread's row has none.
             state.hostName = current?.hostName
             if let current, current == state {

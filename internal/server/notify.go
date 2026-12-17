@@ -21,6 +21,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/push"
+	"github.com/Alex4386/inaba/internal/pushseal"
 	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/store"
 )
@@ -408,6 +409,12 @@ func keyBytes(key string, n int) bool {
 	return err == nil && len(b) == n
 }
 
+// p256Key says whether key, base64url, is an uncompressed P-256 point a notification can be sealed to.
+func p256Key(key string) bool {
+	b, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(key, "="))
+	return err == nil && len(b) == 65 && pushseal.ValidKey(b)
+}
+
 func (n notifications) RegisterDevice(ctx context.Context, req *inabav1.RegisterDeviceRequest) (*inabav1.PushDevice, error) {
 	uid, err := me(ctx)
 	if err != nil {
@@ -432,11 +439,13 @@ func (n notifications) RegisterDevice(ctx context.Context, req *inabav1.Register
 		if err := n.s.acceptRelay(req.RelayUrl); err != nil {
 			return nil, err
 		}
-		// The relay's handle, base64url; and the X25519 key the app's notifications are sealed to.
+		// The relay's handle, base64url; and the key the app's notifications are sealed to: X25519, or on an iPhone or
+		// iPad a P-256 key in its Secure Enclave, which its Live Activity's widget can use (pushseal). An app refused
+		// that one, by a server from before it, registers its X25519 key instead.
 		if !relayHandle(req.Endpoint) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "the endpoint is not a push relay handle")
 		}
-		if !keyBytes(req.PublicKey, 32) {
+		if !keyBytes(req.PublicKey, 32) && (platform != "apns" || !p256Key(req.PublicKey)) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "public_key is not an X25519 key")
 		}
 		req.P256Dh, req.Auth = req.PublicKey, ""

@@ -30,6 +30,14 @@ public enum SealedPush {
         guard let data = Data(base64URL: s) else { throw Failure.notSealed }
         return try open(data, with: key)
     }
+
+    /// Opens what was sealed to either of the device's keys: to its X25519 key through libinaba, to the Secure Enclave's
+    /// in Swift (InabaActivity's Sealed), as only CryptoKit can ask the enclave.
+    public static func open(base64URL s: String, with keys: PushKeys) throws -> PushMessage {
+        guard let data = Data(base64URL: s) else { throw Failure.notSealed }
+        if data.first == 1, let key = keys.x25519 { return try open(data, with: key) }
+        return try Sealed.open(PushMessage.self, data, with: keys)
+    }
 }
 
 /// Which shown notifications withdrawals remove, by libinaba (inaba_push_withdrawn, internal/rules.Withdrawn).
@@ -58,3 +66,4 @@ public enum Withdrawals {
 
 /// This device's key, kept where the Live Activity's widget reads it too, which links no libinaba.
 public typealias PushKey = InabaActivity.PushKey
+public typealias PushKeys = InabaActivity.PushKeys

@@ -196,11 +196,11 @@ private struct Turn {
     let state: TurnState?
 
     init(_ content: ThreadActivity.ContentState) {
-        let key = PushKey.load(group: "group.me.alex4386.inaba.yoke")
-        state = content.turn { key }
+        let keys = PushKey.forActivity(group: "group.me.alex4386.inaba.yoke")
+        state = content.turn { keys }
         if state == nil, content.sealed != nil {
             Logger(subsystem: "me.alex4386.inaba.yoke.activity", category: "turn")
-                .error("could not open the turn's state: \(key == nil ? "no key in the group" : "not sealed to this device's key", privacy: .public)")
+                .error("could not open the turn's state: \(keys.p256 == nil ? "no Secure Enclave key in the group" : "not sealed to this device's key", privacy: .public)")
         }
     }
 

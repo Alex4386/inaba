@@ -73,6 +73,63 @@ public enum Sealed {
         guard let data = Data(base64URL: s) else { throw Failure.notSealed }
         return try open(type, data, with: key)
     }
+
+    /// Opens what was sealed to either of the device's keys, by its version: 1 to the X25519 key, 2 to the P-256 one in
+    /// the Secure Enclave, whose layout is the X25519 one's with a 65-byte uncompressed point:
+    /// 0x02 | ephemeral public key (65) | nonce (12) | AES-256-GCM, keyed by
+    /// HKDF-SHA256(ECDH(ephemeral, recipient), salt = ephemeral | recipient, info = "inaba push v2").
+    public static func open<T: Decodable>(_ type: T.Type, _ sealed: Data, with keys: PushKeys) throws -> T {
+        let b = [UInt8](sealed)
+        switch b.first {
+        case 1:
+            guard let key = keys.x25519 else { throw Failure.notSealed }
+            return try open(type, sealed, with: key)
+        case 2:
+            guard let key = keys.p256, b.count >= 1 + 65 + 12 + 16 else { throw Failure.notSealed }
+            let eph = Data(b[1..<66])
+            let shared = try key.sharedSecret(with: P256.KeyAgreement.PublicKey(x963Representation: eph))
+            let aes = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: eph + key.publicKeyX963,
+                                                     sharedInfo: Data("inaba push v2".utf8), outputByteCount: 32)
+            let box = try AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: b[66..<78]), ciphertext: b[78..<(b.count - 16)], tag: b[(b.count - 16)...])
+            return try JSONDecoder().decode(type, from: AES.GCM.open(box, using: aes))
+        default:
+            throw Failure.notSealed
+        }
+    }
+
+    public static func open<T: Decodable>(_ type: T.Type, base64URL s: String, with keys: PushKeys) throws -> T {
+        guard let data = Data(base64URL: s) else { throw Failure.notSealed }
+        return try open(type, data, with: keys)
+    }
+}
+
+/// A P-256 key that agrees a secret without handing itself over: the Secure Enclave's, or in tests a plain one.
+public protocol P256Opener {
+    var publicKeyX963: Data { get }
+    func sharedSecret(with other: P256.KeyAgreement.PublicKey) throws -> SharedSecret
+}
+
+extension P256.KeyAgreement.PrivateKey: P256Opener {
+    public var publicKeyX963: Data { publicKey.x963Representation }
+    public func sharedSecret(with other: P256.KeyAgreement.PublicKey) throws -> SharedSecret { try sharedSecretFromKeyAgreement(with: other) }
+}
+
+extension SecureEnclave.P256.KeyAgreement.PrivateKey: P256Opener {
+    public var publicKeyX963: Data { publicKey.x963Representation }
+    public func sharedSecret(with other: P256.KeyAgreement.PublicKey) throws -> SharedSecret { try sharedSecretFromKeyAgreement(with: other) }
+}
+
+/// The keys this device opens what the server sealed with: its X25519 key, and on an iPhone or iPad the P-256 one in
+/// its Secure Enclave, which the server seals to once it takes it (RegisterDevice).
+public struct PushKeys {
+    public var x25519: Curve25519.KeyAgreement.PrivateKey?
+    public var p256: (any P256Opener)?
+
+    public init(x25519: Curve25519.KeyAgreement.PrivateKey? = nil, p256: (any P256Opener)? = nil) {
+        (self.x25519, self.p256) = (x25519, p256)
+    }
+
+    public var isEmpty: Bool { x25519 == nil && p256 == nil }
 }
 
 /// A notification as the server sealed it (internal/push.Message): opened by the notification extensions, which
@@ -179,6 +236,97 @@ public enum PushKey {
     public static func remove(group: String) {
         SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccessGroup: group,
                        kSecUseDataProtectionKeychain: true] as CFDictionary)
+        SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: enclaveService, kSecAttrAccessGroup: group,
+                       kSecUseDataProtectionKeychain: true] as CFDictionary)
+        if let url = enclaveFile(group) { try? FileManager.default.removeItem(at: url) }
+    }
+
+    /// Both keys, from the Keychain: the app's and the notification extension's.
+    public static func keys(group: String) -> PushKeys {
+        PushKeys(x25519: load(group: group), p256: enclave(group: group))
+    }
+
+    // MARK: The Secure Enclave's key
+
+    /// Where the Secure Enclave key's handle is kept in the Keychain. The handle (its dataRepresentation) is the key
+    /// wrapped by this device's Secure Enclave, of no use on another device; the key itself never leaves the enclave.
+    static let enclaveService = "me.alex4386.inaba.yoke.push.enclave"
+
+    /// The P-256 key in this device's Secure Enclave, by its handle in the Keychain; nil before it is made, and where
+    /// there is no Secure Enclave.
+    public static func enclave(group: String) -> SecureEnclave.P256.KeyAgreement.PrivateKey? {
+        var out: AnyObject?
+        let q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: enclaveService, kSecAttrAccessGroup: group,
+                                  kSecUseDataProtectionKeychain: true, kSecReturnData: true]
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        return try? SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: data)
+    }
+
+    /// The Secure Enclave's key, made once on an iPhone or iPad, and made again when the one kept no longer works, as
+    /// after a backup was restored or the device erased; nil elsewhere (a Mac, the simulator), or when it cannot be kept.
+    /// Its handle is copied to the group's folder each time, for the Live Activity's widget (forActivity).
+    public static func enclaveOrMake(group: String) -> SecureEnclave.P256.KeyAgreement.PrivateKey? {
+        #if os(iOS) && !targetEnvironment(macCatalyst) && !targetEnvironment(simulator)
+        guard SecureEnclave.isAvailable else { return nil }
+        if let key = enclave(group: group), works(key) {
+            keepForActivity(key, group: group)
+            return key
+        }
+        // Usable while locked, once the device was unlocked since it started, by the extensions too: no passcode,
+        // Face ID or presence asked, which would keep a locked phone from opening its notifications. privateKeyUsage is
+        // what lets the enclave agree a secret with it at all. One that still cannot is not kept: X25519 stays.
+        guard let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, .privateKeyUsage, nil),
+              let key = try? SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access), works(key)
+        else { return nil }
+        SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: enclaveService, kSecAttrAccessGroup: group,
+                       kSecUseDataProtectionKeychain: true] as CFDictionary)
+        let add: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: enclaveService, kSecAttrAccessGroup: group,
+                                    kSecUseDataProtectionKeychain: true, kSecValueData: key.dataRepresentation,
+                                    kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        guard SecItemAdd(add as CFDictionary, nil) == errSecSuccess else { return nil }
+        keepForActivity(key, group: group)
+        return key
+        #else
+        return nil
+        #endif
+    }
+
+    /// Whether the enclave still holds the key behind a handle: a restored backup brings the handle, not the key.
+    static func works(_ key: some P256Opener) -> Bool {
+        (try? key.sharedSecret(with: P256.KeyAgreement.PrivateKey().publicKey)) != nil
+    }
+
+    /// The keys the Live Activity's widget opens with. The process that draws an activity is refused the Keychain
+    /// (securityd: errSecNotAvailable), so the Secure Enclave key's handle comes from the group's folder, where the app
+    /// keeps a copy; the handle opens nothing but through this device's enclave. A state sealed to the X25519 key, by a
+    /// server from before the enclave's key, cannot be opened there.
+    public static func forActivity(group: String) -> PushKeys {
+        guard let url = enclaveFile(group), let data = try? Data(contentsOf: url),
+              let key = try? SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: data)
+        else { return keys(group: group) }
+        return PushKeys(p256: key)
+    }
+
+    /// The copy of the Secure Enclave key's handle for the widget: iOS only, as only it has Live Activities.
+    static func enclaveFile(_ group: String) -> URL? {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appending(path: "Library/push-enclave-key")
+        #else
+        nil
+        #endif
+    }
+
+    /// Writes the handle's copy when it differs, readable after the first unlock as the Keychain item is, and kept out
+    /// of backups, where it would only come back to a device whose enclave no longer has the key.
+    static func keepForActivity(_ key: SecureEnclave.P256.KeyAgreement.PrivateKey, group: String) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        guard var url = enclaveFile(group), (try? Data(contentsOf: url)) != key.dataRepresentation else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard (try? key.dataRepresentation.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil else { return }
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        #endif
     }
 }
 
@@ -227,9 +375,9 @@ public struct ThreadActivity: ActivityAttributes {
             (title, hostName) = (state.title, state.hostName)
         }
 
-        /// The state in plain, opened with the key when sealed; nil when it cannot be.
-        public func turn(key: () -> Curve25519.KeyAgreement.PrivateKey?) -> TurnState? {
-            if let sealed { return key().flatMap { try? Sealed.open(TurnState.self, base64URL: sealed, with: $0) } }
+        /// The state in plain, opened with the device's keys when sealed; nil when it cannot be.
+        public func turn(keys: () -> PushKeys) -> TurnState? {
+            if let sealed { return try? Sealed.open(TurnState.self, base64URL: sealed, with: keys()) }
             guard let phase = phase.flatMap(TurnState.Phase.init(rawValue:)) else { return nil }
             return TurnState(phase: phase, at: at, agentsRunning: agentsRunning ?? 0, agentsTotal: agentsTotal ?? 0, activity: activity ?? "",
                              title: title ?? "", hostName: hostName)

@@ -27,7 +27,7 @@ Turning notifications off, or signing out, stops them. On Apple Watch, turn them
 
 - The address of the server you last signed in to, and the id of the sign-in token Inaba Yoke was given, in the app's own settings.
 - That token, in the iOS Keychain, readable only by Inaba Yoke on that device. Your password is never kept.
-- The notification key, in the Keychain too, shared only with Inaba Yoke's own notification extension and Live Activity so they can open what arrives.
+- The notification key, in the Keychain too, shared only with Inaba Yoke's own notification extension and Live Activity so they can open what arrives. On iPhone and iPad it is made in the device's Secure Enclave and never leaves it: what Inaba Yoke keeps is a handle only that device's Secure Enclave can use, in the Keychain and, for the Live Activity, which can't read the Keychain, in Inaba Yoke's own app group folder, out of backups.
 
 On Apple Watch, Inaba Yoke keeps the same: the server's address, the token your phone hands it, and the watch's own notification key, shared only with its notification extension.
 

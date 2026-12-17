@@ -103,16 +103,48 @@ final class Pusher: NSObject {
     /// The token APNs gave this launch: through the relay to a handle, and to the server.
     func registered(token: Data) async {
         guard let inaba, let relay, !serverKey.isEmpty else { return }
+        // A key kept from before is this install's, as the Keychain keeps it on this device alone: the device id kept
+        // with it is then this install's too, where one a backup brought to another phone is that phone's.
+        let installed = PushKey.load(group: Self.group) != nil
         guard let key = PushKey.loadOrMake(group: Self.group) else {
             state = .failed(String(localized: "The notification key could not be saved on this device."))
             return
         }
+        // On an iPhone or iPad, the Secure Enclave's key, which the Live Activity's widget can use as it cannot the Keychain.
+        let enclave = PushKey.enclaveOrMake(group: Self.group)
         do {
             let handle = try await relay.register(token: token, sandbox: Self.sandbox, serverKey: serverKey)
-            var req = Inaba_V1_RegisterDeviceRequest()
-            (req.platform, req.endpoint, req.publicKey, req.relayURL, req.label) =
-                (.apns, handle.handle, key.publicKey.rawRepresentation.base64URLEncoded, relay.url.absoluteString, Session.device)
-            deviceID = try await inaba.notifications.registerDevice(request: req).value().id
+            let register = { (publicKey: Data) in
+                var req = Inaba_V1_RegisterDeviceRequest()
+                (req.platform, req.endpoint, req.publicKey, req.relayURL, req.label) =
+                    (.apns, handle.handle, publicKey.base64URLEncoded, relay.url.absoluteString, Session.device)
+                return try await inaba.notifications.registerDevice(request: req).value()
+            }
+            let forget = { (id: String) in
+                var gone = Inaba_V1_DeleteDeviceRequest()
+                gone.id = id
+                _ = await inaba.notifications.deleteDevice(request: gone)
+            }
+            let before = installed ? deviceID : nil
+            var device: Inaba_V1_PushDevice?
+            if let enclave {
+                do {
+                    device = try await register(enclave.publicKey.x963Representation)
+                } catch let e as ConnectError where e.code == .resourceExhausted && before != nil {
+                    // The new key is a new device to the server, and the account is at its limit: the one it replaces
+                    // goes first, then the key is given again.
+                    if let before { await forget(before) }
+                    device = try? await register(enclave.publicKey.x963Representation)
+                } catch let e as ConnectError where e.code == .invalidArgument {
+                    // A server from before it takes X25519 keys alone.
+                }
+            }
+            if device == nil { device = try await register(key.publicKey.rawRepresentation) }
+            guard let device else { return }
+            // A new key (the enclave's first, or one made again after a restore) is a new device to the server, which
+            // would push each notification to the one before too: it goes.
+            if let before, before != device.id { await forget(before) }
+            deviceID = device.id
             state = .on
             LiveActivities.resume()
             await catchUp()
@@ -303,8 +335,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // A push that shows nothing, from the relay ("w", sealed as a notification is): notifications to remove, or the server
     // saying it restarted.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
-        guard let sealed = userInfo["w"] as? String, let key = PushKey.load(group: Pusher.group),
-              let m = try? SealedPush.open(base64URL: sealed, with: key) else { return .noData }
+        guard let sealed = userInfo["w"] as? String,
+              let m = try? SealedPush.open(base64URL: sealed, with: PushKey.keys(group: Pusher.group)) else { return .noData }
         if m.restarted == true { return await Pusher.shared.restarted() }
         guard let ws = m.withdraw else { return .noData }
         await Pusher.withdraw(ws)

@@ -68,13 +68,22 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
 - **Notifications**: when the server forwards them (`push.relay.enable`), through the push relay the
   build names (`YokePushRelay` in Info.plist, `internal/pushrelay`). The relay sees a sealed handle
   and a sealed notification only; the notification extension opens it on the device.
+  - The device's key: on an iPhone or iPad, a P-256 key made in its Secure Enclave (`PushKey.enclaveOrMake`),
+    registered in place of the X25519 key, which a server from before it refuses (yoke then registers the X25519 one);
+    elsewhere (the Mac, the simulator, the watch, Android) X25519. `internal/pushseal` seals to either by its length,
+    version 1 or 2. The enclave's key never leaves it: the Keychain holds its handle (`dataRepresentation`), which works
+    on that device alone; a restored backup brings the handle without the key, so yoke makes a new one and the server
+    forgets the device before it (by the device id it kept). The X25519 key stays, to open what was sealed to it.
 - **Live Activities** (iPhone and iPad):
   - A turn sent from yoke starts one, with the thread's title and host set on the device.
   - Its push token is registered at the relay like the device's, then given to the server (`StartLiveActivity`).
   - The server pushes the turn's state (its phase, background agents' counts, what the agent is doing, and the
     thread's title and host's name as they are now, so a rename shows), sealed to the device's key: the relay and
     Apple see none of it.
-  - The widget (`InabaYokeActivity`) opens it with CryptoKit, and shows the activity's own title and host for an
+  - The widget (`InabaYokeActivity`) opens it with CryptoKit and the Secure Enclave's key. The process that draws an
+    activity is refused the Keychain (errSecNotAvailable), so the app keeps a copy of the key's handle in the App
+    Group's folder (`PushKey.forActivity`); a state sealed to the X25519 key cannot be opened there and shows "-:--". It
+    shows the activity's own title and host for an
     older server's state. A long title is cut at its end on one line; in the app, the open thread's scrolls
     (`MarqueeText`: its navigation bar, and its row in a list beside it), unless Reduce Motion is on; other rows cut
     theirs on one line.
