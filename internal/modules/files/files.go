@@ -32,6 +32,7 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
+	"github.com/Alex4386/inaba/internal/proc"
 	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/pkg/module"
 )
@@ -139,7 +140,8 @@ func (s *service) ListFolder(_ context.Context, req *inabav1.ListFolderRequest) 
 		if e.Name() == ".git" {
 			continue
 		}
-		entry := &inabav1.ListFolderResponse_Entry{Name: e.Name()}
+		// A name in another encoding is shown as far as it reads, as proto strings must be UTF-8.
+		entry := &inabav1.ListFolderResponse_Entry{Name: proc.Text(e.Name())}
 		// Follow links, so a linked folder opens like any other.
 		if info, err := os.Stat(filepath.Join(dir, e.Name())); err == nil {
 			entry.Folder, entry.Size = info.IsDir(), uint64(info.Size())
@@ -511,7 +513,11 @@ func (s *service) SearchFiles(ctx context.Context, req *inabav1.SearchFilesReque
 			return nil
 		})
 	}
-	return &inabav1.SearchFilesResponse{Paths: matchPaths(paths, req.Query, maxSearchResults)}, nil
+	found := matchPaths(paths, req.Query, maxSearchResults)
+	for i, p := range found {
+		found[i] = proc.Text(p)
+	}
+	return &inabav1.SearchFilesResponse{Paths: found}, nil
 }
 
 // matchPaths keeps the paths holding the query's letters in order, case aside, best
@@ -644,8 +650,8 @@ func (g *grep) full() bool { return len(g.res.Matches) >= maxGrepMatches }
 
 // add records a match of path's line n, unless the file or the search has had its share.
 func (g *grep) add(path string, n int, line string) {
-	// Lines in another encoding are sent as far as they are UTF-8, as proto strings must be.
-	path, line = strings.ToValidUTF8(path, "\uFFFD"), strings.ToValidUTF8(line, "\uFFFD")
+	// Lines in another encoding are read as proc.Text reads them, as proto strings must be UTF-8.
+	path, line = proc.Text(path), proc.Text(line)
 	if g.counts == nil {
 		g.counts = map[string]int{}
 	}

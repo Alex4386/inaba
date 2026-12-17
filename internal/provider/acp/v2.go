@@ -21,6 +21,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/proc"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
 
@@ -841,7 +842,8 @@ func (s *session) onTerminal2(t terminal2, whole bool) {
 	if err != nil {
 		return
 	}
-	// The agent writes a terminal's line ends; the output is read as text.
+	// The agent writes a terminal's line ends; the output is read as text. It is held as the command wrote it
+	// and made UTF-8 when shown (proc.Text), for a character the pieces split to be whole by the next showing.
 	text := strings.ReplaceAll(string(b), "\r\n", "\n")
 	s.mu.Lock()
 	v := s.v2
@@ -864,7 +866,7 @@ func (s *session) onTerminal2(t terminal2, whole bool) {
 	}
 	v.shown[id] = time.Now()
 	s.mu.Unlock()
-	s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Output: clip(held)}}})
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Output: clip(proc.Text(held))}}})
 }
 
 // showOutput emits a call's output held back since it was last emitted.
@@ -874,7 +876,7 @@ func (s *session) showOutput(id string) {
 	delete(s.v2.due, id)
 	s.v2.shown[id] = time.Now()
 	s.mu.Unlock()
-	s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Output: clip(held)}}})
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Output: clip(proc.Text(held))}}})
 }
 
 func (s *session2) Prompt(ctx context.Context, p provider.Prompt) (string, error) {

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/proto"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/testdir"
@@ -692,6 +693,54 @@ func TestRepoName(t *testing.T) {
 	} {
 		if got := repoName(url); got != want {
 			t.Errorf("repoName(%q) = %q, want %q", url, got, want)
+		}
+	}
+}
+
+// A file in another encoding, as CP949 on Korean Windows, made the diff fail to marshal as a proto string.
+func TestGitDiffOfAFileInAnotherEncoding(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	for k, v := range map[string]string{
+		"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+		"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_SYSTEM": os.DevNull,
+	} {
+		t.Setenv(k, v)
+	}
+	ctx := Trusted(context.Background())
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	if err := h.OpenData(filepath.Join(testdir.New(t), "inaba.db")); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	cp949 := "\xc7\xd1\xb1\xdb\n" // "한글"
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"commit", "-q", "--allow-empty", "-m", "first"}} {
+		if out, err := git(ctx, dir, args...); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ko.txt"), []byte(cp949), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := git(ctx, dir, "add", "ko.txt"); err != nil {
+		t.Fatalf("git add: %v %s", err, out)
+	}
+	project, err := h.CreateProject(ctx, &inabav1.CreateProjectRequest{Cwd: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"", "ko.txt"} {
+		res, err := h.GetDiff(ctx, &inabav1.GetGitDiffRequest{ProjectId: project.Id, Path: path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := proto.Marshal(res); err != nil || !strings.Contains(res.Diff, "+++ b/ko.txt") {
+			t.Fatalf("diff of %q: %v\n%s", path, err, res.Diff)
+		}
+		if path != "" && (!res.Sides || res.After == "") {
+			t.Fatalf("sides of %q: %v %q", path, res.Sides, res.After)
 		}
 	}
 }

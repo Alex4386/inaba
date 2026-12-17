@@ -258,6 +258,7 @@ func (t *thread) queueChanged() {
 func (t *thread) emit(e *inabav1.Event) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	validStrings(e.ProtoReflect())
 	// An agent reports its options, commands and usage whenever it likes; only a real change is news.
 	switch p := e.Payload.(type) {
 	case *inabav1.Event_OptionsChanged:

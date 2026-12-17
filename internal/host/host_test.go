@@ -1447,3 +1447,20 @@ func TestLogWithAGapAfterARestart(t *testing.T) {
 		t.Fatalf("next event numbered %d, want %d", got.LastSeq, last+1)
 	}
 }
+
+// An event holding text that is not UTF-8, as a command's output in another encoding, is made UTF-8 before
+// it is kept: as it was, the thread's log and meta failed to marshal until the host restarted.
+func TestEmitMakesStringsUTF8(t *testing.T) {
+	th := &thread{meta: &inabav1.Thread{Id: "t"}, changed: make(chan struct{})}
+	bad := "\xc7\xd1\xb1\xdb"
+	th.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "c", Title: bad, Output: "ok " + bad}}})
+	if _, err := proto.Marshal(th.events[0]); err != nil {
+		t.Fatalf("event: %v", err)
+	}
+	if _, err := proto.Marshal(th.snapshot()); err != nil {
+		t.Fatalf("meta: %v", err)
+	}
+	if out := th.events[0].GetToolCall().Output; !strings.HasPrefix(out, "ok ") {
+		t.Fatalf("output = %q", out)
+	}
+}

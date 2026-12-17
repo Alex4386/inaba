@@ -13,10 +13,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/proc"
 )
 
 const (
@@ -154,12 +156,12 @@ func gitStatus(ctx context.Context, dir string) *inabav1.GitStatus {
 	}
 	st.Repository = true
 	branch, _ := git(ctx, dir, "symbolic-ref", "--short", "-q", "HEAD")
-	if st.Branch = strings.TrimSpace(branch); st.Branch == "" {
+	if st.Branch = proc.Text(strings.TrimSpace(branch)); st.Branch == "" {
 		short, _ := git(ctx, dir, "rev-parse", "--short", "HEAD")
 		st.Branch = strings.TrimSpace(short)
 	}
 	if up, err := git(ctx, dir, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"); err == nil {
-		st.Upstream = strings.TrimSpace(up)
+		st.Upstream = proc.Text(strings.TrimSpace(up))
 		if counts, err := git(ctx, dir, "rev-list", "--left-right", "--count", "@{upstream}...HEAD"); err == nil {
 			if f := strings.Fields(counts); len(f) == 2 {
 				behind, _ := strconv.Atoi(f[0])
@@ -201,6 +203,8 @@ func gitStatus(ctx context.Context, dir string) *inabav1.GitStatus {
 				}
 			}
 		}
+		// Kept as git wrote it until here, for the calls above that name the file.
+		file.Path = proc.Text(file.Path)
 		st.Additions += file.Additions
 		st.Deletions += file.Deletions
 		st.Files = append(st.Files, file)
@@ -272,12 +276,18 @@ func (h *Host) GetDiff(ctx context.Context, req *inabav1.GetGitDiffRequest) (*in
 			diff += added
 		}
 	}
-	res := &inabav1.GetGitDiffResponse{Diff: diff}
+	res := &inabav1.GetGitDiffResponse{}
+	if len(diff) > maxDiffBytes {
+		cut := maxDiffBytes
+		for cut > 0 && !utf8.RuneStart(diff[cut]) {
+			cut--
+		}
+		diff, res.Truncated = diff[:cut], true
+	}
+	// Files in another encoding, such as CP949 on Korean Windows, put lines in the diff that are not UTF-8.
+	res.Diff = proc.Text(diff)
 	if req.Path != "" {
 		res.Before, res.After, res.Sides = sides(ctx, dir, req)
-	}
-	if len(diff) > maxDiffBytes {
-		res.Diff, res.Truncated = strings.ToValidUTF8(diff[:maxDiffBytes], ""), true
 	}
 	return res, nil
 }
@@ -311,7 +321,7 @@ func (h *Host) Commit(ctx context.Context, req *inabav1.GitCommitRequest) (*inab
 			return nil, err
 		}
 	}
-	return &inabav1.GitCommitResponse{Output: output.String(), Status: gitStatus(ctx, dir)}, nil
+	return &inabav1.GitCommitResponse{Output: proc.Text(output.String()), Status: gitStatus(ctx, dir)}, nil
 }
 
 // pushArgs is the push for the current branch: a plain one when it tracks a branch,
@@ -332,7 +342,7 @@ func (h *Host) Push(ctx context.Context, req *inabav1.GitPushRequest) (*inabav1.
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the push failed: "+err.Error())
 	}
-	return &inabav1.GitCommitResponse{Output: out, Status: gitStatus(ctx, dir)}, nil
+	return &inabav1.GitCommitResponse{Output: proc.Text(out), Status: gitStatus(ctx, dir)}, nil
 }
 
 // CreatePullRequest leaves GitHub to the GitHub CLI: its sign-in, its choice of
@@ -391,9 +401,9 @@ func (h *Host) ListBranches(ctx context.Context, req *inabav1.ListBranchesReques
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "git could not list the branches: "+err.Error())
 	}
-	res := &inabav1.ListBranchesResponse{Branches: strings.Fields(out)}
+	res := &inabav1.ListBranchesResponse{Branches: strings.Fields(proc.Text(out))}
 	current, _ := git(ctx, dir, "symbolic-ref", "--short", "-q", "HEAD")
-	res.Current = strings.TrimSpace(current)
+	res.Current = proc.Text(strings.TrimSpace(current))
 	return res, nil
 }
 
@@ -461,7 +471,7 @@ func (h *Host) Fetch(ctx context.Context, req *inabav1.GitFetchRequest) (*inabav
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the fetch failed: "+err.Error())
 	}
-	return &inabav1.GitCommitResponse{Output: out, Status: gitStatus(ctx, dir)}, nil
+	return &inabav1.GitCommitResponse{Output: proc.Text(out), Status: gitStatus(ctx, dir)}, nil
 }
 
 func (h *Host) Pull(ctx context.Context, req *inabav1.GitPullBranchRequest) (*inabav1.GitCommitResponse, error) {
@@ -478,7 +488,7 @@ func (h *Host) Pull(ctx context.Context, req *inabav1.GitPullBranchRequest) (*in
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the pull failed (only fast-forwards are made; merge or rebase in a terminal when the branch has diverged): "+err.Error())
 	}
-	return &inabav1.GitCommitResponse{Output: out, Status: gitStatus(ctx, dir)}, nil
+	return &inabav1.GitCommitResponse{Output: proc.Text(out), Status: gitStatus(ctx, dir)}, nil
 }
 
 // addWorktree gives a thread a checkout of its own beside the host's database, on the
@@ -551,5 +561,5 @@ func sides(ctx context.Context, dir string, req *inabav1.GetGitDiffRequest) (bef
 	if len(before) > maxSideBytes || len(after) > maxSideBytes || strings.ContainsRune(before, 0) || strings.ContainsRune(after, 0) {
 		return "", "", false
 	}
-	return before, after, true
+	return proc.Text(before), proc.Text(after), true
 }

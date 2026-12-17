@@ -6,12 +6,15 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/proc"
 	"github.com/Alex4386/inaba/internal/ptyterm"
 )
 
@@ -272,5 +275,51 @@ func (h *Host) ResumeTurns() {
 			t.mu.Unlock()
 			t.runNext()
 		}()
+	}
+}
+
+// validStrings makes every string in m valid UTF-8 (proc.Text). An event holding one that is not, from an
+// agent or a command's output, would not save, and every later read of the thread's log, which marshals it
+// again, would fail until the host restarted. It fixes m in place, so raw bytes in a message a provider
+// keeps and reads under its own lock are made text (proc.Text) where they come in, not left to this.
+func validStrings(m protoreflect.Message) {
+	// fix returns v made valid, or nil when it was; a message in v is fixed in place.
+	fix := func(fd protoreflect.FieldDescriptor, v protoreflect.Value) *protoreflect.Value {
+		if fd.Kind() == protoreflect.StringKind && !utf8.ValidString(v.String()) {
+			fixed := protoreflect.ValueOfString(proc.Text(v.String()))
+			return &fixed
+		}
+		if fd.Message() != nil {
+			validStrings(v.Message())
+		}
+		return nil
+	}
+	// Set after the walk: a message changed while ranging over it is undefined.
+	var later []func()
+	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		switch {
+		case fd.IsList():
+			for i := range v.List().Len() {
+				if s := fix(fd, v.List().Get(i)); s != nil {
+					v.List().Set(i, *s)
+				}
+			}
+		case fd.IsMap():
+			// Keys stay: an event's only map is Struct's, whose keys structpb already refuses when not UTF-8.
+			v.Map().Range(func(k protoreflect.MapKey, mv protoreflect.Value) bool {
+				if s := fix(fd.MapValue(), mv); s != nil {
+					later = append(later, func() { v.Map().Set(k, *s) })
+				}
+				return true
+			})
+		default:
+			if s := fix(fd, v); s != nil {
+				later = append(later, func() { m.Set(fd, *s) })
+			}
+		}
+		return true
+	})
+	for _, set := range later {
+		set()
 	}
 }

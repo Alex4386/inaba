@@ -10,6 +10,8 @@ import (
 	"os"
 	"strconv"
 	"sync"
+
+	"github.com/Alex4386/inaba/internal/proc"
 )
 
 // How much output a late viewer still gets to see.
@@ -144,7 +146,8 @@ func lastTitle(data []byte) (title string, ok bool, partial []byte) {
 			return title, ok, append([]byte(nil), data[start:]...)
 		}
 		if end <= maxTitle {
-			title, ok = string(body[:end]), true
+			// Whatever runs in the terminal names it, in any bytes; the title goes out as a proto string.
+			title, ok = proc.Text(body[:end]), true
 		}
 		data = body[end+term:]
 	}

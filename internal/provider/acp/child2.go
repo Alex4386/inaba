@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/proc"
 	"github.com/Alex4386/inaba/internal/workflow"
 )
 
@@ -31,6 +32,9 @@ type child2 struct {
 	// tools are its tool calls' steps by id; said is the message its last text step is part of.
 	tools map[string]*inabav1.WorkflowStep
 	said  string
+	// terminals hold each terminal's output as the command wrote it, made UTF-8 whole (proc.Text) for its step,
+	// so a character split between two pieces comes out whole.
+	terminals map[string]string
 	// named are the tool calls whose tool's name is known, so a later title does not take its place.
 	named              map[string]bool
 	startedAt, endedAt *timestamppb.Timestamp
@@ -40,7 +44,7 @@ type child2 struct {
 func (s *session) child(sid string) *child2 {
 	c := s.v2.children[sid]
 	if c == nil {
-		c = &child2{tools: map[string]*inabav1.WorkflowStep{}, named: map[string]bool{}, startedAt: timestamppb.Now()}
+		c = &child2{tools: map[string]*inabav1.WorkflowStep{}, terminals: map[string]string{}, named: map[string]bool{}, startedAt: timestamppb.Now()}
 		s.v2.children[sid] = c
 	}
 	return c
@@ -133,6 +137,7 @@ func (s *session) childUpdate(sid, kind string, raw json.RawMessage) bool {
 		}
 		if out != "" {
 			step.Output = workflow.Shorten(out, 8<<10)
+			c.terminals[tc.ToolCallId] = step.Output
 		}
 		if tc.Status != nil {
 			step.Failed = *tc.Status == "failed"
@@ -158,11 +163,14 @@ func (s *session) childUpdate(sid, kind string, raw json.RawMessage) bool {
 		}
 		text := strings.ReplaceAll(string(b), "\r\n", "\n")
 		s.mu.Lock()
-		if step := s.child(sid).tools[t.TerminalId]; step != nil {
+		c := s.child(sid)
+		if step := c.tools[t.TerminalId]; step != nil {
 			if kind == "terminal_update" {
-				step.Output = workflow.Shorten(text, 8<<10)
-			} else if len(step.Output) < 8<<10 {
-				step.Output += text
+				c.terminals[t.TerminalId] = text
+				step.Output = workflow.Shorten(proc.Text(text), 8<<10)
+			} else if held := c.terminals[t.TerminalId]; len(held) < 8<<10 {
+				c.terminals[t.TerminalId] = held + text
+				step.Output = proc.Text(held + text)
 			}
 		}
 		s.mu.Unlock()

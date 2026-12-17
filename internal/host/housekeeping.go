@@ -10,6 +10,7 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/db"
+	"github.com/Alex4386/inaba/internal/proc"
 	"github.com/Alex4386/inaba/internal/rpc"
 	"google.golang.org/protobuf/proto"
 )
@@ -116,15 +117,16 @@ func (h *Host) housekeeping(ctx context.Context) *inabav1.Housekeeping {
 			if !e.IsDir() {
 				continue
 			}
-			w := &inabav1.Housekeeping_Worktree{Path: filepath.Join(root, e.Name())}
+			path := filepath.Join(root, e.Name())
+			w := &inabav1.Housekeeping_Worktree{Path: proc.Text(path)}
 			// Worktrees are named after their thread.
 			if m := byID[e.Name()]; m != nil && m.Worktree {
 				w.ThreadId, w.ThreadTitle = m.Id, m.Title
 			}
-			if out, err := git(ctx, w.Path, "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
-				w.Branch = strings.TrimSpace(out)
+			if out, err := git(ctx, path, "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
+				w.Branch = proc.Text(strings.TrimSpace(out))
 			}
-			out, err := git(ctx, w.Path, "status", "--porcelain")
+			out, err := git(ctx, path, "status", "--porcelain")
 			w.Dirty = err == nil && strings.TrimSpace(out) != ""
 			res.Worktrees = append(res.Worktrees, w)
 		}
