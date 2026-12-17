@@ -174,33 +174,51 @@ struct ThreadsList: View {
         })
     }
 
-    /// Projects and Terminals, each list on its own, switched between by a segmented control: at the top on iPhone;
-    /// at the column's foot in a sidebar (iPad, the Mac). Not a tab bar on iPhone: the app's own is at the foot.
+    /// Projects and Terminals, each list on its own, switched between by a segmented control: the list's first row on
+    /// iPhone, so it moves with the list as it scrolls and stretches past its top; at the column's foot in a sidebar
+    /// (iPad, the Mac). Not a tab bar on iPhone: the app's own is at the foot.
     @ViewBuilder private var tabs: some View {
         Group {
             if showsTerminals { banners(terminalsList) } else { banners(threadsList) }
         }
-        .edgeBar(sizeClass == .compact ? .top : .bottom) {
-            if terminals?.off == false {
-                let running = terminals?.list.filter { !$0.exited }.count ?? 0
-                Picker("View", selection: $terminalsShown) {
-                    Text("Projects").tag(false)
-                    // How many run, as a tab bar's badge would say.
-                    (Text("Terminals") + Text(verbatim: running > 0 ? " \(running)" : "")).tag(true)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                // Under it on iPhone, room before the list, whose first row would touch it.
-                .padding(sizeClass == .compact ? .horizontal : .all, sizeClass == .compact ? 16 : 8)
-                .padding(.bottom, sizeClass == .compact ? 8 : 0)
-                .background { if sizeClass != .compact { Rectangle().fill(.bar) } }
+        .edgeBar(.bottom) {
+            if sizeClass != .compact, terminals?.off == false {
+                switcher
+                    .padding(8)
+                    .background { Rectangle().fill(.bar) }
             }
+        }
+    }
+
+    /// The Projects and Terminals control itself, while the host has terminals.
+    @ViewBuilder private var switcher: some View {
+        if terminals?.off == false {
+            let running = terminals?.list.filter { !$0.exited }.count ?? 0
+            Picker("View", selection: $terminalsShown) {
+                Text("Projects").tag(false)
+                // How many run, as a tab bar's badge would say.
+                (Text("Terminals") + Text(verbatim: running > 0 ? " \(running)" : "")).tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+    }
+
+    /// On iPhone, the switch as a list's first row: no background, no separator, not a row to select.
+    @ViewBuilder private var switcherRow: some View {
+        if sizeClass == .compact, terminals?.off == false {
+            switcher
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+                .selectionDisabled()
         }
     }
 
     /// The host's projects and their threads, or what the search found.
     private var threadsList: some View {
         List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { selectedID = $0 ?? "" })) {
+            switcherRow
             if !query.isEmpty {
                 searchResults
             } else if let projects = workspace.projects {
@@ -221,6 +239,7 @@ struct ThreadsList: View {
         let q = query.trimmingCharacters(in: .whitespaces)
         let list = terminalSort.sorted((terminals?.list ?? []).filter { q.isEmpty || HostTerminals.name($0).localizedStandardContains(q) })
         return List {
+            switcherRow
             if let terminals {
                 ForEach(list, id: \.id) { t in
                     Button { openTerminal = t } label: {

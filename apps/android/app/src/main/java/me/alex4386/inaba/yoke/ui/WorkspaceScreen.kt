@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -443,7 +444,10 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
         bottomBar = bar,
     ) { padding ->
         Column(Modifier.padding(padding)) {
-        if (!terminals.off) KindSwitch(showTerminals, terminals.list.count { !it.exited }) { terminalsPicked = it; store.hostTerminals = it }
+        // Projects and Terminals, as each list's first item: it moves with the list, stretched past its top too.
+        val kind: LazyListScope.() -> Unit = {
+            if (!terminals.off) item(key = "kind") { KindSwitch(showTerminals, terminals.list.count { !it.exited }) { terminalsPicked = it; store.hostTerminals = it } }
+        }
         LiveBox(vm) {
             // The room under the last row, so the New Thread button does not sit on it.
             val room = PaddingValues(bottom = 88.dp)
@@ -458,6 +462,7 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
             if (showTerminals) {
                 val shown = terminalSort.sorted(terminals.list)
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = room) {
+                    kind()
                     if (shown.isEmpty()) {
                         item {
                             Unavailable(Icons.Outlined.Terminal, stringResource(R.string.no_terminals), stringResource(R.string.no_terminals_detail)) {
@@ -491,6 +496,7 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
             }
             val workspace = remember(threads, projects, sort) { Workspace.of(projects, threads, sort) }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = room) {
+                kind()
                 if (projects.isEmpty() && vm.hostId !in dismissed) {
                     welcome(vm, to) {
                         dismissed = dismissed + vm.hostId
