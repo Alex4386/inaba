@@ -533,7 +533,7 @@ export function BrowserPanel({
           <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" disabled={!driving} aria-label={t("browser.more")} title={t("browser.more")} />}>
             <MoreHorizontalIcon />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
             <DropdownMenuCheckboxItem checked={!fit} disabled={locked} onCheckedChange={toggleFit}>
               <MonitorIcon />
               {t("browser.desktopView")}
