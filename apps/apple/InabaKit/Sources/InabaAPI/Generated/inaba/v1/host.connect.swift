@@ -83,6 +83,21 @@ public protocol Inaba_V1_ThreadServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `resumeQueue`(request: Inaba_V1_ResumeQueueRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Thread>
 
+    /// Calls off the resume planned after a usage limit (Thread.resume_at). The queue stays paused.
+    @available(iOS 13, *)
+    func `cancelResume`(request: Inaba_V1_CancelResumeRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Thread>
+
+    /// Whether a turn stopped by the agent's usage limit goes on by itself once the limit resets (resume_at), at
+    /// every level: a thread's setting overrides its project's, which overrides the host's. Off until someone sets
+    /// it. Anyone on the host may see it.
+    @available(iOS 13, *)
+    func `getAutoResume`(request: Inaba_V1_GetAutoResumeRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_AutoResumes>
+
+    /// Sets or clears one level: the host's needs host-settings, a project's needs projects, a thread's its seat.
+    /// Turning it off calls off the resumes planned where it no longer holds.
+    @available(iOS 13, *)
+    func `setAutoResume`(request: Inaba_V1_SetAutoResumeRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_AutoResumes>
+
     /// Answers a permission request.
     @available(iOS 13, *)
     func `respond`(request: Inaba_V1_RespondRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_RespondResponse>
@@ -277,6 +292,21 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
     }
 
     @available(iOS 13, *)
+    public func `cancelResume`(request: Inaba_V1_CancelResumeRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_Thread> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/CancelResume", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `getAutoResume`(request: Inaba_V1_GetAutoResumeRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_AutoResumes> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/GetAutoResume", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `setAutoResume`(request: Inaba_V1_SetAutoResumeRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_AutoResumes> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/SetAutoResume", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `respond`(request: Inaba_V1_RespondRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_RespondResponse> {
         return await self.client.unary(path: "/inaba.v1.ThreadService/Respond", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -385,6 +415,9 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
             public static let moveQueued = Connect.MethodSpec(name: "MoveQueued", service: "inaba.v1.ThreadService", type: .unary)
             public static let sendQueuedNow = Connect.MethodSpec(name: "SendQueuedNow", service: "inaba.v1.ThreadService", type: .unary)
             public static let resumeQueue = Connect.MethodSpec(name: "ResumeQueue", service: "inaba.v1.ThreadService", type: .unary)
+            public static let cancelResume = Connect.MethodSpec(name: "CancelResume", service: "inaba.v1.ThreadService", type: .unary)
+            public static let getAutoResume = Connect.MethodSpec(name: "GetAutoResume", service: "inaba.v1.ThreadService", type: .unary)
+            public static let setAutoResume = Connect.MethodSpec(name: "SetAutoResume", service: "inaba.v1.ThreadService", type: .unary)
             public static let respond = Connect.MethodSpec(name: "Respond", service: "inaba.v1.ThreadService", type: .unary)
             public static let setMode = Connect.MethodSpec(name: "SetMode", service: "inaba.v1.ThreadService", type: .unary)
             public static let raw = Connect.MethodSpec(name: "Raw", service: "inaba.v1.ThreadService", type: .unary)

@@ -1416,4 +1416,8 @@
     <string name="reach_messaged_on">エージェントが%2$sの%1$sへメッセージを送りました</string>
     <string name="in_owner_window">操作している人の画面の別ウィンドウで使用中</string>
     <string name="open_in_new_window">新しいウィンドウで開く</string>
+    <string name="auto_resume_title">使用量の上限リセット後に自動で続行</string>
+    <string name="auto_resume_detail">エージェントの使用量の上限でターンが止まったとき、上限がリセットされたらスレッドが自動で「continue」を送信します。</string>
+    <string name="auto_resume_follow_host">ホストの設定に従う</string>
+    <string name="continues_at">%1$sに続行</string>
 </resources>

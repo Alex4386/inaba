@@ -70,7 +70,8 @@ func (h *Host) SetArchivePolicy(ctx context.Context, req *inabav1.ArchivePolicy)
 }
 
 // archiveQuiet archives the threads nothing happened in for longer than the policy says,
-// leaving pinned, working and already archived ones, and says how many it put away.
+// leaving pinned, working and already archived ones, and those to go on after a usage limit,
+// and says how many it put away.
 func (h *Host) archiveQuiet(now time.Time) int {
 	days := h.archiveAfter()
 	if days == 0 {
@@ -84,7 +85,7 @@ func (h *Host) archiveQuiet(now time.Time) int {
 	var quiet []string
 	for _, t := range threads {
 		m := t.snapshot()
-		if m.Labels["archived"] == "" && m.Labels["pinned"] == "" && m.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE && m.UpdatedAt != nil && m.UpdatedAt.AsTime().Before(cutoff) {
+		if m.Labels["archived"] == "" && m.Labels["pinned"] == "" && m.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE && m.ResumeAt == nil && m.UpdatedAt != nil && m.UpdatedAt.AsTime().Before(cutoff) {
 			quiet = append(quiet, m.Id)
 		}
 	}

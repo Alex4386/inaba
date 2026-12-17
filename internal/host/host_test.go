@@ -100,6 +100,10 @@ func (s *fakeSession) Prompt(_ context.Context, p provider.Prompt) (string, erro
 		// The agent refusing the turn; its process lives on.
 		return "", &provider.TurnError{Err: errors.New("refused")}
 	}
+	if reset, ok := strings.CutPrefix(text, "limit:"); ok {
+		// Claude Code's usage limit, as its ACP adapter fails the turn with it.
+		return "", &provider.TurnError{Err: errors.New("Internal error: You've hit your 5-hour limit · resets " + reset)}
+	}
 	if stop, ok := strings.CutPrefix(text, "stop:"); ok {
 		// An agent that ended the turn early, with no error.
 		return stop, nil

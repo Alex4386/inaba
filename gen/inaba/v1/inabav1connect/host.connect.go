@@ -84,6 +84,14 @@ const (
 	ThreadServiceSendQueuedNowProcedure = "/inaba.v1.ThreadService/SendQueuedNow"
 	// ThreadServiceResumeQueueProcedure is the procedure name of the ThreadService's ResumeQueue RPC.
 	ThreadServiceResumeQueueProcedure = "/inaba.v1.ThreadService/ResumeQueue"
+	// ThreadServiceCancelResumeProcedure is the procedure name of the ThreadService's CancelResume RPC.
+	ThreadServiceCancelResumeProcedure = "/inaba.v1.ThreadService/CancelResume"
+	// ThreadServiceGetAutoResumeProcedure is the procedure name of the ThreadService's GetAutoResume
+	// RPC.
+	ThreadServiceGetAutoResumeProcedure = "/inaba.v1.ThreadService/GetAutoResume"
+	// ThreadServiceSetAutoResumeProcedure is the procedure name of the ThreadService's SetAutoResume
+	// RPC.
+	ThreadServiceSetAutoResumeProcedure = "/inaba.v1.ThreadService/SetAutoResume"
 	// ThreadServiceRespondProcedure is the procedure name of the ThreadService's Respond RPC.
 	ThreadServiceRespondProcedure = "/inaba.v1.ThreadService/Respond"
 	// ThreadServiceSetModeProcedure is the procedure name of the ThreadService's SetMode RPC.
@@ -360,6 +368,27 @@ var (
 			Procedure:  ThreadServiceResumeQueueProcedure,
 		}
 	})
+	threadServiceCancelResumeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("CancelResume"),
+			Procedure:  ThreadServiceCancelResumeProcedure,
+		}
+	})
+	threadServiceGetAutoResumeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("GetAutoResume"),
+			Procedure:  ThreadServiceGetAutoResumeProcedure,
+		}
+	})
+	threadServiceSetAutoResumeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("SetAutoResume"),
+			Procedure:  ThreadServiceSetAutoResumeProcedure,
+		}
+	})
 	threadServiceRespondSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -529,6 +558,15 @@ type ThreadServiceClient interface {
 	SendQueuedNow(context.Context, *v1.SendQueuedNowRequest) (*v1.Thread, error)
 	// Lets a paused queue run again.
 	ResumeQueue(context.Context, *v1.ResumeQueueRequest) (*v1.Thread, error)
+	// Calls off the resume planned after a usage limit (Thread.resume_at). The queue stays paused.
+	CancelResume(context.Context, *v1.CancelResumeRequest) (*v1.Thread, error)
+	// Whether a turn stopped by the agent's usage limit goes on by itself once the limit resets (resume_at), at
+	// every level: a thread's setting overrides its project's, which overrides the host's. Off until someone sets
+	// it. Anyone on the host may see it.
+	GetAutoResume(context.Context, *v1.GetAutoResumeRequest) (*v1.AutoResumes, error)
+	// Sets or clears one level: the host's needs host-settings, a project's needs projects, a thread's its seat.
+	// Turning it off calls off the resumes planned where it no longer holds.
+	SetAutoResume(context.Context, *v1.SetAutoResumeRequest) (*v1.AutoResumes, error)
 	// Answers a permission request.
 	Respond(context.Context, *v1.RespondRequest) (*v1.RespondResponse, error)
 	// Restarts the thread's process in the other mode, resuming the same native session.
@@ -722,6 +760,15 @@ type ThreadServiceHandler interface {
 	SendQueuedNow(context.Context, *v1.SendQueuedNowRequest) (*v1.Thread, error)
 	// Lets a paused queue run again.
 	ResumeQueue(context.Context, *v1.ResumeQueueRequest) (*v1.Thread, error)
+	// Calls off the resume planned after a usage limit (Thread.resume_at). The queue stays paused.
+	CancelResume(context.Context, *v1.CancelResumeRequest) (*v1.Thread, error)
+	// Whether a turn stopped by the agent's usage limit goes on by itself once the limit resets (resume_at), at
+	// every level: a thread's setting overrides its project's, which overrides the host's. Off until someone sets
+	// it. Anyone on the host may see it.
+	GetAutoResume(context.Context, *v1.GetAutoResumeRequest) (*v1.AutoResumes, error)
+	// Sets or clears one level: the host's needs host-settings, a project's needs projects, a thread's its seat.
+	// Turning it off calls off the resumes planned where it no longer holds.
+	SetAutoResume(context.Context, *v1.SetAutoResumeRequest) (*v1.AutoResumes, error)
 	// Answers a permission request.
 	Respond(context.Context, *v1.RespondRequest) (*v1.RespondResponse, error)
 	// Restarts the thread's process in the other mode, resuming the same native session.
@@ -809,6 +856,9 @@ func RegisterThreadServiceHandler(server *connect.Server, svc ThreadServiceHandl
 		connect.Method{Spec: threadServiceMoveQueuedSpec(), Handler: adapter.moveQueued},
 		connect.Method{Spec: threadServiceSendQueuedNowSpec(), Handler: adapter.sendQueuedNow},
 		connect.Method{Spec: threadServiceResumeQueueSpec(), Handler: adapter.resumeQueue},
+		connect.Method{Spec: threadServiceCancelResumeSpec(), Handler: adapter.cancelResume},
+		connect.Method{Spec: threadServiceGetAutoResumeSpec(), Handler: adapter.getAutoResume},
+		connect.Method{Spec: threadServiceSetAutoResumeSpec(), Handler: adapter.setAutoResume},
 		connect.Method{Spec: threadServiceRespondSpec(), Handler: adapter.respond},
 		connect.Method{Spec: threadServiceSetModeSpec(), Handler: adapter.setMode},
 		connect.Method{Spec: threadServiceRawSpec(), Handler: adapter.raw},
@@ -962,6 +1012,18 @@ func (UnimplementedThreadServiceHandler) SendQueuedNow(context.Context, *v1.Send
 
 func (UnimplementedThreadServiceHandler) ResumeQueue(context.Context, *v1.ResumeQueueRequest) (*v1.Thread, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.ResumeQueue is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) CancelResume(context.Context, *v1.CancelResumeRequest) (*v1.Thread, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.CancelResume is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) GetAutoResume(context.Context, *v1.GetAutoResumeRequest) (*v1.AutoResumes, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.GetAutoResume is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) SetAutoResume(context.Context, *v1.SetAutoResumeRequest) (*v1.AutoResumes, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.SetAutoResume is not implemented")
 }
 
 func (UnimplementedThreadServiceHandler) Respond(context.Context, *v1.RespondRequest) (*v1.RespondResponse, error) {
@@ -1171,6 +1233,30 @@ func (c *threadServiceClient) SendQueuedNow(ctx context.Context, req *v1.SendQue
 func (c *threadServiceClient) ResumeQueue(ctx context.Context, req *v1.ResumeQueueRequest) (*v1.Thread, error) {
 	var res v1.Thread
 	if err := c.client.CallUnary(ctx, threadServiceResumeQueueSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) CancelResume(ctx context.Context, req *v1.CancelResumeRequest) (*v1.Thread, error) {
+	var res v1.Thread
+	if err := c.client.CallUnary(ctx, threadServiceCancelResumeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) GetAutoResume(ctx context.Context, req *v1.GetAutoResumeRequest) (*v1.AutoResumes, error) {
+	var res v1.AutoResumes
+	if err := c.client.CallUnary(ctx, threadServiceGetAutoResumeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) SetAutoResume(ctx context.Context, req *v1.SetAutoResumeRequest) (*v1.AutoResumes, error) {
+	var res v1.AutoResumes
+	if err := c.client.CallUnary(ctx, threadServiceSetAutoResumeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1520,6 +1606,42 @@ func (h threadServiceHandler) resumeQueue(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.ResumeQueue(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) cancelResume(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CancelResumeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CancelResume(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) getAutoResume(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAutoResumeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetAutoResume(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) setAutoResume(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetAutoResumeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetAutoResume(ctx, &req)
 	if err != nil {
 		return err
 	}

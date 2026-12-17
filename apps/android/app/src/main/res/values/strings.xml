@@ -1441,4 +1441,8 @@
     <string name="reach_messaged_on">Your agent sent a message to %1$s on %2$s</string>
     <string name="in_owner_window">In a window on the driver\'s screen</string>
     <string name="open_in_new_window">Open in new window</string>
+    <string name="auto_resume_title">Continue after usage limit</string>
+    <string name="auto_resume_detail">When the agent\'s usage limit stops a turn, the thread sends “continue” by itself once the limit resets.</string>
+    <string name="auto_resume_follow_host">Follow the host\'s</string>
+    <string name="continues_at">Continues at %1$s</string>
 </resources>

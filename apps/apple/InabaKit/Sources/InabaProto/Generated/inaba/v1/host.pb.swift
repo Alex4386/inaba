@@ -435,6 +435,19 @@ public struct Inaba_V1_Thread: @unchecked Sendable {
   /// Clears the value of `forkFrom`. Subsequent reads from it will return its default value.
   public mutating func clearForkFrom() {_uniqueStorage()._forkFrom = nil}
 
+  /// When the host sends "continue" in the thread by itself: its last turn stopped on the agent's usage limit,
+  /// auto-resume is on for it (GetAutoResume), and this is when the limit said it resets, plus a minute. Its
+  /// queue is paused until then. Cleared when that message is sent, when anyone sends, starts, stops or rewinds
+  /// a turn, when auto-resume is turned off for it, or by CancelResume. Unset: nothing is planned.
+  public var resumeAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _storage._resumeAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._resumeAt = newValue}
+  }
+  /// Returns true if `resumeAt` has been explicitly set.
+  public var hasResumeAt: Bool {return _storage._resumeAt != nil}
+  /// Clears the value of `resumeAt`. Subsequent reads from it will return its default value.
+  public mutating func clearResumeAt() {_uniqueStorage()._resumeAt = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1197,7 +1210,8 @@ public struct Inaba_V1_Event: @unchecked Sendable {
 }
 
 /// Messages were added to the thread's queue, taken out, edited, moved, or it was paused or let go again,
-/// from anywhere: a client reads the thread again for it, as the queue is not in the event.
+/// or the resume planned after a usage limit (resume_at) was called off, from anywhere: a client reads the
+/// thread again for it, as neither is in the event.
 public struct Inaba_V1_QueueChanged: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -2787,6 +2801,75 @@ public struct Inaba_V1_ResumeQueueRequest: Sendable {
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+}
+
+public struct Inaba_V1_CancelResumeRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var threadID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_GetAutoResumeRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// Auto-resume after a usage limit, as each level sets it. A project or thread left out follows the level below.
+public struct Inaba_V1_AutoResumes: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The host's own, for threads with nothing narrower; false until set.
+  public var host: Bool = false
+
+  /// By project id.
+  public var projects: Dictionary<String,Bool> = [:]
+
+  /// By thread id.
+  public var threads: Dictionary<String,Bool> = [:]
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_SetAutoResumeRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// At most one of these: neither sets the host's own.
+  public var projectID: String = String()
+
+  public var threadID: String = String()
+
+  /// Unset clears a project's or thread's level, so it follows the one below again; the host's turns off.
+  public var on: Bool {
+    get {return _on ?? false}
+    set {_on = newValue}
+  }
+  /// Returns true if `on` has been explicitly set.
+  public var hasOn: Bool {return self._on != nil}
+  /// Clears the value of `on`. Subsequent reads from it will return its default value.
+  public mutating func clearOn() {self._on = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _on: Bool? = nil
 }
 
 public struct Inaba_V1_InterruptRequest: Sendable {
@@ -5825,7 +5908,7 @@ extension Inaba_V1_Provider: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
 
 extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Thread"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}provider\0\u{1}cwd\0\u{1}title\0\u{1}mode\0\u{1}status\0\u{3}native_session_id\0\u{3}last_seq\0\u{3}created_at\0\u{3}project_id\0\u{3}updated_at\0\u{1}activity\0\u{1}queue\0\u{3}queue_paused\0\u{1}options\0\u{1}worktree\0\u{1}commands\0\u{1}usage\0\u{1}rewound\0\u{2}\u{2}labels\0\u{1}layout\0\u{1}named\0\u{3}handoff_from\0\u{3}last_turn_failed\0\u{3}activity_seq\0\u{3}background_agents\0\u{1}language\0\u{3}resume_command\0\u{3}waiting_for\0\u{3}background_agents_total\0\u{3}background_tasks\0\u{1}phase\0\u{3}phase_since\0\u{3}fork_from\0\u{c}\u{14}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}provider\0\u{1}cwd\0\u{1}title\0\u{1}mode\0\u{1}status\0\u{3}native_session_id\0\u{3}last_seq\0\u{3}created_at\0\u{3}project_id\0\u{3}updated_at\0\u{1}activity\0\u{1}queue\0\u{3}queue_paused\0\u{1}options\0\u{1}worktree\0\u{1}commands\0\u{1}usage\0\u{1}rewound\0\u{2}\u{2}labels\0\u{1}layout\0\u{1}named\0\u{3}handoff_from\0\u{3}last_turn_failed\0\u{3}activity_seq\0\u{3}background_agents\0\u{1}language\0\u{3}resume_command\0\u{3}waiting_for\0\u{3}background_agents_total\0\u{3}background_tasks\0\u{1}phase\0\u{3}phase_since\0\u{3}fork_from\0\u{3}resume_at\0\u{c}\u{14}\u{1}")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -5862,6 +5945,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     var _phase: String = String()
     var _phaseSince: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
     var _forkFrom: Inaba_V1_SessionCursor? = nil
+    var _resumeAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -5906,6 +5990,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       _phase = source._phase
       _phaseSince = source._phaseSince
       _forkFrom = source._forkFrom
+      _resumeAt = source._resumeAt
     }
   }
 
@@ -5958,6 +6043,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
         case 33: try { try decoder.decodeSingularStringField(value: &_storage._phase) }()
         case 34: try { try decoder.decodeSingularMessageField(value: &_storage._phaseSince) }()
         case 35: try { try decoder.decodeSingularMessageField(value: &_storage._forkFrom) }()
+        case 36: try { try decoder.decodeSingularMessageField(value: &_storage._resumeAt) }()
         default: break
         }
       }
@@ -6072,6 +6158,9 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       try { if let v = _storage._forkFrom {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 35)
       } }()
+      try { if let v = _storage._resumeAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 36)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -6115,6 +6204,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
         if _storage._phase != rhs_storage._phase {return false}
         if _storage._phaseSince != rhs_storage._phaseSince {return false}
         if _storage._forkFrom != rhs_storage._forkFrom {return false}
+        if _storage._resumeAt != rhs_storage._resumeAt {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -10173,6 +10263,139 @@ extension Inaba_V1_ResumeQueueRequest: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
   public static func ==(lhs: Inaba_V1_ResumeQueueRequest, rhs: Inaba_V1_ResumeQueueRequest) -> Bool {
     if lhs.threadID != rhs.threadID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_CancelResumeRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CancelResumeRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_CancelResumeRequest, rhs: Inaba_V1_CancelResumeRequest) -> Bool {
+    if lhs.threadID != rhs.threadID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_GetAutoResumeRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetAutoResumeRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_GetAutoResumeRequest, rhs: Inaba_V1_GetAutoResumeRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_AutoResumes: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AutoResumes"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}host\0\u{1}projects\0\u{1}threads\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.host) }()
+      case 2: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufBool>.self, value: &self.projects) }()
+      case 3: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufBool>.self, value: &self.threads) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.host != false {
+      try visitor.visitSingularBoolField(value: self.host, fieldNumber: 1)
+    }
+    if !self.projects.isEmpty {
+      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufBool>.self, value: self.projects, fieldNumber: 2)
+    }
+    if !self.threads.isEmpty {
+      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufBool>.self, value: self.threads, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_AutoResumes, rhs: Inaba_V1_AutoResumes) -> Bool {
+    if lhs.host != rhs.host {return false}
+    if lhs.projects != rhs.projects {return false}
+    if lhs.threads != rhs.threads {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_SetAutoResumeRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetAutoResumeRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}thread_id\0\u{1}on\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self._on) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 1)
+    }
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 2)
+    }
+    try { if let v = self._on {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 3)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_SetAutoResumeRequest, rhs: Inaba_V1_SetAutoResumeRequest) -> Bool {
+    if lhs.projectID != rhs.projectID {return false}
+    if lhs.threadID != rhs.threadID {return false}
+    if lhs._on != rhs._on {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

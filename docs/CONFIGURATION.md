@@ -254,6 +254,15 @@ who can run a thread at that level, and any agent running there, uses that acces
 asked of the person in the thread first, unless you turn on auto mode; reading other threads is not asked. This needs
 the server and the hosts at this version or later.
 
+## Going on after a usage limit
+
+When an agent's usage limit stops a turn (Claude Code's "You've hit your 5-hour limit · resets 3:30pm"), the host
+can send "continue" in the thread by itself once the limit resets. Turn on **Continue after usage limit** under a
+host's **Settings → Projects** (Host Settings in Inaba Yoke), in a project's settings, or in a thread's settings; it is off until you do, and a
+thread's choice overrides its project's, which overrides the host's. While it waits, the thread says when it goes
+on, with a Cancel, and what was queued waits with it. Sending anything, stopping or rewinding calls it off, and an archived
+thread does not go on.
+
 ## MCP clients
 
 Other AI agents, such as Claude Code or Cursor, can use inaba as you through its MCP endpoint, `/mcp` on the

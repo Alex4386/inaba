@@ -345,18 +345,37 @@ struct RunningAgentsSection: View {
 
 /// What runs in the background now, counted by kind from what the host lists, above the composer: it opens the
 /// thread's info, where the running agents panel lists them; gone once nothing runs. A compaction under way is said
-/// beside it, not in the conversation (the host leaves it out of the blocks until it ends).
+/// beside it, not in the conversation (the host leaves it out of the blocks until it ends), and when the thread goes on
+/// by itself after the agent's usage limit, which the driver may call off.
 struct BackgroundTasksChip: View {
     @Environment(Conversation.self) private var conversation
     @Environment(\.openPanel) private var openPanel
+    @Environment(\.watching) private var watching
 
     var body: some View {
         let tasks = conversation.backgroundTasks
         // A host that says no kind lists commands (the panel shows them so too).
         let kinds = tasks.map { $0.kind == .unspecified ? .command : $0.kind }
         let compacting = conversation.log.items.contains { if case .compaction(let c) = $0 { c.status == "in_progress" } else { false } }
-        if compacting || !kinds.isEmpty {
+        let resume = conversation.thread.hasResumeAt ? conversation.thread.resumeAt.date : nil
+        if compacting || !kinds.isEmpty || resume != nil {
             HStack(spacing: 12) {
+                if let resume {
+                    HStack(spacing: 6) {
+                        // Today's time, or a day's.
+                        Label("Continues at \(Calendar.current.isDateInToday(resume) ? resume.formatted(date: .omitted, time: .shortened) : resume.formatted(.dateTime.month(.abbreviated).day().hour().minute()))", systemImage: "clock")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        // Calling it off is the driver's, as the host holds it to the seat.
+                        if !watching {
+                            Button("Cancel") {
+                                Task { await conversation.run { var r = Inaba_V1_CancelResumeRequest(); r.threadID = conversation.id; _ = try await conversation.service.cancelResume(request: r).value() } }
+                            }
+                            .glassButton()
+                            .controlSize(.small)
+                        }
+                    }
+                }
                 if compacting {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small)

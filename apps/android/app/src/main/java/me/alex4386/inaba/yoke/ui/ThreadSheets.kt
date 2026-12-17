@@ -172,7 +172,8 @@ internal fun ThreadInfoSheet(vm: Conversation, thread: Host.Thread, onChanges: (
 }
 
 /**
- * A thread's own settings and what it runs on: the language its agent talks in, and the agent session it goes on with,
+ * A thread's own settings and what it runs on: the language its agent talks in, whether it goes on after a usage limit,
+ * and the agent session it goes on with,
  * with the command that takes it up at a terminal on the host (ThreadSettingsView).
  */
 @Composable
@@ -195,6 +196,8 @@ internal fun ThreadSettingsSheet(vm: Conversation, thread: Host.Thread, onDismis
             stringResource(R.string.language), thread.language, picks, ListItemDefaults.segmentedShapes(0, 1), enabled = !thread.isWorking && !vm.watching,
         ) { tag -> if (tag != thread.language) vm.update { setLanguage(tag) } }
         Footer(stringResource(if (thread.isWorking) R.string.language_wait else R.string.language_detail))
+        // Held to the seat, as any change to the thread; the server checks it too.
+        AutoResumeRow(vm.inaba, vm.hostId, threadId = thread.id, enabled = !vm.watching)
         Header(stringResource(R.string.session))
         Group(buildList<SheetRow> {
             add { shapes ->

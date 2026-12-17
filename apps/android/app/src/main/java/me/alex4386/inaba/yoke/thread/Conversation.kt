@@ -997,6 +997,9 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
 
     fun resumeQueue() = act { take(threads.resumeQueue(Host.ResumeQueueRequest.newBuilder().setThreadId(threadId).build()).getOrThrow()) }
 
+    /** Calls off the "continue" the host planned for once the agent's usage limit resets; the queue stays paused. */
+    fun cancelResume() = act { take(threads.cancelResume(Host.CancelResumeRequest.newBuilder().setThreadId(threadId).build()).getOrThrow()) }
+
     /** Moves the thread to its terminal, or back to the chat; to the terminal again starts an exited one over. */
     fun setMode(mode: Host.ThreadMode) {
         if (switching) return

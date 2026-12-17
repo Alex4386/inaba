@@ -44,6 +44,10 @@ service that runs strangers' code. Everything below follows from that.
   person who installed one meant to trust it. Nothing is pinned.
 - The browser module is on by default, and keeps sites' sign-ins between restarts, so the agent
   works in a real, signed-in browser.
+- Auto-resume after a usage limit sends "continue" in a thread with nobody there, as the person whose turn met the
+  limit (their permissions with it; none after a host restart, as for any message queued then). It is off unless the
+  thread, its project or the host turns it on; a thread's level is its seat's to change, a project's needs projects,
+  the host's host-settings.
 - Once the devices module is on, agents may use the devices until the owner turns that off.
 - On Windows, inaba-desktop-helper is a service run as SYSTEM whose agent serves the console's desktop to the host
   (the desktop module's Secure screens and administrator windows). The host stays unprivileged; the helper is a

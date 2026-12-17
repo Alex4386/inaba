@@ -2,6 +2,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { CopyIcon, InfoIcon, NetworkIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { HostLink } from "@/api";
+import { AutoResume } from "@/components/auto-resume";
 import { Picker } from "@/components/picker";
 import { Card, Row, SectionDialog } from "@/components/section-dialog";
 import { Button } from "@/components/ui/button";
@@ -96,6 +97,7 @@ export function ThreadSettingsDialog({
                 ]}
               />
             </Row>
+            <AutoResume hostId={link.hostId} level={{ threadId: thread.id }} disabled={!driving} />
           </Card>
         ) : current === "reach" ? (
           // Held to the seat, as any change to the thread; the server checks it too.

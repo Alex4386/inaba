@@ -174,6 +174,10 @@ type thread struct {
 	fromModules func(*inabav1.Thread) ([]provider.MCPServer, string)
 	// env is the environment modules give the thread's processes, its agent sessions and CLI.
 	env func(*inabav1.Thread) []string
+	// autoResume is whether a turn of the thread its agent's usage limit stopped goes on by itself (Host.autoResumes).
+	autoResume func(*inabav1.Thread) bool
+	// resumeTimer fires the resume planned at meta.resume_at; under mu.
+	resumeTimer *time.Timer
 	// copying is set while a fork copies events in: history, not news.
 	copying bool
 	// background is how many of each background workflow's agents run, and it has in all, by the tool
@@ -307,6 +311,7 @@ func (t *thread) emit(e *inabav1.Event) {
 		if t.meta.Title == "" {
 			t.meta.Title = threadlog.TitleFrom(p.UserMessage.Text)
 		}
+		t.clearResume()
 	case *inabav1.Event_ToolCall:
 		if p.ToolCall.Title != "" {
 			t.meta.Activity = p.ToolCall.Title
@@ -335,17 +340,20 @@ func (t *thread) emit(e *inabav1.Event) {
 		t.meta.Status = inabav1.ThreadStatus_THREAD_STATUS_RUNNING
 		t.meta.Activity = ""
 		t.meta.LastTurnFailed = false
+		t.clearResume()
 	case *inabav1.Event_TurnEnded:
 		t.inTurn = false
 		t.meta.Status = inabav1.ThreadStatus_THREAD_STATUS_IDLE
 		t.meta.Activity = ""
 		t.meta.LastTurnFailed = p.TurnEnded.Error != ""
+		t.planResume(p.TurnEnded.Error, e.Time.AsTime())
 	case *inabav1.Event_ModeChanged:
 		t.meta.Mode = p.ModeChanged.Mode
 	case *inabav1.Event_Rewound:
 		t.meta.Rewound = true
 		// The failed turn, if any, was taken back with the rest.
 		t.meta.LastTurnFailed = false
+		t.clearResume()
 	}
 	t.setPhase(e)
 	if t.bus != nil {
@@ -875,6 +883,7 @@ func (h *Host) CreateThread(ctx context.Context, req *inabav1.CreateThreadReques
 		bus:         h.bus,
 		fromModules: h.sessionExtras,
 		env:         h.threadEnv,
+		autoResume:  h.autoResumes,
 		changed:     make(chan struct{}),
 		// Taking up a session from elsewhere brings its conversation in as it opens.
 		importing: req.NativeSessionId != "",
@@ -1187,10 +1196,12 @@ func (h *Host) DeleteThread(ctx context.Context, req *inabav1.DeleteThreadReques
 	// Closed first: what the dying turn still says would otherwise be saved after the delete, bringing the thread back.
 	t.mu.Lock()
 	t.closed = true
+	t.clearResume()
 	t.mu.Unlock()
 	t.closeSession()
 	t.closeTerminal()
 	t.save.delete(req.ThreadId)
+	_ = h.dropSetting(autoResumeKey + ":t:" + req.ThreadId)
 	h.bus.gone(req.ThreadId)
 	dropCheckpoints(ctx, t.snapshot().Cwd, req.ThreadId)
 	h.removeWorktree(ctx, t.snapshot())
@@ -1456,8 +1467,9 @@ func (h *Host) Interrupt(ctx context.Context, req *inabav1.InterruptRequest) (*i
 	if err != nil {
 		return nil, err
 	}
-	// The user stopped the work, so what was lined up behind it waits for them too.
+	// The user stopped the work, so what was lined up behind it waits for them too, and so does a resume planned.
 	t.pauseQueue()
+	t.cancelResume()
 	if req.Force || req.Background {
 		// Ending the process ends the turn: its Prompt call fails, which closes the turn in the log. Nothing
 		// short of it stops every background command, subagent and workflow, on every agent; the session

@@ -152,7 +152,7 @@ func (h *Host) OpenData(path string) error {
 		if err := db.Where("thread_id = ?", meta.Id).Order("seq").Find(&saved).Error; err != nil {
 			return err
 		}
-		t := &thread{prov: prov, save: h.save, learned: h.learn(meta.Provider), show: func(o []*inabav1.SessionOption) []*inabav1.SessionOption { return h.shown(meta.Provider, o) }, bus: h.bus, fromModules: h.sessionExtras, env: h.threadEnv, meta: meta, changed: make(chan struct{})}
+		t := &thread{prov: prov, save: h.save, learned: h.learn(meta.Provider), show: func(o []*inabav1.SessionOption) []*inabav1.SessionOption { return h.shown(meta.Provider, o) }, bus: h.bus, fromModules: h.sessionExtras, env: h.threadEnv, autoResume: h.autoResumes, meta: meta, changed: make(chan struct{})}
 		for _, s := range saved {
 			e := &inabav1.Event{}
 			if err := proto.Unmarshal(s.Data, e); err != nil {
@@ -251,7 +251,8 @@ func resumable(meta *inabav1.Thread, events []*inabav1.Event) bool {
 }
 
 // ResumeTurns starts the turns OpenData lined up to resume, each in the background, as
-// agents can take minutes to start. Call it once the host can start agents, with the
+// agents can take minutes to start, and sets again the resumes planned after a usage limit,
+// one whose time has passed going now. Call it once the host can start agents, with the
 // modules that give them their tools running.
 func (h *Host) ResumeTurns() {
 	h.mu.Lock()
@@ -261,9 +262,15 @@ func (h *Host) ResumeTurns() {
 		go func() {
 			t.op.Lock()
 			defer t.op.Unlock()
-			if !t.deleted {
-				t.runNext()
+			if t.deleted {
+				return
 			}
+			t.mu.Lock()
+			if t.meta.ResumeAt != nil {
+				t.armResume()
+			}
+			t.mu.Unlock()
+			t.runNext()
 		}()
 	}
 }

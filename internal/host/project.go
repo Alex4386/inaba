@@ -335,6 +335,7 @@ func (h *Host) DeleteProject(ctx context.Context, req *inabav1.DeleteProjectRequ
 	if !found {
 		return nil, connect.NewError(connect.CodeNotFound, "no project "+req.ProjectId)
 	}
+	_ = h.dropSetting(autoResumeKey + ":p:" + req.ProjectId)
 	return &inabav1.DeleteProjectResponse{}, nil
 }
 

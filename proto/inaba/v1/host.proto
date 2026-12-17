@@ -135,6 +135,11 @@ message Thread {
   // rewind or a fork of the thread, used and cleared when that session opens. Unset: a session starts
   // as it would otherwise.
   SessionCursor fork_from = 35;
+  // When the host sends "continue" in the thread by itself: its last turn stopped on the agent's usage limit,
+  // auto-resume is on for it (GetAutoResume), and this is when the limit said it resets, plus a minute. Its
+  // queue is paused until then. Cleared when that message is sent, when anyone sends, starts, stops or rewinds
+  // a turn, when auto-resume is turned off for it, or by CancelResume. Unset: nothing is planned.
+  google.protobuf.Timestamp resume_at = 36;
 }
 
 // A point in an agent's session a new session can be forked from (ACP v2 session cursors).
@@ -362,7 +367,8 @@ message Event {
 }
 
 // Messages were added to the thread's queue, taken out, edited, moved, or it was paused or let go again,
-// from anywhere: a client reads the thread again for it, as the queue is not in the event.
+// or the resume planned after a usage limit (resume_at) was called off, from anywhere: a client reads the
+// thread again for it, as neither is in the event.
 message QueueChanged {}
 
 // The agent compacting its context: it replaces the conversation so far with a summary, by itself
@@ -789,6 +795,24 @@ service ThreadService {
   rpc ResumeQueue(ResumeQueueRequest) returns (Thread) {
     option (google.api.http) = {post: "/v1/threads/{thread_id}/queue/resume"};
   }
+  // Calls off the resume planned after a usage limit (Thread.resume_at). The queue stays paused.
+  rpc CancelResume(CancelResumeRequest) returns (Thread) {
+    option (google.api.http) = {delete: "/v1/threads/{thread_id}/resume-at"};
+  }
+  // Whether a turn stopped by the agent's usage limit goes on by itself once the limit resets (resume_at), at
+  // every level: a thread's setting overrides its project's, which overrides the host's. Off until someone sets
+  // it. Anyone on the host may see it.
+  rpc GetAutoResume(GetAutoResumeRequest) returns (AutoResumes) {
+    option (google.api.http) = {get: "/v1/auto-resume"};
+  }
+  // Sets or clears one level: the host's needs host-settings, a project's needs projects, a thread's its seat.
+  // Turning it off calls off the resumes planned where it no longer holds.
+  rpc SetAutoResume(SetAutoResumeRequest) returns (AutoResumes) {
+    option (google.api.http) = {
+      put: "/v1/auto-resume"
+      body: "*"
+    };
+  }
   // Answers a permission request.
   rpc Respond(RespondRequest) returns (RespondResponse) {
     option (google.api.http) = {
@@ -1166,6 +1190,30 @@ message SendQueuedNowRequest {
 
 message ResumeQueueRequest {
   string thread_id = 1;
+}
+
+message CancelResumeRequest {
+  string thread_id = 1;
+}
+
+message GetAutoResumeRequest {}
+
+// Auto-resume after a usage limit, as each level sets it. A project or thread left out follows the level below.
+message AutoResumes {
+  // The host's own, for threads with nothing narrower; false until set.
+  bool host = 1;
+  // By project id.
+  map<string, bool> projects = 2;
+  // By thread id.
+  map<string, bool> threads = 3;
+}
+
+message SetAutoResumeRequest {
+  // At most one of these: neither sets the host's own.
+  string project_id = 1;
+  string thread_id = 2;
+  // Unset clears a project's or thread's level, so it follows the one below again; the host's turns off.
+  optional bool on = 3;
 }
 
 message InterruptRequest {

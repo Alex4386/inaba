@@ -1,6 +1,7 @@
 package me.alex4386.inaba.yoke.ui
 
 import android.content.res.Configuration
+import android.text.format.DateUtils
 import android.icu.text.CompactDecimalFormat
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.delay
@@ -120,6 +122,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -133,6 +136,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.google.protobuf.Timestamp
 import inaba.v1.Host
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -155,6 +159,23 @@ import me.alex4386.inaba.yoke.thread.shownName
 
 // The message box of an open thread: Inaba Yoke's Threads/Conversation/Composer.swift (Composer, UsageMeter),
 // Options.swift (OptionsButton, OptionsSheet) and Queue.swift (QueueSection, QueueEditSheet).
+
+/**
+ * When the host sends "continue" by itself, the agent's usage limit having reset: today's time, or a day's, with Cancel
+ * for the driver, as the host holds it to the seat (the web's status pill).
+ */
+@Composable
+private fun ResumePlan(vm: Conversation, at: Timestamp) {
+    val context = LocalContext.current
+    val ms = ThreadLog.ms(at)
+    val day = if (DateUtils.isToday(ms)) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
+    val time = DateUtils.formatDateTime(context, ms, DateUtils.FORMAT_SHOW_TIME or day)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(Icons.Outlined.Schedule, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.continues_at, time), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!vm.watching) TextButton(onClick = { vm.cancelResume() }) { Text(stringResource(R.string.cancel)) }
+    }
+}
 
 /**
  * The queue, what the agent suggests saying next, the model and usage, then the box to write in with Stop and Send
@@ -184,8 +205,9 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
         // A compaction under way is said here, beside the background work, not in the conversation (threadlog.Blocks).
         val compacting = vm.log.items.any { it.hasCompaction() && it.compaction.status == "in_progress" }
         val chip = running.isNotEmpty() && onRunning != null
-        if (compacting || chip) {
+        if (compacting || chip || steady.hasResumeAt()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (steady.hasResumeAt()) ResumePlan(vm, steady.resumeAt)
                 if (compacting) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)

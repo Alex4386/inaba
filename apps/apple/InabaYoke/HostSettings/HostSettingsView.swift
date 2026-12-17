@@ -1,7 +1,8 @@
 import InabaAPI
 import SwiftUI
 
-/// One host's settings: about, usage, sharing, agents, modules, automations, archiving quiet threads, and removing it.
+/// One host's settings: about, usage, sharing, agents, modules, automations, archiving quiet threads, going on after a
+/// usage limit, and removing it.
 /// Pushed in a stack, or shown in SheetStack; onChanged tells the hosts list its name or look changed.
 struct HostSettingsView: View {
     /// The host as the caller last read it; `host` is this screen's copy, which About edits.
@@ -71,6 +72,9 @@ struct HostSettingsView: View {
                 } footer: {
                     Text("Threads nothing happened in for this long are archived by themselves, except pinned or working ones. Archiving can be undone.")
                 }
+            }
+            if host.online {
+                AutoResumeSection(host: host, disabled: !host.may(.hostSettings))
             }
             if host.online, host.may(.hostSettings), let cloneFolder {
                 Section {

@@ -249,6 +249,10 @@ internal fun HostSettingsScreen(inaba: Inaba, vm: HostWorkspace, openAt: String?
                     }
                     item { Footer(stringResource(R.string.archive_quiet_detail)) }
                 }
+                if (host.online) {
+                    gap()
+                    item { AutoResumeRow(inaba, host.id, enabled = mayChange) }
+                }
                 val saved = cloneFolder
                 if (host.online && saved != null) {
                     gap()

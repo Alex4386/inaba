@@ -36,6 +36,15 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   ends it all by ending the agent's process, and `StopBackground` stops one through the agent itself in v2
   (`provider.TaskStopper`: `session/cancel` of a child, `terminal/cancel`, `tool_call/cancel`), or in v1 by asking the
   agent to (a `UserMessage.stop_task` turn).
+  Auto-resume after a usage limit (`internal/host/autoresume.go`): a turn that ends in the agent's usage limit (in ACP
+  v1 the error's JSON, `data.errorKind` `rate_limit`, a `rejected` `data.rateLimit.resetsAt`; else Claude Code's text
+  "· resets 3:30pm (Asia/Seoul)" in v1's message or v2's error) sets `Thread.resume_at` to the reset plus a minute,
+  where the setting resolves on (rows of `host_settings`: `auto_resume`, `auto_resume:p:<project>`,
+  `auto_resume:t:<thread>`; `GetAutoResume`/`SetAutoResume`), and pauses the queue. A timer then queues "continue"
+  at its head and lets the queue go, as its sender would have (`resumeAfterLimit`); a thread not idle then is tried
+  again a minute later. Any message, turn start, interrupt, rewind, `CancelResume`, the setting turned off or the
+  thread deleted clears it; one due in an archived thread, or where the setting no longer holds, is dropped, and
+  auto-archiving leaves a thread with one. It is kept in the thread's meta, and `ResumeTurns` arms it again after a restart.
   Background agents (a workflow's agents, a subagent) are read on request, never from `_meta`: one Go interface,
   `provider.AgentReader` (`AgentGroups`, `AgentSteps`) on an open Session, and `provider.AgentRecords` on a Provider
   for a closed one, behind the host's `ListAgentGroups`/`WatchAgentGroups` and `GetWorkflowAgent`/`WatchWorkflowAgent`

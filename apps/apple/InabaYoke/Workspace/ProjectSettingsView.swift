@@ -56,6 +56,7 @@ struct ProjectSettingsView: View {
             } footer: {
                 Text("Pinned projects come first in the threads list, for everyone. Archived ones are left out of it; All Projects still lists them.")
             }
+            AutoResumeSection(host: host, projectID: project.id)
             Section {
                 LabeledContent("Folder") {
                     Text(verbatim: project.cwd).font(.callout.monospaced()).textSelection(.enabled).environment(\.layoutDirection, .leftToRight)

@@ -30,6 +30,7 @@ import {
   CircleAlertIcon,
   CircleHelpIcon,
   CircleStopIcon,
+  ClockIcon,
   CopyIcon,
   FilePenLineIcon,
   FileTextIcon,
@@ -2096,7 +2097,7 @@ function Chat({
   /** The titles of tool calls the agent makes as they come, not those of the conversation as it opens. */
   onTools?: (titles: string[]) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const threadId = thread.id;
   const names = useMemo(() => Object.fromEntries(providers.map((p) => [p.id, p.displayName || p.id])), [providers]);
   // The message the user asked to rewind to, while they confirm it.
@@ -2555,6 +2556,11 @@ function Chat({
   const failed = threadFailed(thread);
   const asking = thread.status === ThreadStatus.WAITING;
   const stateShown = thread.status === ThreadStatus.RUNNING || asking || failed;
+  // When the host sends "continue" by itself, the agent's usage limit having reset: today's time, or a day's.
+  const resumeAt = thread.resumeAt && new Date(timestampMs(thread.resumeAt));
+  const resumeTime =
+    resumeAt &&
+    resumeAt.toLocaleString(locale, resumeAt.toDateString() === new Date().toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const scroller = useRef<HTMLDivElement>(null);
 
   return (
@@ -2731,13 +2737,26 @@ function Chat({
         </fieldset>
         {/* The thread's status, floating over the conversation's foot and taking no room of its own (the thread has no
             header to say it): what the turn is doing or that it failed, a compaction under way (not a line in the
-            conversation, threadlog.Blocks), and the background work, which opens the agents. */}
-        {(stateShown || compacting || (background.length > 0 && onBackground)) && (
+            conversation, threadlog.Blocks), when it goes on by itself after a usage limit, and the background work, which
+            opens the agents. */}
+        {(stateShown || resumeTime || compacting || (background.length > 0 && onBackground)) && (
           <div className="bg-background/90 absolute bottom-full left-4 z-10 flex max-w-[calc(100%-2rem)] min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur" role="status">
             {stateShown && (
               <span className={cn("flex h-6 min-w-0 items-center gap-1 px-2 text-xs", failed ? "text-destructive" : "text-muted-foreground")}>
                 {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <Spinner aria-hidden className="shrink-0" />}
                 <span className="truncate">{threadState(thread, t)}</span>
+              </span>
+            )}
+            {resumeTime && (
+              <span className="text-muted-foreground flex h-6 min-w-0 items-center gap-1 pl-2 text-xs">
+                <ClockIcon className="size-3.5 shrink-0" />
+                <span className="truncate">{t("chat.continuesAt", { time: resumeTime })}</span>
+                {/* Calling it off is the driver's, as the host holds it to the seat. */}
+                {!locked && (
+                  <Button type="button" variant="ghost" size="xs" className="shrink-0 rounded-full" onClick={() => run(link.threads.cancelResume({ threadId }))}>
+                    {t("common.cancel")}
+                  </Button>
+                )}
               </span>
             )}
             {compacting && (

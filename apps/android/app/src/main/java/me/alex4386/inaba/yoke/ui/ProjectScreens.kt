@@ -655,6 +655,8 @@ internal fun ProjectSettingsScreen(store: Store, inaba: Inaba, workspace: HostWo
                 ))
                 item { Footer(stringResource(R.string.pin_archive_detail)) }
                 gap()
+                item { AutoResumeRow(inaba, workspace.hostId, projectId = project.id) }
+                gap()
                 group(listOf<Row>(
                     { shapes ->
                         SegmentedListItem(

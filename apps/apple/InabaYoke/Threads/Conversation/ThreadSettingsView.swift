@@ -3,8 +3,8 @@ import InabaUI
 import SwiftUI
 import UIKit
 
-/// A thread's own settings and what it runs on: the language its agent talks in, and the agent session it goes
-/// on with, with the command that takes it up at a terminal on the host.
+/// A thread's own settings and what it runs on: the language its agent talks in, whether it goes on after a usage
+/// limit, and the agent session it goes on with, with the command that takes it up at a terminal on the host.
 struct ThreadSettingsView: View {
     @Environment(Conversation.self) private var conversation
     @Environment(\.dismiss) private var dismiss
@@ -37,6 +37,7 @@ struct ThreadSettingsView: View {
                 } footer: {
                     Text(conversation.working ? "Wait for the turn to end, or stop it" : "The language its agent talks to you in. Changed between turns; the agent picks it up on the next one.")
                 }
+                AutoResumeSection(host: conversation.host, threadID: thread.id, disabled: watching)
                 Section("Session") {
                     LabeledContent("Agent") {
                         VStack(alignment: .trailing) {

@@ -372,6 +372,68 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/auto-resume:
+        get:
+            tags:
+                - ThreadService
+            description: |-
+                Whether a turn stopped by the agent's usage limit goes on by itself once the limit resets (resume_at), at
+                 every level: a thread's setting overrides its project's, which overrides the host's. Off until someone sets
+                 it. Anyone on the host may see it.
+            operationId: ThreadService_GetAutoResume
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AutoResumes'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+        put:
+            tags:
+                - ThreadService
+            description: |-
+                Sets or clears one level: the host's needs host-settings, a project's needs projects, a thread's its seat.
+                 Turning it off calls off the resumes planned where it no longer holds.
+            operationId: ThreadService_SetAutoResume
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetAutoResumeRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AutoResumes'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
     /v1/hosts/{host_id}/automations:
         get:
             tags:
@@ -6141,6 +6203,37 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/threads/{thread_id}/resume-at:
+        delete:
+            tags:
+                - ThreadService
+            description: Calls off the resume planned after a usage limit (Thread.resume_at). The queue stays paused.
+            operationId: ThreadService_CancelResume
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Thread'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/threads/{thread_id}/rewind:
         post:
             tags:
@@ -7503,6 +7596,23 @@ components:
                 redirect_url:
                     type: string
                     description: The client's redirect_uri with code (or error=access_denied), state and iss.
+        AutoResumes:
+            type: object
+            properties:
+                host:
+                    type: boolean
+                    description: The host's own, for threads with nothing narrower; false until set.
+                projects:
+                    type: object
+                    additionalProperties:
+                        type: boolean
+                    description: By project id.
+                threads:
+                    type: object
+                    additionalProperties:
+                        type: boolean
+                    description: By thread id.
+            description: Auto-resume after a usage limit, as each level sets it. A project or thread left out follows the level below.
         Automation:
             type: object
             properties:
@@ -10563,7 +10673,8 @@ components:
             properties: {}
             description: |-
                 Messages were added to the thread's queue, taken out, edited, moved, or it was paused or let go again,
-                 from anywhere: a client reads the thread again for it, as the queue is not in the event.
+                 or the resume planned after a usage limit (resume_at) was called off, from anywhere: a client reads the
+                 thread again for it, as neither is in the event.
         QueuedAttachmentsEdit:
             type: object
             properties:
@@ -11084,6 +11195,17 @@ components:
                     allOf:
                         - $ref: '#/components/schemas/AgentReach'
                     description: Unset clears the level, so it follows the one below again.
+        SetAutoResumeRequest:
+            type: object
+            properties:
+                project_id:
+                    type: string
+                    description: 'At most one of these: neither sets the host''s own.'
+                thread_id:
+                    type: string
+                on:
+                    type: boolean
+                    description: Unset clears a project's or thread's level, so it follows the one below again; the host's turns off.
         SetBrowserControlRequest:
             type: object
             properties:
@@ -11712,6 +11834,14 @@ components:
                         Where the thread's next agent session starts from, forked off the agent's session there: set by a
                          rewind or a fork of the thread, used and cleared when that session opens. Unset: a session starts
                          as it would otherwise.
+                resume_at:
+                    type: string
+                    description: |-
+                        When the host sends "continue" in the thread by itself: its last turn stopped on the agent's usage limit,
+                         auto-resume is on for it (GetAutoResume), and this is when the limit said it resets, plus a minute. Its
+                         queue is paused until then. Cleared when that message is sent, when anyone sends, starts, stops or rewinds
+                         a turn, when auto-resume is turned off for it, or by CancelResume. Unset: nothing is planned.
+                    format: date-time
         ThreadSeen:
             type: object
             properties:
