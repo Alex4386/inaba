@@ -115,8 +115,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Menu } from "@base-ui/react/menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TabsIcon } from "@/components/tabs-icon";
@@ -1099,19 +1098,16 @@ export function ThreadView({
                     <>
                 {isMobile && (
                   <>
-                    {/* The header's toggles, as buttons with only their icons, in a row. */}
-                    <DropdownMenuGroup className="flex gap-1 p-0.5">
-                      <Menu.CheckboxItem
-                        checked={info}
-                        onCheckedChange={(on) => setInfo(on)}
-                        render={<Button size="icon-sm" variant={info ? "secondary" : "ghost"} aria-label={t("thread.info")} title={t("thread.info")} />}
-                      >
+                    {/* The header's toggles, each named, checked while on. */}
+                    <DropdownMenuGroup>
+                      <DropdownMenuCheckboxItem checked={info} onCheckedChange={(on) => setInfo(on)}>
                         <InfoIcon />
-                      </Menu.CheckboxItem>
+                        {t("thread.info")}
+                      </DropdownMenuCheckboxItem>
                       {(["bottom", "right"] as const).map((dock) => {
                         const on = sheet && edges[dock];
                         return (
-                          <Menu.CheckboxItem
+                          <DropdownMenuCheckboxItem
                             key={dock}
                             checked={on}
                             disabled={!driving && !edges[dock]}
@@ -1120,10 +1116,10 @@ export function ThreadView({
                               if (!edges[dock]) edgeGroup(dock);
                               setSheet(true);
                             }}
-                            render={<Button size="icon-sm" variant={on ? "secondary" : "ghost"} aria-label={t(`dock.${dock}`)} title={t(`dock.${dock}`)} />}
                           >
                             {dock === "bottom" ? <PanelBottomIcon /> : <PanelRightIcon />}
-                          </Menu.CheckboxItem>
+                            {t(`dock.${dock}`)}
+                          </DropdownMenuCheckboxItem>
                         );
                       })}
                     </DropdownMenuGroup>
