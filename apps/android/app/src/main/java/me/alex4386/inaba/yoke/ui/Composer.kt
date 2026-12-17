@@ -91,8 +91,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -691,12 +700,52 @@ private fun Queue(vm: Conversation, steady: Host.Thread) {
         }
     }
     val label = stringResource(R.string.queued_messages)
+    // The message held and dragged, how far it has gone, and a row's height, which tells where it lands.
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    var rowHeight by remember { mutableIntStateOf(0) }
+    val haptics = LocalHapticFeedback.current
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }) {
         Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
             val queue = steady.queueList
             queue.forEachIndexed { i, q ->
                 if (i > 0) HorizontalDivider(Modifier.padding(end = 12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val held = dragging == q.id
+                val movable = busy == null && !vm.watching && queue.size > 1
+                Row(
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .onSizeChanged { rowHeight = it.height }
+                        .zIndex(if (held) 1f else 0f)
+                        .graphicsLayer { translationY = if (held) dragY else 0f }
+                        .background(if (held) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent, RoundedCornerShape(12.dp))
+                        // Held and dragged onto another row, it takes that row's place, as on the web and the iPhone; the
+                        // menu's Move Up and Move Down stay, for TalkBack and a keyboard.
+                        .pointerInput(q.id, i, movable) {
+                            if (!movable) return@pointerInput
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    dragging = q.id
+                                    dragY = 0f
+                                },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    dragY += amount.y
+                                },
+                                onDragEnd = {
+                                    val to = if (rowHeight > 0) (i + (dragY / rowHeight).roundToInt()).coerceIn(0, queue.size - 1) else i
+                                    dragging = null
+                                    dragY = 0f
+                                    if (to != i) act(q.id) { vm.moveQueued(q.id, to) }
+                                },
+                                onDragCancel = {
+                                    dragging = null
+                                    dragY = 0f
+                                },
+                            )
+                        },
+                ) {
                     Text(
                         if (q.resume) stringResource(R.string.restarted) else q.text.replace('\n', ' '), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
