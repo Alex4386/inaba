@@ -263,13 +263,16 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
     the driver drags tabs between groups, splits them and pops one out into a window of its own (dockview's
     popout group, `web/public/popout.html`). The conversation and each pane are drawn once, into nodes the dock
     only shows, so nothing is drawn again when the layout changes.
-  - Tabs open from each group's + (and an empty group's picker), the header's bottom and side panel buttons show
-    and hide those docks, and a few shortcuts open tabs too (the branch button, answer links, the agent's pages).
-    Open Tabs at the header's top right lists the viewed thread's own tabs: checked while in the dock, unchecked
-    while hidden (kept, its terminal running), with each tab's menu, drag to reorder and bulk actions. The dock also
-    holds other threads' tabs, which it does not list: `thread-<id>` is that thread's conversation (the sidebar's
-    Open in New Tab), `<surface>-<n>@<thread>` its surface, read with that thread's own seat (`lib/tabs.ts`'s
-    `ownerOf`); tabs without `@` are the viewed thread's.
+  - The conversation is a tab like the others (`conversation`), which can be moved, split off or hidden, never
+    closed, and the thread has no header of its own: the top left tab bar starts with the sidebar's toggle, and each
+    tab bar has a + right after its tabs (a search of the host's threads, one picked opening there as a tab) and a
+    "…" at its end. The "…" has the actions of the tab in front of that group: for a conversation the thread's view
+    toggles (changes, info, the bottom and side docks) and its menu (Thread ▸); then Open tabs ▸, the tabs of the
+    front tab's thread, checked while in the dock and hidden (kept, its terminal running) when unchecked, with New
+    tab ▸, Hide tabs ▸ (other threads / this thread) and Close all tabs. A tab's own menu is its right-click (on a
+    phone a ⋮ beside its ×), headed by its thread's name. `thread-<id>` is another thread's conversation (the
+    sidebar's Open in New Tab opens it in the active group), `<surface>-<n>@<thread>` another thread's surface, read
+    with that thread's own seat (`lib/tabs.ts`'s `ownerOf`); tabs without `@` are the viewed thread's.
   - The layout is `Thread.layout`, shared through the host (`SetLayout`, `LayoutChanged`): JSON with `dock`
     (dockview's `toJSON`), `pages` (each browser or devices tab's page or device), `popouts` (each popped-out
     tab's window size, derived from `dock`), `hidden` (tabs out of the dock, kept) and `driver`. `web/src/lib/dock.ts` reads it, migrates the

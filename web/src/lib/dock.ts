@@ -77,7 +77,7 @@ export function dockOf(docks: Docks<Edge>): SerializedDockview {
 }
 
 /** The conversation's group: no header, and nothing dropped into it, only beside it. */
-export const mainGroup = (): GroupPanelViewState => ({ id: MAIN_GROUP, views: [CONVERSATION], activeView: CONVERSATION, hideHeader: true, locked: true });
+export const mainGroup = (): GroupPanelViewState => ({ id: MAIN_GROUP, views: [CONVERSATION], activeView: CONVERSATION });
 
 /** Every popped-out tab of a dock, with its window's size. */
 export function popoutsOf(dock: SerializedDockview): Popouts {
@@ -109,14 +109,15 @@ export function foldPopouts(dock: SerializedDockview): SerializedDockview {
 /** A dock with the conversation's group shown: a phone hides it in its own dock, as it shows the conversation apart. */
 export function withMain(dock: SerializedDockview): SerializedDockview {
   const next = structuredClone(dock);
-  findGroup(next, MAIN_GROUP);
+  findGroup(next, (g) => g.views.includes(CONVERSATION));
   return next;
 }
 
-/** A group of the grid, by id, made visible with whatever holds it. */
-function findGroup(dock: SerializedDockview, id: string): GroupPanelViewState | undefined {
+/** A group of the grid, by id or by what it holds, made visible with whatever holds it. */
+function findGroup(dock: SerializedDockview, which: string | ((g: GroupPanelViewState) => boolean)): GroupPanelViewState | undefined {
+  const is = typeof which === "string" ? (g: GroupPanelViewState) => g.id === which : which;
   const walk = (node: Leaf): GroupPanelViewState | undefined => {
-    const found = node.type === "leaf" ? ((node.data as GroupPanelViewState).id === id ? (node.data as GroupPanelViewState) : undefined) : (node.data as Leaf[]).map(walk).find(Boolean);
+    const found = node.type === "leaf" ? (is(node.data as GroupPanelViewState) ? (node.data as GroupPanelViewState) : undefined) : (node.data as Leaf[]).map(walk).find(Boolean);
     // Left hidden in its place while its tabs were away.
     if (found) delete node.visible;
     return found;

@@ -187,12 +187,12 @@ export function heldByOther(driver: string, clients: string[] | undefined, other
 }
 
 /** Watching rather than driving: said over what is watched, with the way in when there is one. Sits in a relative parent, below its header. */
-export function WatchingBanner({ driver, other, onTake }: { driver?: string; /** Someone else holds the seat, not oneself in another tab. */ other?: boolean; onTake?: () => Promise<unknown> }) {
+export function WatchingBanner({ driver, other, onTake, className }: { driver?: string; /** Someone else holds the seat, not oneself in another tab. */ other?: boolean; onTake?: () => Promise<unknown>; /** Its place, where its parent has no header to sit below. */ className?: string }) {
   const { t } = useI18n();
   // Held while the seat is asked for, so a second press does not ask again.
   const [taking, setTaking] = useState(false);
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-14 z-10 flex justify-center px-3">
+    <div className={cn("pointer-events-none absolute inset-x-0 top-14 z-10 flex justify-center px-3", className)}>
       <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-100/95 py-1 pr-1 pl-3 text-sm text-amber-950 shadow-sm dark:bg-amber-950/90 dark:text-amber-100">
         <EyeIcon className="size-4 shrink-0" />
         <span className="py-0.5">{!driver ? t("drive.bannerFree") : other ? t("drive.bannerOther") : t("drive.bannerOwnTab")}</span>

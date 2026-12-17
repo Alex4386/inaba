@@ -25,6 +25,7 @@ import {
   UsersIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  EllipsisVerticalIcon,
   EyeOffIcon,
   CircleAlertIcon,
   CircleStopIcon,
@@ -60,7 +61,7 @@ import { attachedBytes } from "@/lib/composer-input";
 import { DockviewReact, type DockviewApi, type DockviewTheme, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps, type IWatermarkPanelProps } from "dockview-react";
 import { createPortal } from "react-dom";
 import "dockview-react/dist/styles/dockview.css";
-import { createContext, type FormEvent, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, type FormEvent, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
 import { copyText } from "@/lib/clipboard";
@@ -108,21 +109,19 @@ import { ConfirmDialog } from "@/components/dialogs";
 import { Logo } from "@/components/logo";
 import { type AnswerLinks, AnswerLinksContext, Markdown } from "@/components/markdown";
 import { Badge } from "@/components/reui/badge";
-import { landed, newest, ProjectIcon, threadFailed, threadName, threadState, threadWorking } from "@/components/project-tree";
+import { landed, newest, ProjectIcon, threadFailed, threadName, threadWorking } from "@/components/project-tree";
 import { Button } from "@/components/ui/button";
 import { FormRequestView } from "@/components/form-request";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { TabsIcon } from "@/components/tabs-icon";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { ownTabsOnly } from "@/lib/settings";
-import { Sortable, SortableItem, SortableItemHandle } from "@/components/reui/sortable";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { PageHeader } from "@/components/page-header";
 import { Spinner } from "@/components/ui/spinner";
 import { Progress } from "@/components/ui/progress";
 import { uploadAttachments } from "@/lib/upload";
@@ -272,9 +271,8 @@ export function ThreadView({
     });
   };
   const isMobile = useIsMobile();
-  // A phone has no room beside the conversation: the dock is a sheet over it, shown when asked, in this browser only.
-  const [sheet, setSheet] = useState(false);
-  const reveal = () => isMobile && setSheet(true);
+  // What opens a tab shows it: the dock is the page, on a phone too.
+  const reveal = () => {};
   // The dock beside or below the conversation, shown, made again where it was if its last tab took it away.
   const edgeGroup = (e: Edge) => {
     const api = dock.current!;
@@ -302,12 +300,20 @@ export function ThreadView({
   const unhide = (tab: TabId) => {
     const api = dock.current;
     if (!api || show(tab)) return;
+    if (tab === CONVERSATION) {
+      // Back beside the other threads' conversations, else where it was: the group named for it, if any is left.
+      const near = api.panels.find((p) => isThreadTab(p.id))?.group ?? groupById(MAIN_GROUP) ?? api.groups.find((g) => g.api.location.type === "grid");
+      api.addPanel({ id: CONVERSATION, component: CONVERSATION, ...(near && { position: { referenceGroup: near } }) });
+      return;
+    }
     api.addPanel({ id: tab, component: "pane", position: { referenceGroup: groupFor(surfaceOf(tab)) } });
     reveal();
   };
   // Unchecked in Open Tabs: out of the dock, what they show kept. A files tab's unsaved edits go with it, so that asks first, once for all.
   const hideTabs = (list: TabId[]) =>
     guard(list, () => {
+      // The conversation, when it is all the dock holds: hidden, nothing would be left to show it again from.
+      if (list.includes(CONVERSATION) && dock.current?.panels.every((p) => list.includes(p.id))) list = list.filter((x) => x !== CONVERSATION);
       setHidden((h) => [...h, ...list.filter((x) => !h.includes(x))]);
       for (const tab of list) dock.current?.getPanel(tab)?.api.close();
     });
@@ -324,15 +330,17 @@ export function ThreadView({
     api.addPanel({ id: tab, component: "pane", position: { referenceGroup: group ?? edgeGroup("right") } });
     reveal();
   };
-  // Another thread of the host opened here as a tab, from the sidebar: brought to the front if open already, else
-  // beside the threads opened so, or in the right dock.
-  const openThreadTab = (id: string) => {
+  // Another thread of the host opened here as a tab, from the sidebar or a tab bar's +: brought to the front if open
+  // already, else in the active group.
+  const openThreadTab = (id: string, into?: string) => {
     const api = dock.current;
-    const tab = THREAD_TAB + id;
-    if (!api || id === threadId) return;
+    const tab = id === threadId ? CONVERSATION : THREAD_TAB + id;
+    if (!api) return;
     if (hidden.includes(tab)) return unhide(tab);
     if (show(tab)) return;
-    const group = api.panels.find((p) => isThreadTab(p.id))?.group ?? edgeGroup("right");
+    // In the group asked for, else the active one, as an editor opens a tab where one is working (not a window of its own).
+    const active = api.activeGroup?.api.location.type === "grid" ? api.activeGroup : undefined;
+    const group = (into && groupById(into)) || active || api.getPanel(CONVERSATION)?.group || edgeGroup("right");
     api.addPanel({ id: tab, component: "pane", position: { referenceGroup: group } });
     reveal();
   };
@@ -399,7 +407,12 @@ export function ThreadView({
       .catch(showError);
   };
   // Asked once for all of them when any has unsaved changes, as closing others or those to the right does.
-  const closeTabs = (list: TabId[]) => guard(list, () => {
+  const closeTabs = (all: TabId[]) => {
+    // The conversation is not closed but hidden: Open Tabs shows it again.
+    if (all.includes(CONVERSATION)) hideTabs([CONVERSATION]);
+    closeOthers(all.filter((x) => x !== CONVERSATION));
+  };
+  const closeOthers = (list: TabId[]) => guard(list, () => {
     setHidden((h) => h.filter((x) => !list.includes(x)));
     for (const tab of list) {
       dock.current?.getPanel(tab)?.api.close();
@@ -504,8 +517,15 @@ export function ThreadView({
     } catch {
       // A dock this version cannot lay out leaves the screen as it is.
     }
-    // A phone shows the conversation apart from the dock.
-    api.getGroup(MAIN_GROUP)?.api.setVisible(!isMobile);
+    // The conversation is a tab like the others: its group has a tab bar and takes tabs dropped in, whatever an
+    // older layout said.
+    const own = api.getPanel(CONVERSATION)?.group;
+    if (own) {
+      own.header.hidden = false;
+      own.locked = false;
+      // A phone shows the conversation apart from the dock.
+      own.api.setVisible(true);
+    }
   };
   useEffect(() => {
     if (!layout || layout === synced.current) return;
@@ -531,7 +551,6 @@ export function ThreadView({
     }
     setDriver(l.driver);
   }, [layout, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => dock.current?.getGroup(MAIN_GROUP)?.api.setVisible(!isMobile), [isMobile]);
   // The layout as this browser has it, to send. The conversation's group is always shown in it, whatever a phone does.
   const layoutNow = (d: string | undefined) => {
     const api = dock.current;
@@ -850,50 +869,38 @@ export function ThreadView({
       </Foreign>
     );
   };
-  // What the dock's tabs read and do.
-  const dockCtx: DockCtx = {
-    mobile: isMobile,
-    locked: !driving,
-    nodeOf,
-    fileOf,
-    titleOf,
-    available: driving ? available : [],
-    open: openSurface,
-    hide: (e) => groupById(e)?.api.setVisible(false),
-    close: closeTabs,
-    moveTo: (tab, e) => {
-      const panel = dock.current?.getPanel(tab);
-      if (panel) panel.api.moveTo({ group: edgeGroup(e) });
-    },
-    // Not on a phone, which opens a tab for a window anyway.
-    popOut: isMobile ? undefined : popOut,
+  // The tabs of each thread the dock holds, for the tab bars' menus: the one viewed first, then the others as they
+  // come; each one's conversation first, then its tabs in the dock group by group, then those hidden. A change to the
+  // dock draws them again.
+  const shown = (dock.current?.groups ?? []).flatMap((g) => g.panels.map((p) => p.id));
+  const all = [...shown, ...hidden.filter((x) => !shown.includes(x))];
+  // Another thread's name before its tab has read it: the sidebar's copy of the list, else its id.
+  const nameOf = (id: string) => {
+    const th = cached(link.hostId, "threads", ThreadSchema)?.find((x) => x.id === id);
+    return th ? threadName(th) : id;
   };
-  // Open Tabs' list: the thread's own tabs (not another thread's conversation or what it opened), those in the dock
-  // group by group in each group's order, then the hidden ones. A change to the dock draws it again.
-  const shownTabs: ListedTab[] = (dock.current?.groups ?? []).flatMap((g) =>
-    g.panels.filter((p) => p.id !== CONVERSATION && mine(p.id)).map((p) => ({ tab: p.id, on: true, group: g.id, out: g.api.location.type === "popout" })),
-  );
-  const ownListed = [...shownTabs, ...hidden.filter((x) => !tabs.includes(x) && mine(x)).map((tab): ListedTab => ({ tab, on: false, group: "", out: false }))];
-  // The rows that drag, in the order shown.
-  const openTabs = shownTabs;
-  // A tab dragged in Open Tabs goes where the one dropped on is, in that one's group: before it, or after it when
-  // coming from a group before that one in the dock (within a group dockview takes the place itself).
-  const moveListed = (from: number, to: number) => {
-    // Dropped on a hidden one, which is in no group to go to.
-    if (!openTabs[from] || !openTabs[to]) return;
-    const panel = dock.current?.getPanel(openTabs[from].tab);
-    const target = dock.current?.getPanel(openTabs[to].tab);
-    if (!panel || !target) return;
-    const at = (tab: TabId) => shownTabs.findIndex((x) => x.tab === tab);
-    const index = target.group.panels.indexOf(target);
-    panel.api.moveTo({ group: target.group, index: panel.group === target.group || at(panel.id) > at(target.id) ? index : index + 1 });
-  };
-  // Open Tabs' bulk actions: what is not this thread's, or is, out of the dock, and closing all that is.
-  const bulk = {
-    hideOthers: () => hideTabs(dockTabs().filter((x) => !mine(x))),
-    hideOwn: () => hideTabs(dockTabs().filter(mine)),
-    closeOwn: () => closeTabs([...dockTabs(), ...hidden].filter(mine)),
-  };
+  const conversationOf = (id: string) => (id === threadId ? CONVERSATION : THREAD_TAB + id);
+  const threads: TabThread[] = [...new Set([threadId, ...all.map((x) => ownerOf(x, threadId))])].map((id) => ({
+    id,
+    name: id === threadId ? threadName(thread) : (titleOf[THREAD_TAB + id] ?? nameOf(id)),
+    tabs: all
+      .filter((x) => ownerOf(x, threadId) === id)
+      .sort((a, b) => Number(b === conversationOf(id)) - Number(a === conversationOf(id)) || Number(!shown.includes(a)) - Number(!shown.includes(b)))
+      .map((tab) => ({ tab, on: shown.includes(tab) })),
+  }));
+  // A thread's bulk actions: every other thread's tabs out of the dock, or its own, or its own closed.
+  const ofThread = (id: string) => (x: TabId) => ownerOf(x, threadId) === id;
+  const bulkOf = (id: string) => ({
+    hideOthers: () => hideTabs([...shown].filter((x) => !ofThread(id)(x))),
+    hideOwn: () => hideTabs(shown.filter(ofThread(id))),
+    closeOwn: () => closeTabs(all.filter(ofThread(id))),
+  });
+  const bulk = bulkOf(threadId);
+  // The top left tab bar's first place is the sidebar's toggle, as the conversation's header no longer has it.
+  const corner = (dock.current?.groups ?? [])
+    .filter((g) => g.api.location.type === "grid" && g.api.isVisible)
+    .map((g) => ({ id: g.id, at: g.element.getBoundingClientRect() }))
+    .sort((a, b) => a.at.top - b.at.top || a.at.left - b.at.left)[0]?.id;
   // With Settings' own-tabs option (on unless turned off), opening the thread hides the other threads' tabs its dock
   // holds, once its own layout is in and this browser drives; the sidebar's Open in New Tab brings one back after.
   const [placed, setPlaced] = useState(false);
@@ -905,6 +912,13 @@ export function ThreadView({
   }, [placed, driving]); // eslint-disable-line react-hooks/exhaustive-deps
   // The header's branch button shows the changes, or hides the first changes tab when one is open.
   const changesTab = tabs.find((x) => surfaceOf(x) === "changes" && mine(x));
+  const toggleChanges = () => {
+    // A hidden tab is shown first, not closed unseen: in a hidden group, behind another, or on a phone with its dock away.
+    const panel = changesTab ? dock.current?.getPanel(changesTab) : undefined;
+    if (panel && (!panel.group.api.isVisible || !panel.api.isActive)) show(panel.id);
+    else if (changesTab) closeTab(changesTab);
+    else openSurface("right", "changes");
+  };
   const here = people.filter((p) => p.threadId === threadId);
   const other = !!driver && !driving && heldByOther(driver, clients, here);
   // A free seat is anyone's; one's own other tab hands over; someone else's only takesSeats takes.
@@ -964,6 +978,136 @@ export function ThreadView({
       <SideChat key={side.id} link={link} threadId={side.id} providers={providers} mentions={modules.has("files")} stealth={stealth} onOpen={onOpen} onSide={(id) => setSide({ id })} onClose={() => setSide(undefined)} />
     </AnswerLinksContext>
   );
+  // The thread's actions, in its tab bar's … (and, on a phone, its header's): where it is, its changes, the docks and
+  // the info card, then the thread's own menu.
+  // The thread's view of itself, at the top of the …: its changes, a restart, the info card and the docks.
+  const viewMenu = (
+    <DropdownMenuGroup>
+            {git?.repository && (
+              <DropdownMenuCheckboxItem checked={Boolean(changesTab)} disabled={!driving} onCheckedChange={toggleChanges}>
+                <GitBranchIcon />
+                <span className="max-w-48 truncate">{git.branch || t("git.changes")}</span>
+                {git.files.length > 0 && <LineCounts additions={git.additions} deletions={git.deletions} />}
+              </DropdownMenuCheckboxItem>
+            )}
+            {terminal && exited && !switching && (
+              <DropdownMenuItem disabled={!driving || switching} onClick={() => void setMode(ThreadMode.TERMINAL)}>
+                <RotateCwIcon />
+                {t("thread.restart")}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuCheckboxItem checked={info} onCheckedChange={(on) => setInfo(on)}>
+              <InfoIcon />
+              {t("thread.info")}
+            </DropdownMenuCheckboxItem>
+            {(["bottom", "right"] as const).map((dock) => {
+              const on = edges[dock];
+              return (
+                <DropdownMenuCheckboxItem
+                  key={dock}
+                  checked={on}
+                  disabled={!driving}
+                  onCheckedChange={() => toggleDock(dock)}
+                >
+                  {dock === "bottom" ? <PanelBottomIcon /> : <PanelRightIcon />}
+                  {t(`dock.${dock}`)}
+                </DropdownMenuCheckboxItem>
+              );
+            })}
+    </DropdownMenuGroup>
+  );
+  const threadMenu = (
+    <ThreadMenuItems
+      link={link}
+      thread={thread}
+      shown
+      locked={!driving}
+      onChanged={refresh}
+      onOpen={onOpen}
+      onRename={() => threadDialogs.rename(thread)}
+      onSend={() => threadDialogs.send(thread)}
+      onEnd={() => threadDialogs.end(thread)}
+      onSettings={() => setSettingsAt("general")}
+      top={
+        project && (
+          <>
+                <DropdownMenuItem onClick={() => onProject?.(project)}>
+                  <ProjectIcon project={project} className="size-4 rounded text-[0.55rem]" />
+                  {project.name}
+                </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )
+      }
+      extra={
+        <>
+    {/* The driver hands back control for someone watching to take. */}
+    {driving && (clients?.length ?? 0) > 0 && (
+      <DropdownMenuItem onClick={() => void release().then((s) => s && (settled(s), sendLayout(undefined)))}>
+        <HandIcon />
+        {t("drive.release")}
+      </DropdownMenuItem>
+    )}
+    {takesSeats && here.length > 0 && (
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger openOnHover={false}>
+          <UsersIcon />
+          {t("drive.giveTo")}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent>
+          {here.map((p) => (
+            <DropdownMenuItem key={p.userId} disabled={p.clients.includes(driver ?? "")} onClick={() => void give(p.clients[0], driver ?? "").then((s) => s && (settled(s), sendLayout(s.driver || undefined)))}>
+              {p.name}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+    )}
+    {canSwitch && (
+      <DropdownMenuItem disabled={busy || !driving || switching} title={busy ? t("thread.busyHelp") : undefined} onClick={() => (terminal ? void setMode(ThreadMode.STRUCTURED) : setConfirming(true))}>
+        {terminal ? <BotIcon /> : <SquareTerminalIcon />}
+        {t(terminal ? "thread.backToChat" : "thread.openInTerminal")}
+      </DropdownMenuItem>
+    )}
+        </>
+      }
+    />
+  );
+  // What the dock's tabs read and do.
+  const dockCtx: DockCtx = {
+    mobile: isMobile,
+    name: threadName(thread),
+    corner,
+    menu: threadMenu,
+    view: viewMenu,
+    people: <PeopleStack people={here} label={driving ? t("drive.watchers") : undefined} />,
+    state: threadWorking(thread) || switching ? "working" : threadFailed(thread) ? "failed" : undefined,
+    threads,
+    toggle: (tab, on) => (on ? unhide(tab) : hideTabs([tab])),
+    bulkOf,
+    openThread: openThreadTab,
+    listThreads: () => link.threads.listThreads({}).then((r) => newest(r.threads).filter((x) => !x.labels.archived)),
+    // A thread's surface opened in a group: the viewed thread's as its own tabs are, another's as its tabs are named.
+    openFor: (owner, surface, into) => {
+      if (owner === threadId) return openSurface(into, surface);
+      dock.current?.addPanel({ id: newTabId(surface, taken(), owner), component: "pane", position: { referenceGroup: groupById(into) ?? edgeGroup("right") } });
+    },
+    offerFor: (owner) => (owner === threadId ? available : surfaces.filter((x) => x === "changes" || modules.has(x))),
+    locked: !driving,
+    nodeOf,
+    fileOf,
+    titleOf,
+    available: driving ? available : [],
+    open: openSurface,
+    hide: (e) => groupById(e)?.api.setVisible(false),
+    close: closeTabs,
+    moveTo: (tab, e) => {
+      const panel = dock.current?.getPanel(tab);
+      if (panel) panel.api.moveTo({ group: edgeGroup(e) });
+    },
+    // Not on a phone, which opens a tab for a window anyway.
+    popOut: isMobile ? undefined : popOut,
+  };
   const main = (
       <div className="@container relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
         {info && (
@@ -983,188 +1127,9 @@ export function ThreadView({
           </WhereCard>
         )}
         {/* Watching rather than driving: said over the conversation, with the way in when there is one. */}
-        {seat && !driving && <WatchingBanner driver={driver} other={other} onTake={mayTake ? () => askToTake(driver ?? "") : undefined} />}
-        <PageHeader>
-          {/* Where the thread sits, as the project's own pages show it: project / thread. */}
-          {project && (
-            <>
-              {/* Only the name gives way to a long title: with it hidden, the icon keeps its room and the gap before the slash. */}
-              <button type="button" className="text-muted-foreground hover:text-foreground flex min-w-0 shrink-0 items-center gap-2 text-sm @md:shrink" onClick={() => onProject?.(project)}>
-                <ProjectIcon project={project} />
-                <span className="hidden truncate @md:inline">{project.name}</span>
-              </button>
-              <span className="text-muted-foreground">/</span>
-            </>
-          )}
-          {threadWorking(thread) || switching ? (
-            <Spinner className="text-muted-foreground shrink-0" />
-          ) : threadFailed(thread) ? (
-            <CircleAlertIcon className="text-destructive size-4 shrink-0" />
-          ) : terminal ? (
-            <SquareTerminalIcon className="text-muted-foreground size-4 shrink-0" />
-          ) : (
-            <BotIcon className="text-muted-foreground size-4 shrink-0" />
-          )}
-          <h1 className="truncate text-sm font-medium">{threadName(thread)}</h1>
-          {/* Which agent and how this browser reaches the host are in the info card, not tags here. */}
-          {/* Takes only the room the name leaves (no basis of its own), so it is cut before the name is. */}
-          {(busy || threadWorking(thread) || threadFailed(thread)) && <span className={cn("hidden min-w-0 flex-1 basis-0 truncate text-xs @2xl:inline", threadFailed(thread) ? "text-destructive" : "text-muted-foreground")}>{threadState(thread, t)}</span>}
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {/* Who else has this thread open. */}
-            <PeopleStack people={here} label={driving ? t("drive.watchers") : undefined} />
-            {git?.repository && (
-              <Button
-                size={isMobile ? "icon-sm" : "sm"}
-                variant={changesTab ? "secondary" : "outline"}
-                className="relative"
-                title={t("git.changes")}
-                aria-label={t("git.changes")}
-                disabled={!driving}
-                onClick={() => {
-                  // A hidden tab is shown first, not closed unseen: in a hidden group, behind another, or on a phone with its dock away.
-                  const panel = changesTab ? dock.current?.getPanel(changesTab) : undefined;
-                  if (panel && (!panel.group.api.isVisible || !panel.api.isActive || (isMobile && !sheet))) show(panel.id);
-                  else if (changesTab) closeTab(changesTab);
-                  else openSurface("right", "changes");
-                }}
-              >
-                <GitBranchIcon data-icon={isMobile ? undefined : "inline-start"} />
-                {/* On a phone only the icon, with a dot when there are changes; the panel it opens has the rest. */}
-                {isMobile ? (
-                  git.files.length > 0 && <span aria-hidden className="bg-primary absolute top-1 right-1 size-1.5 rounded-full" />
-                ) : (
-                  <>
-                    <span className="hidden max-w-32 truncate @3xl:inline">{git.branch}</span>
-                    {git.files.length > 0 && <LineCounts additions={git.additions} deletions={git.deletions} />}
-                  </>
-                )}
-              </Button>
-            )}
-            <OpenTabs
-              tabs={ownListed}
-              onToggle={(tab, on) => (on ? unhide(tab) : hideTabs([tab]))}
-              // A watcher brings one shown to the front here only, as on a phone it is the way to the dock.
-              onShow={(tab) => (driving ? unhide(tab) : show(tab))}
-              onMove={moveListed}
-              bulk={bulk}
-            />
-            {/* On a phone these are in the menu, as the header has no room for them. */}
-            {!isMobile && (
-              <Button size="icon-sm" variant={info ? "secondary" : "ghost"} aria-pressed={info} aria-label={t("thread.info")} title={t("thread.info")} onClick={() => setInfo((v) => !v)}>
-                <InfoIcon />
-              </Button>
-            )}
-            {!isMobile && (["bottom", "right"] as const).map((dock) => {
-              const Icon = dock === "bottom" ? PanelBottomIcon : PanelRightIcon;
-              return (
-                <Button
-                  key={dock}
-                  size="icon-sm"
-                  variant={edges[dock] ? "secondary" : "ghost"}
-                  aria-pressed={edges[dock]}
-                  aria-label={t(`dock.${dock}`)}
-                  title={t(`dock.${dock}`)}
-                  disabled={!driving}
-                  onClick={() => toggleDock(dock)}
-                >
-                  <Icon />
-                </Button>
-              );
-            })}
-            {terminal && exited && !switching && (
-              <Button size="sm" variant="outline" disabled={!driving || switching} onClick={() => void setMode(ThreadMode.TERMINAL)}>
-                <RotateCwIcon data-icon="inline-start" />
-                <span className="hidden @xl:inline">{t("thread.restart")}</span>
-              </Button>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" />}>
-                <MoreHorizontalIcon />
-                <span className="sr-only">{t("project.more", { name: threadName(thread) })}</span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-auto whitespace-nowrap" align="end">
-                <ThreadMenuItems
-                  link={link}
-                  thread={thread}
-                  shown
-                  locked={!driving}
-                  onChanged={refresh}
-                  onOpen={onOpen}
-                  onRename={() => threadDialogs.rename(thread)}
-                  onSend={() => threadDialogs.send(thread)}
-                  onEnd={() => threadDialogs.end(thread)}
-                  onSettings={() => setSettingsAt("general")}
-                  top={
-                    <>
-                {isMobile && (
-                  <>
-                    {/* The header's toggles, each named, checked while on. */}
-                    <DropdownMenuGroup>
-                      <DropdownMenuCheckboxItem checked={info} onCheckedChange={(on) => setInfo(on)}>
-                        <InfoIcon />
-                        {t("thread.info")}
-                      </DropdownMenuCheckboxItem>
-                      {(["bottom", "right"] as const).map((dock) => {
-                        const on = sheet && edges[dock];
-                        return (
-                          <DropdownMenuCheckboxItem
-                            key={dock}
-                            checked={on}
-                            disabled={!driving && !edges[dock]}
-                            onCheckedChange={() => {
-                              if (on) return setSheet(false);
-                              if (!edges[dock]) edgeGroup(dock);
-                              setSheet(true);
-                            }}
-                          >
-                            {dock === "bottom" ? <PanelBottomIcon /> : <PanelRightIcon />}
-                            {t(`dock.${dock}`)}
-                          </DropdownMenuCheckboxItem>
-                        );
-                      })}
-                    </DropdownMenuGroup>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
-                    </>
-                  }
-                  extra={
-                    <>
-                {/* The driver hands back control for someone watching to take. */}
-                {driving && (clients?.length ?? 0) > 0 && (
-                  <DropdownMenuItem onClick={() => void release().then((s) => s && (settled(s), sendLayout(undefined)))}>
-                    <HandIcon />
-                    {t("drive.release")}
-                  </DropdownMenuItem>
-                )}
-                {takesSeats && here.length > 0 && (
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger openOnHover={false}>
-                      <UsersIcon />
-                      {t("drive.giveTo")}
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent>
-                      {here.map((p) => (
-                        <DropdownMenuItem key={p.userId} disabled={p.clients.includes(driver ?? "")} onClick={() => void give(p.clients[0], driver ?? "").then((s) => s && (settled(s), sendLayout(s.driver || undefined)))}>
-                          {p.name}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                )}
-                {canSwitch && (
-                  <DropdownMenuItem disabled={busy || !driving || switching} title={busy ? t("thread.busyHelp") : undefined} onClick={() => (terminal ? void setMode(ThreadMode.STRUCTURED) : setConfirming(true))}>
-                    {terminal ? <BotIcon /> : <SquareTerminalIcon />}
-                    {t(terminal ? "thread.backToChat" : "thread.openInTerminal")}
-                  </DropdownMenuItem>
-                )}
-                    </>
-                  }
-                />
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </PageHeader>
+        {/* At the top: the tab bar above is the conversation's header. */}
+        {seat && !driving && <WatchingBanner className="top-2" driver={driver} other={other} onTake={mayTake ? () => askToTake(driver ?? "") : undefined} />}
+
         {/* The sidebar's copy is shown, but the host keeps failing to say more. */}
         {!fresh && failures > 1 && loadError && (
           <div className="bg-destructive/10 flex items-center gap-2 border-b px-3 py-1.5 text-sm" role="alert">
@@ -1248,28 +1213,19 @@ export function ThreadView({
     );
   // One dock around the conversation, whatever is open in it: the conversation and every pane are drawn here once,
   // into nodes of their own the dock only shows, so none is drawn again and nothing typed is lost.
-  // On a phone the conversation is the page, and the dock a sheet over it.
   const tabUrl = (tab: TabId) => `${import.meta.env.BASE_URL}hosts/${link.hostId}/threads/${threadId}/tabs/${tab}`;
   return (
     <DockContext value={dockCtx}>
       <div className="flex min-h-0 min-w-0 flex-1">
-        {isMobile && <Mount node={nodeOf(CONVERSATION)} className="flex min-h-0 min-w-0 flex-1" />}
-        <div className={isMobile ? cn("bg-background fixed inset-0 z-40 flex flex-col", !sheet && "hidden") : "flex min-h-0 min-w-0 flex-1 flex-col"}>
-          {isMobile && (
-            <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-              <span className="flex-1 text-sm font-medium">{t("dock.right")}</span>
-              <Button size="icon-sm" variant="ghost" aria-label={t("dock.hide")} title={t("dock.hide")} onClick={() => setSheet(false)}>
-                <XIcon />
-              </Button>
-            </div>
-          )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <DockviewReact
             className="min-h-0 flex-1"
             theme={inabaTheme}
             components={dockParts}
             defaultTabComponent={DockTab}
-            prefixHeaderActionsComponent={DockAdd}
-            rightHeaderActionsComponent={DockHide}
+            prefixHeaderActionsComponent={DockCorner}
+            leftHeaderActionsComponent={DockAdd}
+            rightHeaderActionsComponent={DockMore}
             watermarkComponent={DockEmpty}
             locked={!driving}
             disableDnd={!driving}
@@ -1290,6 +1246,8 @@ export function ThreadView({
                 unsaved.current.delete(panel.id);
               });
               api.onDidLayoutChange(changed);
+              // The tab in front gives its group's … its actions.
+              api.onDidActivePanelChange(changed);
               // The window's size is part of the layout, for those who open the tab in a window of their own.
               api.onDidPopoutGroupSizeChange(changed);
               api.onDidOpenPopoutWindowFail(() => toast.error(t("dock.windowBlocked")));
@@ -1392,6 +1350,30 @@ function ShellPane({ link, threadId, shellId, driving }: { link: HostLink; threa
 /** What the dock's parts, which dockview draws, read from the thread and do in it. */
 type DockCtx = {
   mobile: boolean;
+  /** The thread's name, its conversation tab's. */
+  name: string;
+  /** The group whose tab bar is top left, which starts with the sidebar's toggle. */
+  corner?: string;
+  /** The thread's actions, at the top of the … of the tab bar whose tab in front is the conversation. */
+  menu: ReactNode;
+  /** The thread's view toggles, at the top of that same …. */
+  view: ReactNode;
+  /** Who else has the thread open, beside that same …. */
+  people: ReactNode;
+  /** The conversation's tab says the thread is at work, or failed. */
+  state?: "working" | "failed";
+  /** Each thread with tabs in the dock, and its tabs: in the dock or hidden. */
+  threads: TabThread[];
+  /** Puts a tab in the dock, or hides it, what it shows kept. */
+  toggle: (tab: TabId, on: boolean) => void;
+  bulkOf: (thread: string) => { hideOthers: () => void; hideOwn: () => void; closeOwn: () => void };
+  /** Opens a thread's conversation as a tab, in a group. */
+  openThread: (id: string, group: string) => void;
+  /** The host's threads, for the + after the tabs. */
+  listThreads: () => Promise<Thread[]>;
+  /** Opens a surface of a thread in a group, and which a thread offers. */
+  openFor: (thread: string, surface: Surface, group: string) => void;
+  offerFor: (thread: string) => Surface[];
   /** Watching someone else drive: the dock shows what they show, and nothing here changes it. */
   locked: boolean;
   nodeOf: (id: string) => HTMLElement;
@@ -1444,8 +1426,9 @@ function DockTab({ api }: IDockviewPanelHeaderProps) {
   const tab = api.id;
   // shortcut: no menu in a popped-out window, as menus open in the main window's page; give them that window's body if it is missed.
   const inWindow = api.location.type === "popout";
-  // dockview draws a tab for every panel, the conversation's too, though its group's header is hidden.
-  if (tab === CONVERSATION) return null;
+  // The thread it is of, by name, for a tab that is not a conversation.
+  const viewed = dock.threads[0]?.id ?? "";
+  const owner = tab === CONVERSATION || isThreadTab(tab) ? undefined : dock.threads.find((x) => x.id === ownerOf(tab, viewed))?.name;
   return (
     <div
       className="relative flex h-full items-center gap-1.5 px-3 text-sm"
@@ -1458,9 +1441,35 @@ function DockTab({ api }: IDockviewPanelHeaderProps) {
       <DropdownMenu open={menu} onOpenChange={setMenu}>
         <DropdownMenuTrigger render={<span aria-hidden className="pointer-events-none absolute inset-0" />} />
         <DropdownMenuContent align="start" className="w-auto whitespace-nowrap">
-          <TabMenuItems tab={tab} group={api.group.id} out={inWindow} list={api.group.panels.map((p) => p.id)} after="dock.closeRight" />
+          {/* A terminal, page or file tree says whose it is: the dock can hold several threads'. */}
+          {owner && (
+            <>
+              <DropdownMenuLabel className="flex items-center gap-1.5">
+                <BotIcon className="size-4 shrink-0" />
+                <span className="max-w-60 truncate">{owner}</span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <TabMenuItems tab={tab} group={api.group.id} out={inWindow} list={api.group.panels.map((p) => p.id).filter((x) => x !== CONVERSATION)} after="dock.closeRight" />
         </DropdownMenuContent>
       </DropdownMenu>
+      {/* A phone has no right-click: the same menu, from a button of its own beside the close. */}
+      {!dock.locked && !inWindow && dock.mobile && (
+        <span
+          role="button"
+          tabIndex={-1}
+          aria-label={t("tabs.tabMenu")}
+          className="hover:bg-muted rounded-sm opacity-60 hover:opacity-100"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            setMenu(true);
+          }}
+        >
+          <EllipsisVerticalIcon className="size-3.5" />
+        </span>
+      )}
       {!dock.locked && (
         <span
           role="button"
@@ -1485,15 +1494,16 @@ function DockTab({ api }: IDockviewPanelHeaderProps) {
 function TabLabel({ tab }: { tab: TabId }) {
   const { t } = useI18n();
   const dock = useDock();
-  const Icon = isThreadTab(tab) ? BotIcon : (sideTabIcon[surfaceOf(tab)] ?? FileIcon);
-  const name = dock.fileOf[tab] ?? dock.titleOf[tab];
+  const Icon = isThreadTab(tab) || tab === CONVERSATION ? BotIcon : (sideTabIcon[surfaceOf(tab)] ?? FileIcon);
+  const state = tab === CONVERSATION ? dock.state : undefined;
+  const name = tab === CONVERSATION ? dock.name : (dock.fileOf[tab] ?? dock.titleOf[tab]);
   // A thread's tab is named once its thread is read.
   if (!name && isThreadTab(tab)) return <Icon className="size-4 shrink-0" />;
   // A surface this build does not know (from a newer client's layout) shows its id.
   const title: MessageKey | undefined = sideTabTitle[surfaceOf(tab)];
   return (
     <>
-      <Icon className="size-4 shrink-0" />
+      {state === "working" ? <Spinner className="text-muted-foreground size-4 shrink-0" /> : state === "failed" ? <CircleAlertIcon className="text-destructive size-4 shrink-0" /> : <Icon className="size-4 shrink-0" />}
       {name ? (
         <span className="max-w-40 truncate" title={name}>
           {dock.fileOf[tab] ? name.split("/").at(-1) : name}
@@ -1525,22 +1535,23 @@ function TabMenuItems({ tab, group, out, hidden = false, list, after }: { tab: T
         </DropdownMenuItem>
       ))}
       {/* Not another thread's surface, whose window (tabUrl) would read it as this thread's, nor a new tab, which only the driver picks in. */}
-      {dock.popOut && !out && !hidden && localOf(tab) === tab && (
+      {/* The conversation stays in this window: the page around it is the thread's. */}
+      {dock.popOut && !out && !hidden && localOf(tab) === tab && tab !== CONVERSATION && (
         <DropdownMenuItem onClick={() => dock.popOut!(tab)}>
           <ExternalLinkIcon />
           {t("dock.popOut")}
         </DropdownMenuItem>
       )}
       {!hidden && <DropdownMenuSeparator />}
-      <DropdownMenuItem onClick={() => dock.close([tab])}>
+      <DropdownMenuItem variant="destructive" onClick={() => dock.close([tab])}>
         <XIcon />
         {t("palette.close")}
       </DropdownMenuItem>
-      <DropdownMenuItem disabled={list.length < 2} onClick={() => dock.close(list.filter((x) => x !== tab))}>
+      <DropdownMenuItem variant="destructive" disabled={list.length < 2} onClick={() => dock.close(list.filter((x) => x !== tab))}>
         <ListXIcon />
         {t("dock.closeOthers")}
       </DropdownMenuItem>
-      <DropdownMenuItem disabled={list.at(-1) === tab} onClick={() => dock.close(list.slice(list.indexOf(tab) + 1))}>
+      <DropdownMenuItem variant="destructive" disabled={list.at(-1) === tab} onClick={() => dock.close(list.slice(list.indexOf(tab) + 1))}>
         {after === "tabs.closeBelow" ? <ArrowDownToLineIcon /> : <ArrowRightToLineIcon />}
         {t(after)}
       </DropdownMenuItem>
@@ -1549,113 +1560,8 @@ function TabMenuItems({ tab, group, out, hidden = false, list, after }: { tab: T
 }
 
 /** A tab as Open Tabs lists it: whether it is in the dock, its group there, and whether in a window of its own. */
-type ListedTab = { tab: TabId; on: boolean; group: string; out: boolean };
-/** Open Tabs' tabs of one thread, under its name. */
-
-/**
- * Open Tabs: every tab of the thread's dock under the thread it is of, the one viewed first. Each is checked while it
- * is in the dock (those in windows of their own too, in the order of their groups) and unchecked while hidden, after
- * them: unchecking hides it, what it shows kept. Its name brings it to the front. The driver also has each one's menu,
- * drags those shown into another order, opens a new tab and acts on many tabs at once.
- */
-function OpenTabs({
-  tabs: listed,
-  onToggle,
-  onShow,
-  onMove,
-  bulk,
-}: {
-  /** The thread's own tabs: those in the dock in its order, then those hidden. */
-  tabs: ListedTab[];
-  onToggle: (tab: TabId, on: boolean) => void;
-  onShow: (tab: TabId) => void;
-  /** Moves the shown tab at one place of those listed to another. */
-  onMove: (from: number, to: number) => void;
-  bulk: { hideOthers: () => void; hideOwn: () => void; closeOwn: () => void };
-}) {
-  const { t } = useI18n();
-  const dock = useDock();
-  const [open, setOpen] = useState(false);
-  const uid = useId();
-  const ids = listed.map((x) => x.tab);
-  const item = "hover:bg-accent flex items-center gap-1 rounded-md pr-1 text-sm";
-  const row = (x: ListedTab) => (
-    <SortableItem key={x.tab} value={x.tab} disabled={dock.locked || !x.on} render={<li />} className={cn(item, "opacity-100")}>
-      {/* Only the driver changes the dock everyone sees. */}
-      <Checkbox className="ml-2" checked={x.on} disabled={dock.locked} aria-labelledby={uid + x.tab} onCheckedChange={(on) => onToggle(x.tab, on)} />
-      <SortableItemHandle
-        render={<button type="button" />}
-        id={uid + x.tab}
-        cursor={x.on && !dock.locked}
-        // A watcher brings forward only what the dock shows.
-        aria-disabled={dock.locked && !x.on}
-        className="flex min-w-0 flex-1 cursor-default items-center gap-1.5 py-1.5 pl-1 text-left"
-        onClick={() => {
-          if (dock.locked && !x.on) return;
-          onShow(x.tab);
-          setOpen(false);
-        }}
-      >
-        <TabLabel tab={x.tab} />
-        {x.out && <ExternalLinkIcon className="text-muted-foreground size-3.5 shrink-0" aria-label={t("dock.popOut")} />}
-      </SortableItemHandle>
-      {!dock.locked && (
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label={t("tabs.more")} title={t("tabs.more")} />}>
-            <MoreHorizontalIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-auto whitespace-nowrap">
-            <TabMenuItems tab={x.tab} group={x.group} out={x.out} hidden={!x.on} list={ids} after="tabs.closeBelow" />
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-    </SortableItem>
-  );
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("tabs.open")} title={t("tabs.open")} />}>
-        <TabsIcon />
-      </PopoverTrigger>
-      <PopoverContent align="end" className="max-h-96 w-72 gap-0 overflow-y-auto p-1">
-        <p className="text-muted-foreground px-2 py-1.5 text-xs font-medium">{t("tabs.open")}</p>
-        {ids.length === 0 ? (
-          <p className="text-muted-foreground px-2 py-1.5 text-sm">{t("tabs.none")}</p>
-        ) : (
-          // Only those shown drag, in the dock's order.
-          <Sortable value={listed.filter((x) => x.on)} getItemValue={(x) => x.tab} onValueChange={() => {}} onMove={({ activeIndex, overIndex }) => onMove(activeIndex, overIndex)} render={<ul />}>
-            {listed.map(row)}
-          </Sortable>
-        )}
-        {!dock.locked && (
-          <>
-            <Separator className="my-1" />
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="w-full justify-start" />}>
-                <ListChecksIcon data-icon="inline-start" />
-                {t("tabs.bulk")}
-                <ChevronRightIcon className="ml-auto" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="left" align="end" className="w-auto whitespace-nowrap">
-                <DropdownMenuItem onClick={bulk.hideOthers}>
-                  <EyeOffIcon />
-                  {t("tabs.hideOthers")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={bulk.hideOwn}>
-                  <EyeOffIcon />
-                  {t("tabs.hideThis")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={bulk.closeOwn}>
-                  <XIcon />
-                  {t("tabs.closeThis")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
-        )}
-      </PopoverContent>
-    </Popover>
-  );
-}
+/** A thread with tabs in the dock, as the tab bars' menus list it: its tabs, each in the dock or hidden. */
+type TabThread = { id: string; name: string; tabs: { tab: TabId; on: boolean }[] };
 
 /** What a tab of a thread's surface reads of its thread: the thread, whether this browser drives it, and its git status. */
 type Owner = { id: string; thread: Thread; driving: boolean; git?: GitStatus; loadGit: (known?: GitStatus) => unknown; projectName?: string };
@@ -1704,44 +1610,178 @@ function Foreign({ link, threadId, stealth, children }: { link: HostLink; thread
   return children({ id: threadId, thread, driving, git, loadGit, projectName });
 }
 
-/** Before a group's tabs, for the driver: a menu of the surfaces to open in it. */
-function DockAdd({ group }: IDockviewHeaderActionsProps) {
-  const { t } = useI18n();
+/** Before the top left group's tabs: the sidebar's toggle. No other group has anything there. */
+function DockCorner({ group }: IDockviewHeaderActionsProps) {
   const dock = useDock();
-  if (dock.locked || dock.available.length === 0 || group.api.location.type === "popout") return null;
+  if (dock.corner !== group.id) return null;
   return (
     <div className="flex h-full items-center px-1">
-      <DropdownMenu>
-        <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("dock.add")} title={t("dock.add")} />}>
-          <PlusIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          {dock.available.map((surface) => {
-            const Icon = sideTabIcon[surface];
-            return (
-              <DropdownMenuItem key={surface} onClick={() => dock.open(group.id, surface)}>
-                <Icon />
-                {t(sideTabTitle[surface])}
-              </DropdownMenuItem>
-            );
-          })}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <SidebarTrigger />
     </div>
   );
 }
 
-/** After the tabs of the docks beside and below the conversation, for the driver: hides it, its tabs kept. */
-function DockHide({ group }: IDockviewHeaderActionsProps) {
+/**
+ * Right after a group's last tab, as a browser's: for the driver, a search of the host's threads, the few latest shown
+ * until something is typed; the one picked opens here as a tab.
+ */
+function DockAdd({ group }: IDockviewHeaderActionsProps) {
   const { t } = useI18n();
   const dock = useDock();
-  const edge = EDGES.find((e) => e === group.id);
-  if (dock.locked || !edge || dock.mobile) return null;
+  const [open, setOpen] = useState(false);
+  const [threads, setThreads] = useState<Thread[]>();
+  const [query, setQuery] = useState("");
+  if (dock.locked || group.api.location.type === "popout") return null;
+  const listed = query ? threads : threads?.slice(0, 8);
   return (
     <div className="flex h-full items-center px-1">
-      <Button size="icon-sm" variant="ghost" aria-label={t("dock.hide")} title={t("dock.hide")} onClick={() => dock.hide(edge)}>
-        <XIcon />
-      </Button>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          setQuery("");
+          if (next) dock.listThreads().then(setThreads, showError);
+        }}
+      >
+        <PopoverTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("thread.openInNewTab")} title={t("thread.openInNewTab")} />}>
+          <PlusIcon />
+        </PopoverTrigger>
+        <PopoverContent className="w-72 p-0" align="start">
+          <Command>
+            <CommandInput placeholder={t("tabs.findThread")} value={query} onValueChange={setQuery} />
+            <CommandList>
+              {threads === undefined ? (
+                <Spinner className="text-muted-foreground mx-auto my-3" />
+              ) : (
+                <>
+                  <CommandEmpty>{t("search.none")}</CommandEmpty>
+                  {listed?.map((th) => (
+                    <CommandItem
+                      key={th.id}
+                      value={`${threadName(th)} ${th.id}`}
+                      onSelect={() => {
+                        dock.openThread(th.id, group.id);
+                        setOpen(false);
+                      }}
+                    >
+                      <BotIcon />
+                      <span className="truncate">{threadName(th)}</span>
+                    </CommandItem>
+                  ))}
+                </>
+              )}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+/**
+ * After a group's tabs, as an editor's: a menu of the threads with tabs in the dock, each with its tabs, checked while
+ * in the dock and hidden when unchecked (what they show kept), and the thread's bulk actions. Only the driver changes them.
+ */
+function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
+  const { t } = useI18n();
+  const dock = useDock();
+  // shortcut: none in a popped-out window, as menus open in the main window's page.
+  if (group.api.location.type === "popout") return null;
+  // The tab in front gives its actions to its group's …: the conversation the thread's, every tab its own tab's.
+  const front = activePanel?.id;
+  const thread = front === CONVERSATION;
+  // Open Tabs is the current thread's: the one whose tab is in front here, else the one viewed (listed first).
+  const viewed = dock.threads[0]?.id ?? "";
+  const current = dock.threads.find((x) => x.id === (front ? ownerOf(front, viewed) : viewed)) ?? dock.threads[0];
+  const bulk = dock.bulkOf(current?.id ?? viewed);
+  const listed = current?.tabs.filter((x) => !(x.on && (x.tab === CONVERSATION || isThreadTab(x.tab)))) ?? [];
+  const offer = current ? dock.offerFor(current.id) : [];
+  return (
+    <div className="flex h-full items-center gap-2 px-1">
+      {thread && dock.people}
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("tabs.open")} title={t("tabs.open")} />}>
+          <MoreHorizontalIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
+          {thread && (
+            <>
+              {dock.view}
+              <DropdownMenuSeparator />
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <BotIcon />
+                  {t("tabs.threadMenu")}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-auto whitespace-nowrap">{dock.menu}</DropdownMenuSubContent>
+              </DropdownMenuSub>
+            </>
+          )}
+          {thread && <DropdownMenuSeparator />}
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <ListChecksIcon />
+              {t("tabs.open")}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-auto whitespace-nowrap">
+              {current && (
+                <>
+                  {/* Its conversation only while hidden: shown, it is the page itself. */}
+                  {listed.length === 0 && <DropdownMenuItem disabled>{t("tabs.none")}</DropdownMenuItem>}
+                  {listed.map(({ tab, on }) => (
+                    <DropdownMenuCheckboxItem key={tab} checked={on} disabled={dock.locked} onCheckedChange={(next) => dock.toggle(tab, next)}>
+                      <TabLabel tab={tab} />
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                  {/* Every action under the one line, closing last. */}
+                  {!dock.locked && (offer.length > 0 || listed.length > 0) && (
+                    <>
+                      <DropdownMenuSeparator />
+                      {offer.length > 0 && (
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>
+                            <PlusIcon />
+                            {t("tabs.new")}
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            {offer.map((surface) => {
+                              const Icon = sideTabIcon[surface];
+                              return (
+                                <DropdownMenuItem key={surface} onClick={() => dock.openFor(current.id, surface, group.id)}>
+                                  <Icon />
+                                  {t(sideTabTitle[surface])}
+                                </DropdownMenuItem>
+                              );
+                            })}
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                      )}
+                      {listed.length > 0 && (
+                        <>
+                          <DropdownMenuSub>
+                            <DropdownMenuSubTrigger>
+                              <EyeOffIcon />
+                              {t("tabs.hide")}
+                            </DropdownMenuSubTrigger>
+                            <DropdownMenuSubContent>
+                              <DropdownMenuItem onClick={bulk.hideOthers}>{t("tabs.hideOthers")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={bulk.hideOwn}>{t("tabs.hideThis")}</DropdownMenuItem>
+                            </DropdownMenuSubContent>
+                          </DropdownMenuSub>
+                          <DropdownMenuItem variant="destructive" onClick={bulk.closeOwn}>
+                            <XIcon />
+                            {t("tabs.closeThis")}
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
