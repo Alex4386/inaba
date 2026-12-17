@@ -10,6 +10,9 @@ struct QueueSection: View {
     /// The message a move, send or removal is on its way for; one at a time.
     @State private var busy: String?
     @State private var editing: QueuedRef?
+    /// The message being dragged to another place, and the row a drag is over.
+    @State private var dragging: String?
+    @State private var over: String?
 
     var body: some View {
         let queue = conversation.thread.queue
@@ -68,15 +71,31 @@ struct QueueSection: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
+        .background(over == q.id ? Color.accentColor.opacity(0.15) : .clear, in: .rect(cornerRadius: 10))
         .opacity(busy == q.id ? 0.6 : 1)
+        // Held and dragged onto another row, it takes that row's place, as the web's drag does.
+        .onDrag {
+            dragging = busy == nil ? q.id : nil
+            return NSItemProvider(object: q.text as NSString)
+        }
+        .onDrop(of: [.text], isTargeted: Binding(get: { over == q.id }, set: { on in if on { over = q.id } else if over == q.id { over = nil } })) { _ in
+            // shortcut: a drag let go outside the queue leaves dragging set, so text dropped from elsewhere next moves that
+            // message; clear it on the drag's end if that is ever seen.
+            guard let id = dragging, id != q.id else { return false }
+            dragging = nil
+            act(id) { try await moveCall(id, to: i) }
+            return true
+        }
     }
 
     private func move(_ q: Inaba_V1_QueuedMessage, to index: Int) {
-        act(q.id) {
-            var r = Inaba_V1_MoveQueuedRequest()
-            (r.threadID, r.queuedID, r.toIndex) = (conversation.id, q.id, UInt32(max(0, index)))
-            _ = try await conversation.service.moveQueued(request: r).value()
-        }
+        act(q.id) { try await moveCall(q.id, to: index) }
+    }
+
+    private func moveCall(_ id: String, to index: Int) async throws {
+        var r = Inaba_V1_MoveQueuedRequest()
+        (r.threadID, r.queuedID, r.toIndex) = (conversation.id, id, UInt32(max(0, index)))
+        _ = try await conversation.service.moveQueued(request: r).value()
     }
 
     private func act(_ id: String, _ call: @escaping () async throws -> Void) {
