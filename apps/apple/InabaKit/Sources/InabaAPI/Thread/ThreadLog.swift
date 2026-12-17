@@ -103,11 +103,13 @@ public struct ThreadLog: Equatable, Sendable {
         public var agents: [Inaba_V1_WorkflowAgent]
         public var images: [Inaba_V1_Attachment]
         public var imagesSeq: UInt64
+        /// When the call began, nil from a host that does not say.
+        public var at: Date?
 
         public init(id: String, title: String, kind: String, status: String, input: String, output: String, agents: [Inaba_V1_WorkflowAgent],
-                    images: [Inaba_V1_Attachment] = [], imagesSeq: UInt64 = 0) {
+                    images: [Inaba_V1_Attachment] = [], imagesSeq: UInt64 = 0, at: Date? = nil) {
             (self.id, self.title, self.kind, self.status, self.input, self.output, self.agents) = (id, title, kind, status, input, output, agents)
-            (self.images, self.imagesSeq) = (images, imagesSeq)
+            (self.images, self.imagesSeq, self.at) = (images, imagesSeq, at)
         }
     }
 
@@ -218,7 +220,7 @@ extension ThreadLog.Item {
         case .restarted(let r): self = .restarted(at: date(r.hasAt, r.at))
         case .tool(let t):
             self = .tool(.init(id: t.id, title: t.title, kind: t.kind, status: t.status, input: t.input, output: t.output, agents: t.agents,
-                               images: t.images, imagesSeq: t.imagesSeq))
+                               images: t.images, imagesSeq: t.imagesSeq, at: date(t.hasAt, t.at)))
         case .permission(let x):
             self = .permission(.init(requestID: x.requestID, title: x.title, options: x.options, answer: x.hasAnswer ? x.answer : nil, reach: x.hasReach ? x.reach : nil))
         case .form(let f):

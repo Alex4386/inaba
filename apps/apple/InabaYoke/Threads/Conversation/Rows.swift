@@ -256,6 +256,7 @@ struct ToolRow: View {
     let tool: ThreadLog.Tool
     @Environment(\.findQuery) private var find
     @State private var open = false
+    @State private var hovering = false
 
     static func symbol(_ kind: String) -> String {
         switch kind {
@@ -280,8 +281,11 @@ struct ToolRow: View {
                     .truncationMode(.tail)
                 // Only a failure is worth a word; the rest is the normal course of things.
                 if tool.status == "failed" { Text("failed").font(.caption).foregroundStyle(.red) }
+                if more || tool.at != nil { Spacer(minLength: 0) }
+                // When it began, at the line's end while the pointer is over it, as on the web; under its output once open.
+                // Only then: kept in place, it would take the title's room on an iPhone, which has no pointer.
+                if let at = tool.at, hovering, !open { StartTime(at: at) }
                 if more {
-                    Spacer(minLength: 0)
                     Image(systemName: "chevron.right").imageScale(.small).rotationEffect(.degrees(open ? 90 : 0)).accessibilityHidden(true)
                 }
             }
@@ -329,8 +333,22 @@ struct ToolRow: View {
                 }
                 .scrollIndicators(.hidden)
             }
+            if open, let at = tool.at { StartTime(at: at) }
             if !tool.agents.isEmpty { WorkflowAgentsRow(toolCallID: tool.id, agents: tool.agents) }
         }
+        .onHover { hovering = $0 }
+    }
+}
+
+/// The time a tool call or agent began, as the web's Clock shows it: hours and minutes, the date and seconds for VoiceOver.
+struct StartTime: View {
+    let at: Date
+
+    var body: some View {
+        Text(at, format: .dateTime.hour().minute())
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel(Text(at, format: .dateTime.month().day().hour().minute().second()))
     }
 }
 

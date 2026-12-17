@@ -89,6 +89,7 @@ struct WorkflowAgentState: View {
 struct AgentLine: View {
     let agent: Inaba_V1_WorkflowAgent
     let now: Date
+    @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -102,11 +103,14 @@ struct AgentLine: View {
                 if agent.error.isEmpty { Text("stopped").foregroundStyle(.secondary) } else { Text(verbatim: agent.error).foregroundStyle(.red).lineLimit(1) }
             }
             Spacer(minLength: 4)
+            // When it began, while the pointer is over it, as on the web.
+            if hovering, agent.hasStartedAt { StartTime(at: agent.startedAt.date) }
             if let d = agent.duration(now: now) { Text(verbatim: d).monospacedDigit().foregroundStyle(.secondary) }
             if !agent.command { Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.tertiary).accessibilityHidden(true) }
         }
         .font(.caption)
         .contentShape(.rect)
+        .onHover { hovering = $0 }
         .accessibilityElement(children: .combine)
     }
 }
