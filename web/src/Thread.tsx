@@ -28,6 +28,7 @@ import {
   EllipsisVerticalIcon,
   EyeOffIcon,
   CircleAlertIcon,
+  CircleHelpIcon,
   CircleStopIcon,
   CopyIcon,
   FilePenLineIcon,
@@ -109,7 +110,7 @@ import { ConfirmDialog } from "@/components/dialogs";
 import { Logo } from "@/components/logo";
 import { type AnswerLinks, AnswerLinksContext, Markdown } from "@/components/markdown";
 import { Badge } from "@/components/reui/badge";
-import { landed, newest, ProjectIcon, threadFailed, threadName, threadWorking } from "@/components/project-tree";
+import { landed, newest, ProjectIcon, threadFailed, threadName, threadState, threadWorking } from "@/components/project-tree";
 import { Button } from "@/components/ui/button";
 import { FormRequestView } from "@/components/form-request";
 import { Input } from "@/components/ui/input";
@@ -2550,6 +2551,10 @@ function Chat({
   }, [log.items, whole, first]);
   const blocks = useMemo(() => laidOut(log), [log]);
   const compacting = log.items.some((it) => it.type === "compaction" && it.status === "in_progress");
+  // A turn at work or asking, or the last one failed: said in the status pill. Background work has its own button there.
+  const failed = threadFailed(thread);
+  const asking = thread.status === ThreadStatus.WAITING;
+  const stateShown = thread.status === ThreadStatus.RUNNING || asking || failed;
   const scroller = useRef<HTMLDivElement>(null);
 
   return (
@@ -2706,7 +2711,7 @@ function Chat({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-2 px-4 pt-2 pb-4">
+      <div className="relative mx-auto grid w-full max-w-3xl grid-cols-1 gap-2 px-4 pt-2 pb-4">
         {/* What is queued, and the composer, are the driver's to change; the composer takes typing before that is known. */}
         <fieldset disabled={locked} className="contents">
         <QueueList
@@ -2724,9 +2729,17 @@ function Chat({
           onResume={() => run(link.threads.resumeQueue({ threadId }))}
         />
         </fieldset>
-        {/* A compaction under way is said here, beside the background work, not in the conversation (threadlog.Blocks). */}
-        {(compacting || (background.length > 0 && onBackground)) && (
-          <div className="flex max-w-full min-w-0 items-center gap-1 justify-self-start" role="status">
+        {/* The thread's status, floating over the conversation's foot and taking no room of its own (the thread has no
+            header to say it): what the turn is doing or that it failed, a compaction under way (not a line in the
+            conversation, threadlog.Blocks), and the background work, which opens the agents. */}
+        {(stateShown || compacting || (background.length > 0 && onBackground)) && (
+          <div className="bg-background/90 absolute bottom-full left-4 z-10 flex max-w-[calc(100%-2rem)] min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur" role="status">
+            {stateShown && (
+              <span className={cn("flex h-6 min-w-0 items-center gap-1 px-2 text-xs", failed ? "text-destructive" : "text-muted-foreground")}>
+                {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <Spinner aria-hidden className="shrink-0" />}
+                <span className="truncate">{threadState(thread, t)}</span>
+              </span>
+            )}
             {compacting && (
               <span className="text-muted-foreground flex h-6 min-w-0 items-center gap-1 px-2 text-xs">
                 <Spinner aria-hidden className="shrink-0" />
@@ -2734,7 +2747,7 @@ function Chat({
               </span>
             )}
             {background.length > 0 && onBackground && (
-              <Button type="button" variant="ghost" size="xs" className="text-muted-foreground shrink-0" onClick={onBackground}>
+              <Button type="button" variant="ghost" size="xs" className="text-muted-foreground shrink-0 rounded-full" onClick={onBackground}>
                 <Spinner aria-hidden />
                 {runningSummary(background, t)}
               </Button>
