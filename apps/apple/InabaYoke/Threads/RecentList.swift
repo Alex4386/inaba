@@ -20,6 +20,8 @@ struct RecentList: View {
     /// The one host searched, as picked from its own screen; "" for every host.
     var scope = ""
     var title: LocalizedStringKey = "Recent"
+    /// Its own rename and end dialogs are put up: off where another screen in front puts them up (RootView).
+    var dialogs = true
     /// Shows a project's threads in its host's own list, for a project the search found.
     var onOpenProject: (_ host: String, _ project: String) -> Void = { _, _ in }
     /// Opens a thread as a notification does: its host, then it.
@@ -143,7 +145,7 @@ struct RecentList: View {
         // Each host's rename and end dialogs, and its alert, over the list.
         .background {
             ForEach(shown, id: \.hostID) { w in
-                Color.clear.modifier(WorkspaceDialogs(workspace: w, enabled: true) { t in
+                Color.clear.modifier(WorkspaceDialogs(workspace: w, enabled: dialogs) { t in
                     if w.hostID == hostID, t.id == threadID { threadID = "" }
                 })
             }

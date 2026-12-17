@@ -396,6 +396,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 /// in that window's environment, as it is an ObservableObject.
 final class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
     @Published var opened: ThreadLink?
+    /// The window's scene, whose title a thread's own window sets (ThreadWindow).
+    weak var windowScene: UIWindowScene?
     /// A notification tapped before any window was there to take it.
     @MainActor static var pending: ThreadLink?
     /// Each window's own, by its scene: the scene's delegate is SwiftUI's, which holds this one out of reach, so a tap
@@ -408,15 +410,23 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
             r.actionIdentifier == UNNotificationDefaultActionIdentifier ? (r.notification.request.content.userInfo["url"] as? String).flatMap(ThreadLink.init) : nil
         }
         Self.windows.setObject(self, forKey: scene)
+        // Told: windowScene is weak, so not published, and a window drawn before this came titles itself now.
+        objectWillChange.send()
+        windowScene = scene as? UIWindowScene
         if let link = launching ?? Self.pending { opened = link }
         Self.pending = nil
     }
 }
 
-/// A thread a notification is about, from its web UI address: …/hosts/{host}/threads/{thread}.
-struct ThreadLink: Equatable {
-    let host: String
-    let thread: String
+/// A thread a notification is about, from its web UI address: …/hosts/{host}/threads/{thread}; and what a thread's
+/// window of its own is restored to (ThreadWindow).
+struct ThreadLink: Codable, Hashable {
+    var host: String
+    var thread: String
+
+    init(host: String, thread: String) {
+        (self.host, self.thread) = (host, thread)
+    }
 
     init?(_ url: String) {
         let parts = (URLComponents(string: url)?.path ?? url).split(separator: "/").map { String($0).removingPercentEncoding ?? String($0) }

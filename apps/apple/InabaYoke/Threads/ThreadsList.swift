@@ -2,6 +2,9 @@ import InabaAPI
 import InabaUI
 import SwiftUI
 
+/// What the Host menu asks of a host's list (ThreadsList) while it is not in front.
+enum HostCommand { case newThread, search, addProject, allProjects, newTerminal, settings }
+
 /// A host's projects, each with its threads, then the threads outside any project: read again every few
 /// seconds while the window is up, as the web UI's sidebar is. Searching looks through threads, the
 /// messages in them, and projects; on iPhone the tab bar's Search does, for this host. The host's own terminals are
@@ -20,6 +23,11 @@ struct ThreadsList: View {
     @Binding var openProject: String?
     /// A project whose threads to list, as a link asks; taken and cleared here.
     @Binding var openProjectThreads: String?
+    /// A Host menu command given while this list was not in front (RootView, iPad and the Mac); done and cleared here.
+    @Binding var command: HostCommand?
+    /// It is the screen in front, which puts up its own rename and end dialogs and gives the menu bar its commands: off
+    /// while another tab is, whose screen, or RootView, does (iPad and the Mac).
+    var inFront = true
     @AppStorage("projectSort") private var sort = ProjectSort.recent
     @AppStorage("terminalSort") private var terminalSort = TerminalSort.oldest
     /// Projects opened or folded by hand; the others open while a thread of theirs works, asks, or is open.
@@ -66,9 +74,9 @@ struct ThreadsList: View {
         .hostSearch(UIDevice.current.userInterfaceIdiom != .phone, text: $query, prompt: showsTerminals ? Text("Terminals") : Text("Threads, Messages and Projects"))
         .searchFocused($searching)
         .toolbar { toolbar }
-        .windowCommand(\.newThread, canStart ? { composing = Compose(projectID: nil) } : nil)
-        .windowCommand(\.search) { searching = true }
-        .windowCommand(\.hostCommands, HostCommands(
+        .windowCommand(\.newThread, inFront && canStart ? { composing = Compose(projectID: nil) } : nil)
+        .windowCommand(\.search, inFront ? { searching = true } : nil)
+        .windowCommand(\.hostCommands, !inFront ? nil : HostCommands(
             addProject: mayManage ? { addingProject = true } : nil,
             allProjects: { showProjects() },
             newTerminal: terminals.flatMap { t in t.off ? nil : { newTerminal() } },
@@ -80,6 +88,20 @@ struct ThreadsList: View {
             guard let id else { return }
             composing = Compose(projectID: id.isEmpty ? nil : id)
             openProject = nil
+        }
+        .onChange(of: command, initial: true) { _, c in
+            guard let c else { return }
+            command = nil
+            switch c {
+            case .newThread: composing = Compose(projectID: nil)
+            case .search: Task { @MainActor in searching = true }
+            case .addProject: addingProject = true
+            case .allProjects: showProjects()
+            case .newTerminal:
+                if terminals == nil { terminals = HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals) }
+                newTerminal()
+            case .settings: hostSettings = true
+            }
         }
         .onChange(of: openProjectThreads, initial: true) { _, id in
             guard let id else { return }
@@ -147,7 +169,7 @@ struct ThreadsList: View {
         }
         .modifier(HostTerminalDialogs(terminals: terminals ?? HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals),
                                       renaming: $renamingTerminal, closing: $closingTerminal))
-        .modifier(WorkspaceDialogs(workspace: workspace, enabled: !allProjects && projectSettings == nil) { t in
+        .modifier(WorkspaceDialogs(workspace: workspace, enabled: inFront && !allProjects && projectSettings == nil) { t in
             if t.id == selectedID { selectedID = "" }
         })
     }
@@ -586,18 +608,28 @@ struct ThreadGlyph: View {
         Group {
             if thread.isWorking {
                 ProgressView().controlSize(.small)
-            } else if thread.status == .waiting {
-                Image(systemName: "questionmark.circle.fill").foregroundStyle(.blue)
-            } else if thread.hasFailed {
-                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
-            } else if thread.mode == .terminal {
-                Image(systemName: "apple.terminal").foregroundStyle(.secondary)
             } else {
-                Image(systemName: "text.bubble").foregroundStyle(.secondary)
+                Image(systemName: Self.symbol(thread))
+                    .foregroundStyle(thread.status == .waiting ? AnyShapeStyle(.blue) : thread.hasFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
             }
         }
         .imageScale(.medium)
         .accessibilityHidden(true)
+    }
+
+    /// The same as a symbol alone, where a spinner cannot stand (a sidebar's tab, RootView).
+    static func symbol(_ thread: Inaba_V1_Thread) -> String {
+        if thread.isWorking {
+            "progress.indicator"
+        } else if thread.status == .waiting {
+            "questionmark.circle.fill"
+        } else if thread.hasFailed {
+            "exclamationmark.circle.fill"
+        } else if thread.mode == .terminal {
+            "apple.terminal"
+        } else {
+            "text.bubble"
+        }
     }
 }
 

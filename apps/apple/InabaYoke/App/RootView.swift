@@ -1,14 +1,13 @@
 import InabaAPI
 import SwiftUI
 
-/// Hosts, a host's projects and threads, a thread: three columns on iPad, a stack on iPhone, as the split
-/// view collapses by itself. Recent, at the top of the hosts, puts every host's threads in the middle column instead,
-/// as Mail's All Inboxes does. On iPhone, Recent and Projects (the hosts, then a host's projects) are instead the two
-/// tabs of the tab bar at the foot, each keeping its own place, as the Phone app's tabs do, with Search, Recent's
-/// threads by what was typed, as its own button at the end. The window opens on Recent again when it was the last
-/// picked on this device. What is
-/// picked is kept per window, by id, and comes back with it, except on iPhone, where it would open the app on the
-/// thread rather than the list. While a thread is on screen it is marked read.
+/// On iPhone, Recent and Projects (the hosts, then a host's projects, then a thread, a stack) are the two tabs of the
+/// tab bar at the foot, each keeping its own place, as the Phone app's tabs do, with Search, Recent's threads by what
+/// was typed, as its own button at the end. On iPad and the Mac the same tabs head one sidebar, the picked host's
+/// projects under them, each a section of its threads, every thread a tab of its own (wideTabs). The window opens on
+/// Recent again when it was the last picked on this device. What is picked is kept per window, by id, and comes back
+/// with it, except on iPhone, where it would open the app on the thread rather than the list. While a thread is on
+/// screen it is marked read.
 struct RootView: View {
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -28,13 +27,13 @@ struct RootView: View {
     /// Each host's workspace, made once for the window: Recent's rows and the open thread share their host's, so a
     /// thread read or pinned in one shows so in the other.
     @State private var workspaces: [String: HostWorkspace] = [:]
-    /// Recent is in the middle column, in place of a host's threads; on iPhone, Recent's tab is the one picked.
+    /// Recent's tab is the one picked.
     @State private var recent = false
     /// On iPhone, where the tab not shown was, its host and thread: the two tabs share the window's one of each.
     @State private var parked: [Bool: (host: String, thread: String)] = [:]
     /// Recent's column in front on iPhone, as front is the Projects tab's.
     @State private var recentFront = NavigationSplitViewColumn.sidebar
-    /// On iPhone, the Search tab is picked: Recent, by what was typed.
+    /// The Search tab is picked: Recent, by what was typed.
     @State private var searching = false
     @State private var query = ""
     /// The host whose screen Search was picked from, which it looks through unless All Hosts is picked.
@@ -44,9 +43,16 @@ struct RootView: View {
     @AppStorage("recentThreads") private var recentMode = false
     @State private var openProject: String?
     @State private var openProjectThreads: String?
+    /// A Host menu command for the host's own list to do once it is up (iPad, the Mac).
+    @State private var hostCommand: HostCommand?
     /// A thread a link opens on another host, picked once that host's change has cleared the one it had.
     @State private var pendingThread: String?
     @State private var settings = false
+    @State private var addingHost = false
+    /// The sidebar's tabs as the person arranged them, threads dragged to the tab bar among them (iPad, the Mac).
+    @AppStorage("sidebarTabs") private var savedCustomization = Data()
+    @State private var customization: TabViewCustomization?
+    @AppStorage("projectSort") private var sort = ProjectSort.recent
     /// A machine's code to approve, or an invite to accept, from a link opened in the app.
     @State private var approving: String?
     @State private var joining: String?
@@ -70,22 +76,24 @@ struct RootView: View {
     }
 
     private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    /// The iPhone's tabs and stacks: an iPhone, and an iPad window too narrow for a sidebar (Split View, Slide Over, a
+    /// narrow window), whose tab bar would have no room for the hosts, Settings or the threads.
+    private var stacked: Bool { phone || sizeClass == .compact }
+
+    /// The tab whose screen a thread not in the sidebar is pushed over, on iPad and the Mac.
+    private var baseTab: RootTab { searching ? .search : recent ? .recent : .projects }
 
     var body: some View {
         Group {
-            if phone {
-                // Recent and Projects in the tab bar at the foot. iPad and the Mac keep Recent as the sidebar's first
-                // row, the form a tab bar takes in a sidebar there.
+            if stacked {
+                // Recent and Projects in the tab bar at the foot.
                 phoneTabs
             } else {
-                split
+                wideTabs
             }
         }
         // A host removed from its settings or its row: this window leaves it if it was on it.
-        .environment(\.hostRemoved) { id in
-            if hostID == id { hostID = "" }
-            reload += 1
-        }
+        .environment(\.hostRemoved) { id in hostRemoved(id) }
         .environment(\.openThread) { host, thread in open(host: host, thread: thread) }
         .onChange(of: session.user?.id, initial: true) { _, id in
             guard let id, let server = session.inaba?.server.absoluteString else { return }
@@ -167,6 +175,10 @@ struct RootView: View {
         .onChange(of: front) { old, new in
             if old == .detail, new != .detail { threadID = "" }
         }
+        // An iPad window narrowed to the stacks with a thread open: the thread stays in front.
+        .onChange(of: stacked) { _, now in
+            if now, !threadID.isEmpty { if recent { recentFront = .detail } else { front = .detail } }
+        }
         .task(id: "\(hostID) \(threadID) \(scenePhase)") { await heartbeat() }
         // A window closed lets its seat go at once, as a web tab closing does.
         .onDisappear { if let workspace { Task { await workspace.leave() } } }
@@ -181,41 +193,49 @@ struct RootView: View {
         }
     }
 
-    /// Hosts, a host's projects and threads, a thread; on iPhone, the Projects tab.
+    /// Hosts, a host's projects and threads, a thread: the Projects tab on iPhone.
     private var split: some View {
         NavigationSplitView(preferredCompactColumn: $front) {
-            HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, recent: $recent, reload: reload)
-                #if !targetEnvironment(macCatalyst)
-                // The Mac has Settings… (⌘,) in its app menu; iPhone and iPad have no menu bar always there to hold it.
+            HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, reload: reload)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) { accountMenu }
                 }
-                #endif
         } content: {
-            Group {
-                if recent, !phone {
-                    RecentList(hostID: hostID, threadID: $threadID, reload: reload, workspace: kept, onOpen: { open(host: $0, thread: $1) })
-                // Only once the host and its workspace agree: a host picked by a link is the workspace's before the list has read it.
-                } else if let host, let workspace, host.id == workspace.hostID {
-                    // A thread picked comes to the front itself: on iPhone the list is in its own tab bar, through which
-                    // the stack does not see the pick.
-                    ThreadsList(host: host, workspace: workspace, selectedID: Binding(get: { threadID }, set: { id in
-                                    threadID = id
-                                    if !id.isEmpty { front = .detail }
-                                }), reload: reload, openProject: $openProject,
-                                openProjectThreads: $openProjectThreads)
-                        .id(workspace.hostID)
-                } else if noHosts {
-                    ContentUnavailableView("No Hosts", systemImage: "server.rack", description: Text("Add a computer to start."))
-                } else {
-                    ContentUnavailableView("No Host Selected", systemImage: "server.rack", description: Text("Pick a host to see its threads."))
-                }
-            }
-            // Room for its part of the toolbar, which with the sidebar hidden also holds the window's buttons, the
-            // sidebar's toggle and the title, and which the system does not shrink to the column.
-            .navigationSplitViewColumnWidth(min: 400, ideal: 400)
+            hostThreads
+                // Room for its part of the toolbar where the columns stand side by side (a large iPhone on its side).
+                .navigationSplitViewColumnWidth(min: 400, ideal: 400)
         } detail: {
             detail
+        }
+    }
+
+    /// The picked host's projects and threads, its terminals, settings and search: the middle of the Projects tab on
+    /// iPhone, the whole Projects tab on iPad and the Mac.
+    @ViewBuilder private var hostThreads: some View {
+        // Only once the host and its workspace agree: a host picked by a link is the workspace's before the list has read it.
+        if let host, let workspace, host.id == workspace.hostID {
+            // A thread picked comes to the front itself: on iPhone the list is in its own tab bar, through which
+            // the stack does not see the pick.
+            ThreadsList(host: host, workspace: workspace, selectedID: Binding(get: { threadID }, set: { id in
+                            threadID = id
+                            if !id.isEmpty { front = .detail }
+                        }), reload: reload, openProject: $openProject,
+                        openProjectThreads: $openProjectThreads, command: $hostCommand,
+                        inFront: stacked || threadID.isEmpty && baseTab == .projects)
+                .id(workspace.hostID)
+        } else if noHosts, stacked {
+            ContentUnavailableView("No Hosts", systemImage: "server.rack", description: Text("Add a computer to start."))
+        } else if noHosts {
+            // Here as well as in the hosts' menu: on iPad and the Mac no list of hosts stands beside it, as on iPhone.
+            ContentUnavailableView {
+                Label("No Hosts", systemImage: "server.rack")
+            } description: {
+                Text("Add a computer to start.")
+            } actions: {
+                Button("Add Host") { addingHost = true }.buttonStyle(.borderedProminent)
+            }
+        } else {
+            ContentUnavailableView("No Host Selected", systemImage: "server.rack", description: Text("Pick a host to see its threads."))
         }
     }
 
@@ -224,13 +244,7 @@ struct RootView: View {
         Group {
             if let host, let workspace, host.id == workspace.hostID, case .thread(let thread) = pick {
                 ThreadView(host: host, workspace: workspace, thread: thread, onOpen: { threadID = $0 }, onEnded: { threadID = "" })
-                    // Read once it has been on screen a moment, so a stream of events sends one mark.
-                    .task(id: "\(thread.id) \(thread.activitySeq) \(scenePhase == .active)") {
-                        guard scenePhase == .active else { return }
-                        try? await Task.sleep(for: .seconds(1))
-                        guard !Task.isCancelled else { return }
-                        await workspace.markSeen(thread)
-                    }
+                    .markedSeen(thread, in: workspace)
             } else if pick == .loading, let workspace, !workspace.error.isEmpty {
                 // Its reads keep failing, and on iPhone the list that would say so is not on screen. They go on
                 // being tried; Try Again tries at once. With no host read, it is the server that is not reached.
@@ -260,12 +274,12 @@ struct RootView: View {
         }
         // A thread fills the screen on iPhone, its message box at the foot, as Messages': no tab bar under it. Not
         // where the columns stand side by side, where it is always on screen and would hide the bar for good.
-        .toolbar(phone && sizeClass == .compact && (recent ? recentFront : front) == .detail ? .hidden : .automatic, for: .tabBar)
+        .toolbar(sizeClass == .compact && (recent ? recentFront : front) == .detail ? .hidden : .automatic, for: .tabBar)
     }
 
     /// Recent, Projects and Search in the tab bar at the foot, on iPhone.
     private var phoneTabs: some View {
-        let tab = Binding<PhoneTab>(get: { searching ? .search : recent ? .recent : .projects }, set: { tab in
+        let tab = Binding<RootTab>(get: { searching ? .search : recent ? .recent : .projects }, set: { tab in
             if tab == .search, !searching {
                 // From a host's own screen, Search looks through that host first, as its own field did.
                 // The Projects tab's list is a host's while one is picked: going back to the hosts unpicks it.
@@ -277,33 +291,198 @@ struct RootView: View {
         })
         // Search is Recent's threads, found by what was typed: the tab bar's own search button, at its end.
         return TabView(selection: tab) {
-            Tab("Recent", systemImage: "clock", value: PhoneTab.recent) { recentTab(query: "") }
-            Tab("Projects", systemImage: "folder", value: PhoneTab.projects) { split }
-            Tab(value: PhoneTab.search, role: .search) {
-                recentTab(query: query)
-                    .searchable(text: $query, prompt: searchHost.map { Text("Search \($0.name)") } ?? Text("Threads, Messages and Projects"))
-                    .hostScopes(searchHost, scope: $searchScope)
+            Tab("Recent", systemImage: "clock", value: RootTab.recent) { recentTab(query: "") }
+            Tab("Projects", systemImage: "folder", value: RootTab.projects) { split }
+            Tab(value: RootTab.search, role: .search) {
+                recentTab(query: query).searchField(query: $query, host: searchHost, scope: $searchScope)
             }
         }
         // Search stands apart at the bar's end, as Photos' does, its field showing once it is picked.
         .searchOnSearchTab()
     }
 
-    /// The tabs at the foot on iPhone.
-    private enum PhoneTab { case recent, projects, search }
+    /// The window's tabs: on iPhone the first three, at the foot; on iPad and the Mac those and each thread of the
+    /// picked host, in the sidebar.
+    private enum RootTab: Hashable { case recent, projects, search, thread(String) }
 
-    /// Recent's threads beside the open one, all of them or those found by a search.
+    /// Recent's threads beside the open one, all of them or those found by a search: on iPhone.
     private func recentTab(query: String) -> some View {
         NavigationSplitView(preferredCompactColumn: $recentFront) {
-            RecentList(hostID: hostID, threadID: $threadID, reload: reload, workspace: kept, query: query, scope: query.isEmpty ? "" : searchScope,
-                       title: searching ? "Search" : "Recent", onOpenProject: { open(host: $0, thread: nil, project: $1, projectThreads: true) },
-                       onOpen: { open(host: $0, thread: $1) })
+            recentList(query: query)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) { accountMenu }
                 }
         } detail: {
             detail
         }
+    }
+
+    /// Recent's threads, all of them or those found by a search; dialogs, whether its own put up the rename and end
+    /// dialogs: on iPad and the Mac only the screen in front does, its tabs all being kept.
+    private func recentList(query: String, dialogs: Bool = true) -> some View {
+        RecentList(hostID: hostID, threadID: $threadID, reload: reload, workspace: kept, query: query, scope: query.isEmpty ? "" : searchScope,
+                   title: searching ? "Search" : "Recent", dialogs: dialogs, onOpenProject: { open(host: $0, thread: nil, project: $1, projectThreads: true) },
+                   onOpen: { open(host: $0, thread: $1) })
+    }
+
+    /// iPad and the Mac: one sidebar, as Music's and Mail's, the hosts a menu at its head. Recent, Projects (the host's
+    /// own list: its terminals, settings, search and archived projects) and Search, then each of the host's projects,
+    /// in the threads list's order, a section of its threads, each a tab showing that thread, which can be dragged
+    /// into the tab bar the sidebar folds into. A thread picked anywhere else is its tab picked. One container, not a
+    /// split view inside the tab view, which would give two sidebars and two toggles.
+    private var wideTabs: some View {
+        let shown = host != nil && host?.id == workspace?.hostID ? workspace : nil
+        let threads = shown?.threads ?? []
+        let projects = sortProjects((shown?.projects ?? []).filter { !$0.archived }, threads: threads, by: sort)
+        // As the threads list has them: those of no project the host has, under the projects.
+        let known = Set((shown?.projects ?? []).map(\.id))
+        // The open thread stays among them once archived, until another is picked, as Mail's message moved away does:
+        // its tab, and what is typed in it, are not taken from under it.
+        let inSidebar = { (t: Inaba_V1_Thread) in !t.isArchived || t.id == threadID }
+        let others = threads.filter { !known.contains($0.projectID) && inSidebar($0) }
+        let sidebarProjects = Set(projects.map(\.id))
+        let listed = threads.contains { $0.id == threadID && (sidebarProjects.contains($0.projectID) || !known.contains($0.projectID)) }
+        let base = baseTab
+        let tab = Binding<RootTab>(get: { listed ? .thread(threadID) : base }, set: { tab in
+            if case .thread(let id) = tab { return threadID = id }
+            if tab == .search, !searching {
+                // From a host's own screen, Search looks through that host first, as on iPhone.
+                searchHost = !recent && host?.id == hostID ? host : nil
+                searchScope = searchHost?.id ?? ""
+            }
+            threadID = ""
+            (searching, recent) = (tab == .search, tab == .recent)
+            if tab != .search { recentMode = recent }
+        })
+        // A thread the sidebar does not list, as an archived one: pushed over the tab it was picked in. A tab picked must
+        // be one the sidebar has. Not one still being read, which takes its own tab once it is.
+        let unlisted = { (t: RootTab) in
+            Binding(get: { !threadID.isEmpty && !listed && base == t && pick != .loading }, set: { if !$0, !listed { threadID = "" } })
+        }
+        // Only the screen in front puts up a thread's rename and end dialogs: the tabs not shown are kept, and two
+        // dialogs asked for at once left one of them out.
+        let dialogs = { (t: RootTab) in threadID.isEmpty && base == t }
+        return TabView(selection: tab) {
+            Tab("Recent", systemImage: "clock", value: RootTab.recent) {
+                NavigationStack { recentList(query: "", dialogs: dialogs(.recent)).navigationDestination(isPresented: unlisted(.recent)) { detail } }
+            }
+            .customizationID("recent")
+            Tab("Projects", systemImage: "folder", value: RootTab.projects) {
+                NavigationStack { hostThreads.navigationDestination(isPresented: unlisted(.projects)) { detail } }
+            }
+            // The sidebar's, not the tab bar's: there Recent and Search stand, and the threads dragged up beside them.
+            .defaultVisibility(.hidden, for: .tabBar)
+            .customizationID("projects")
+            Tab(value: RootTab.search, role: .search) {
+                NavigationStack {
+                    recentList(query: query, dialogs: dialogs(.search)).searchField(query: $query, host: searchHost, scope: $searchScope)
+                        .navigationDestination(isPresented: unlisted(.search)) { detail }
+                }
+            }
+            .customizationID("search")
+            if let shown {
+                ForEach(projects, id: \.id) { p in
+                    TabSection(p.name) {
+                        ForEach(pinnedFirst(threads.filter { $0.projectID == p.id && inSidebar($0) }), id: \.id) { threadTab($0, shown) }
+                    }
+                    .sectionActions {
+                        Button("New Thread", systemImage: "plus") { open(host: shown.hostID, thread: nil, project: p.id) }
+                        Button("All Threads", systemImage: "list.bullet") { open(host: shown.hostID, thread: nil, project: p.id, projectThreads: true) }
+                    }
+                    .defaultVisibility(.hidden, for: .tabBar)
+                    .customizationID("project \(p.id)")
+                }
+                TabSection("Other Threads") {
+                    ForEach(others, id: \.id) { threadTab($0, shown) }
+                }
+                .defaultVisibility(.hidden, for: .tabBar)
+                .customizationID("other threads")
+            }
+        }
+        .tabViewStyle(.sidebarAdaptable)
+        // Kept in the window and saved as it changes, not read back from the defaults at each update: decoded again,
+        // it was a new value each time, which the tab view wrote back, and drew itself again without end.
+        .tabViewCustomization(Binding(get: { customization ?? TabViewCustomization() }, set: { c in
+            guard c != customization else { return }
+            customization = c
+            if let data = try? JSONEncoder().encode(c) { savedCustomization = data }
+        }))
+        .onAppear {
+            if customization == nil { customization = (try? JSONDecoder().decode(TabViewCustomization.self, from: savedCustomization)) ?? TabViewCustomization() }
+        }
+        .tabViewSidebarHeader {
+            // Given the account outright: the system hosts the header on its own, and laid out again (turning the
+            // iPad), it did not have it.
+            HostPicker(selectedID: $hostID, selected: $host, empty: $noHosts, adding: $addingHost, reload: reload)
+                .environment(session)
+                .environment(\.openThread) { host, thread in open(host: host, thread: thread) }
+                .environment(\.hostRemoved) { id in hostRemoved(id) }
+        }
+        #if !targetEnvironment(macCatalyst)
+        // The Mac has Settings… (⌘,) in its app menu; the iPad's menu bar is not always there to hold it.
+        .tabViewSidebarBottomBar { accountMenu }
+        #endif
+        .searchOnSearchTab()
+        // Here, not on the sidebar's header, which the system hosts on its own and drew without end for a value that
+        // changes at each update.
+        .windowCommand(\.addHost) { addingHost = true }
+        // The menu bar's New Thread, Search and Host menu while the host's own list is not in front, which gives them
+        // itself while it is: it does what they ask once shown.
+        .background {
+            if let shown, base != .projects || !threadID.isEmpty {
+                Color.clear
+                    .windowCommand(\.newThread, shown.canStart ? { hostAction(.newThread) } : nil)
+                    .windowCommand(\.search) { hostAction(.search) }
+                    .windowCommand(\.hostCommands, HostCommands(
+                        addProject: host?.may(.manageProjects) == true ? { hostAction(.addProject) } : nil,
+                        allProjects: { hostAction(.allProjects) },
+                        newTerminal: { hostAction(.newTerminal) },
+                        settings: host?.may(.hostSettings) == true ? { hostAction(.settings) } : nil))
+            }
+        }
+        // The sidebar's threads read every few seconds, as the threads list reads them while it is on screen, which
+        // it is not while another tab is.
+        .task(id: "\(shown?.hostID ?? "") \(reload) \(scenePhase != .background) \(tab.wrappedValue == .projects)") {
+            guard let shown, scenePhase != .background, tab.wrappedValue != .projects else { return }
+            var pass = 0
+            while !Task.isCancelled {
+                // The account's marks again every half minute: a thread read in a window of its own is read here too.
+                // shortcut: up to 30 s late; a mark told between the windows would make it at once.
+                if pass % 10 == 0 { await shown.refreshAccount() }
+                pass += 1
+                await shown.refresh()
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+        // Renaming and ending from a thread tab's menu, while a thread is shown: Recent's and Projects' lists ask
+        // over themselves.
+        .background {
+            if let shown {
+                Color.clear.modifier(WorkspaceDialogs(workspace: shown, enabled: !threadID.isEmpty) { t in
+                    if t.id == threadID { threadID = "" }
+                })
+            }
+        }
+    }
+
+    /// A thread in the sidebar: its title, a symbol of what it is doing, a mark while unread, and the row's swipes and
+    /// menu. It shows the thread only while picked, so threads not on screen do not follow theirs.
+    private func threadTab(_ t: Inaba_V1_Thread, _ workspace: HostWorkspace) -> some TabContent<RootTab> {
+        let actions = ThreadActions(workspace: workspace, thread: t, shown: t.id == threadID, onOpen: { threadID = $0 },
+                                    onNewThread: { open(host: workspace.hostID, thread: nil, project: $0) })
+        return Tab(value: RootTab.thread(t.id)) {
+            NavigationStack { if threadID == t.id { detail } }
+        } label: {
+            Label { ThreadTitle(thread: t) } icon: { Image(systemName: ThreadGlyph.symbol(t)) }
+        }
+        // Mail's unread dot, as the threads list has it.
+        .badge(t.id != threadID && t.isUnread(marks: workspace.marks) ? Text(Image(systemName: "circle.fill")).accessibilityLabel(Text("Unread")) : nil)
+        .swipeActions(edge: .leading) { actions.leading }
+        .swipeActions(edge: .trailing) { actions.trailing }
+        .contextMenu { actions.menu }
+        // In the sidebar only, until dragged into the tab bar.
+        .defaultVisibility(.hidden, for: .tabBar)
+        .customizationID("thread \(t.id)")
     }
 
     /// Settings, where the account, notifications, about and an administrator's administration all are: one tap.
@@ -326,11 +505,25 @@ struct RootView: View {
         return w
     }
 
+    /// A host's removal: this window leaves it if it was on it.
+    private func hostRemoved(_ id: String) {
+        if hostID == id { hostID = "" }
+        reload += 1
+    }
+
+    /// A Host menu command while the host's own list is not in front: the list is brought up, and does it.
+    private func hostAction(_ command: HostCommand) {
+        threadID = ""
+        (recent, searching) = (false, false)
+        hostCommand = command
+    }
+
     private func open(host: String, thread: String?, project: String? = nil, projectThreads: Bool = false) {
         // A thread opens beside Recent, or in Recent's tab; a host or a project is shown in its own list, whose tab
-        // takes the link's place rather than the one it had.
-        if thread == nil || project != nil, recent {
-            if phone { parked[true] = (hostID, threadID) }
+        // takes the link's place rather than the one it had. On iPad and the Mac that is the Projects tab, in place of
+        // the thread's.
+        if thread == nil || project != nil, recent || !stacked {
+            if stacked { parked[true] = (hostID, threadID) } else { threadID = "" }
             (recent, searching) = (false, false)
         }
         if host == hostID {
@@ -340,8 +533,8 @@ struct RootView: View {
             hostID = host
         }
         if thread != nil {
-            if phone, recent { recentFront = .detail } else { front = .detail }
-        } else if phone {
+            if stacked, recent { recentFront = .detail } else { front = .detail }
+        } else if stacked {
             // The host's own list, with the project it asks for over it: the Projects tab may still be on its hosts.
             front = .content
         }
@@ -384,9 +577,39 @@ struct RootView: View {
 }
 
 private extension View {
+    /// Search's field, over the host Search was picked from, or every host.
+    func searchField(query: Binding<String>, host: Inaba_V1_Host?, scope: Binding<String>) -> some View {
+        searchable(text: query, prompt: host.map { Text("Search \($0.name)") } ?? Text("Threads, Messages and Projects"))
+            .hostScopes(host, scope: scope)
+    }
+
     /// The search field only with Search picked: iOS 26's; before it, Search is a tab like the others.
     @ViewBuilder func searchOnSearchTab() -> some View {
         if #available(iOS 26.0, *) { tabViewSearchActivation(.searchTabSelection) } else { self }
+    }
+}
+
+extension View {
+    /// A thread marked read once it has been on screen a moment, so a stream of events sends one mark: the main
+    /// window's and a thread's own (ThreadWindow).
+    func markedSeen(_ thread: Inaba_V1_Thread, in workspace: HostWorkspace) -> some View {
+        modifier(MarkedSeen(thread: thread, workspace: workspace))
+    }
+}
+
+/// What markedSeen does: here for the scene's phase, which a view extension does not read.
+private struct MarkedSeen: ViewModifier {
+    @Environment(\.scenePhase) private var scenePhase
+    let thread: Inaba_V1_Thread
+    let workspace: HostWorkspace
+
+    func body(content: Content) -> some View {
+        content.task(id: "\(thread.id) \(thread.activitySeq) \(scenePhase == .active)") {
+            guard scenePhase == .active else { return }
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            await workspace.markSeen(thread)
+        }
     }
 }
 

@@ -20,30 +20,38 @@ struct ThreadActions: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .swipeActions(edge: .leading) {
-                if unread {
-                    Button("Read", systemImage: "envelope.open") { Task { await workspace.markSeen(thread) } }.tint(.blue)
-                } else if !shown, thread.activitySeq > 0 {
-                    Button("Unread", systemImage: "envelope.badge") { workspace.markUnread(thread) }.tint(.blue)
-                }
-                Button(thread.isPinned ? "Unpin" : "Pin", systemImage: thread.isPinned ? "pin.slash" : "pin") {
-                    Task { await workspace.setPinned(thread, !thread.isPinned) }
-                }
-                .tint(.yellow)
-            }
-            .swipeActions(edge: .trailing) {
-                // Not the destructive role: that takes the row away before the end is confirmed.
-                Button("End", systemImage: "trash") { workspace.ending = thread }.tint(.red)
-                Button(thread.isArchived ? "Unarchive" : "Archive", systemImage: thread.isArchived ? "tray.and.arrow.up" : "archivebox") {
-                    Task { await workspace.setArchived(thread, !thread.isArchived) }
-                }
-                .tint(.purple)
-            }
-            .contextMenu {
-                ThreadMenu(workspace: workspace, thread: thread, rename: { workspace.renaming = thread }, end: { workspace.ending = thread }, onOpen: onOpen,
-                           inContextMenu: true, markUnread: !shown && !unread && thread.activitySeq > 0, onNewThread: onNewThread,
-                           onProjectSettings: onProjectSettings)
-            }
+            .swipeActions(edge: .leading) { leading }
+            .swipeActions(edge: .trailing) { trailing }
+            .contextMenu { menu }
+    }
+
+    /// Swiped from the leading edge: read or unread, and pin. Also a sidebar's thread tab's (RootView).
+    @ViewBuilder var leading: some View {
+        if unread {
+            Button("Read", systemImage: "envelope.open") { Task { await workspace.markSeen(thread) } }.tint(.blue)
+        } else if !shown, thread.activitySeq > 0 {
+            Button("Unread", systemImage: "envelope.badge") { workspace.markUnread(thread) }.tint(.blue)
+        }
+        Button(thread.isPinned ? "Unpin" : "Pin", systemImage: thread.isPinned ? "pin.slash" : "pin") {
+            Task { await workspace.setPinned(thread, !thread.isPinned) }
+        }
+        .tint(.yellow)
+    }
+
+    /// Swiped from the trailing edge: end, and archive.
+    @ViewBuilder var trailing: some View {
+        // Not the destructive role: that takes the row away before the end is confirmed.
+        Button("End", systemImage: "trash") { workspace.ending = thread }.tint(.red)
+        Button(thread.isArchived ? "Unarchive" : "Archive", systemImage: thread.isArchived ? "tray.and.arrow.up" : "archivebox") {
+            Task { await workspace.setArchived(thread, !thread.isArchived) }
+        }
+        .tint(.purple)
+    }
+
+    var menu: some View {
+        ThreadMenu(workspace: workspace, thread: thread, rename: { workspace.renaming = thread }, end: { workspace.ending = thread }, onOpen: onOpen,
+                   inContextMenu: true, markUnread: !shown && !unread && thread.activitySeq > 0, onNewThread: onNewThread,
+                   onProjectSettings: onProjectSettings)
     }
 }
 
@@ -75,8 +83,19 @@ struct ThreadMenu: View {
     /// Opens the settings of the thread's project, a way there from the thread itself; absent where the account
     /// may not change them.
     var onProjectSettings: ((Inaba_V1_Project) -> Void)?
+    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        // The whole thread in a window of its own, beside this one, where windows can be had (iPad, the Mac): it drives
+        // as this window does, each window being its own client (ThreadWindow).
+        if supportsMultipleWindows {
+            Button("Open in New Window", systemImage: "macwindow.badge.plus") {
+                openWindow(id: "thread", value: ThreadLink(host: workspace.hostID, thread: thread.id))
+            }
+            // ⌥⌘O, as Finder's Open in New Window; the menu bar's Thread menu has it for the thread in front.
+            .keyboardShortcut("o", modifiers: [.command, .option])
+        }
         // The commonest, as a row of icons over the rest, as Mail's message menu has.
         ControlGroup {
             Button(thread.isPinned ? "Unpin" : "Pin to Top", systemImage: thread.isPinned ? "pin.slash" : "pin") {

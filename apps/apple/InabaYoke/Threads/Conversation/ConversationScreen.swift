@@ -121,7 +121,7 @@ struct ConversationScreen: View {
             // Empty on iPhone: there the inspector, never shown, still builds its content into the screen, and a second
             // panel with its own search (Files) took the screen's search, leaving Find drawn under the bar once it closed.
             .inspector(isPresented: Binding(get: { panel != nil && sizeClass != .compact }, set: { panel = $0 ? panel ?? .info : nil })) {
-                if sizeClass != .compact { panelStack.inspectorColumnWidth(min: 320, ideal: 440) }
+                if sizeClass != .compact { panelStack.inspectorColumnWidth(min: 320, ideal: 440, max: 960) }
             }
             .sheet(isPresented: Binding(get: { panel != nil && sizeClass == .compact }, set: { if !$0 { panel = nil } })) {
                 panelStack

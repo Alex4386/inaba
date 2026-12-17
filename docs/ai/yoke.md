@@ -39,9 +39,31 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
   to `ExchangeAppCode` for a token. A caught code is worthless without the verifier.
 - **Server address**: whatever is typed or pasted. No scheme means `https://`, and anything from
   `/ui` on is cut, so a whole page address works. Plain http only on the local network.
-- **Layout**: hosts, then a host's threads, then a thread. Three columns when the screen is wide
-  (iPad, Mac, tablets, foldables), a stack when it isn't. Each platform dresses it its own way
+- **Layout**: hosts, then a host's threads, then a thread. A stack on a phone, and in an iPad window too
+  narrow for a sidebar (`RootView.stacked`: Split View, Slide Over), which gets the iPhone's tabs whole. Otherwise, on
+  iPad and the Mac, one `TabView` in `.sidebarAdaptable` style (`RootView.wideTabs`), not a split view: the hosts are a
+  menu at the sidebar's head (`HostPicker` in `Hosts/HostsList.swift`), then the Recent, Projects (the
+  host's whole `ThreadsList`: terminals, sorting, settings, archived projects) and Search tabs, then each
+  project of the picked host as a `TabSection` of its threads, every thread a tab (its `+` and All Threads
+  as section actions; threads of no project under Other Threads). A thread picked in any list is its tab
+  picked (`threadID` is the selection); one the sidebar does not list (archived, still being read) is
+  pushed over the tab it was picked in, as UIKit refuses to select a hidden tab; the open thread stays in the
+  sidebar once archived, until another is picked. The tabs not in front are kept alive, so only the screen in
+  front puts up the rename and end dialogs (`dialogs`/`inFront`), and while `ThreadsList` is not in front
+  `RootView` gives the menu bar New Thread, Search and the Host menu, which bring the Projects tab up and
+  hand it the command (`HostCommand`). Only Recent and Search are in the tab bar the sidebar folds into
+  (Projects and the project sections are `defaultVisibility(.hidden, for: .tabBar)`); threads can be dragged
+  there, and the arrangement is kept in `sidebarTabs`. Android keeps three columns on wide screens. Each platform dresses it its own way
   (Apple's HIG, Material 3).
+- **A thread's own window** (iPad, Mac): Open in New Window in a thread's menu (`ThreadMenu`, so its rows,
+  its sidebar tab, its More menu and the Mac's Thread menu) opens `WindowGroup(id: "thread", for: ThreadLink)`
+  (`App/ThreadWindow.swift`): the whole thread, no sidebar, titled with it. Unlike a panel's window
+  (`PaneWindow`, which only watches) it drives: it has its own presence client id (`@SceneStorage("client")`),
+  its own `HostWorkspace` and heartbeat, as each main window has, so two windows on two threads each drive,
+  and the same thread in two windows has one driver and one watcher, as two web tabs. ⌥⌘O opens the thread in
+  front so. Its title is set on the `UIWindowScene` (SwiftUI does not make the navigation title the scene's);
+  it re-reads its host every few seconds and closes once the host is not the account's; links opened in the
+  app skip it (`handlesExternalEvents(preferring: [], allowing: [])`) for the main window.
 - **Recent**: every online host's threads in one list, as the watch's first page, in place of a host's
   threads. The grouping and order are `RecentThreads` in InabaKit's `Workspace.swift`, used by the watch
   and the iPhone, and its Kotlin twin in Android's `thread/ThreadMeta.kt`, tested in both
@@ -49,21 +71,18 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
   foot (`App/RootView.swift`): Projects holds the hosts' split view, Recent a two-column one of its own, and
   each keeps its own host and thread (`parked`), swapped into the window's one as the tab changes; a
   notification or link opens in the tab shown, a host or project link in Projects. On iPad and the Mac it
-  stays a row at the top of the hosts, as Mail's All Inboxes (`Hosts/HostsList.swift`), the form a tab bar
-  takes in a sidebar. The list is `Threads/RecentList.swift`; its rows use each host's `HostWorkspace`,
+  is the sidebar's first tab (see Layout). The list is `Threads/RecentList.swift`; its rows use each host's `HostWorkspace`,
   which `RootView` makes once a window and shares with the open thread. On Android it is the first screen's
   bottom bar, Projects and Recent (`ui/RecentScreen.kt` HomeBar). Which one was last picked is kept on the
   device (`recentThreads`).
-- **Threads and Terminals**: a host's screen has its own bottom tab bar, Threads and Terminals (the host's
-  own terminals, with a running count), each with its own empty state and add button, the last picked kept
-  on the device (`hostTerminalsShown`); no bar while the host's terminal module is off. iOS: a `TabView`
-  inside `Threads/ThreadsList.swift`, forced to the compact (bottom) bar in the iPad column, which
-  hides the root's Projects/Recent bar while it is pushed on iPhone; the thread and terminal screens pushed
-  over it hide the tab bar, as Messages has none under a chat. Those hide it only at a compact width: a
-  large iPhone on its side shows the columns side by side, and the root's bar stays. The Mac idiom would put
-  a `TabView`'s tabs in the window's toolbar, so on the Mac the two are a segmented control at the column's
-  foot instead. A thread picked there pushes the detail itself (`front`), as the split view does not see
-  a selection through the inner tab bar, and going back clears `threadID` (`onChange(of: front)`). Android: `ui/WorkspaceScreen.kt` KindBar, a
+- **Threads and Terminals**: a host's screen switches between Projects and Terminals (the host's own
+  terminals, with a running count), each with its own empty state and add button, the last picked kept
+  on the device (`hostTerminalsShown`); no switch while the host's terminal module is off. iOS: a segmented
+  `Picker` in `Threads/ThreadsList.swift`, at the top on iPhone, at the list's foot elsewhere (not a tab bar:
+  the app's own is at the foot on iPhone). The thread and terminal screens pushed over it on iPhone hide the
+  tab bar, as Messages has none under a chat; only at a compact width, as a large iPhone on its side shows
+  the columns side by side. A thread picked there pushes the detail itself (`front`), as the split view does
+  not see a selection through the tab bar, and going back clears `threadID` (`onChange(of: front)`). Android: `ui/WorkspaceScreen.kt` KindBar, a
   ShortNavigationBar, which the host's screen has in place of the first screen's.
 - **Notifications**: when the server forwards them (`push.relay.enable`), through the push relay the
   build names (`YokePushRelay` in Info.plist, `internal/pushrelay`). The relay sees a sealed handle
