@@ -16,6 +16,9 @@ struct HostSettingsView: View {
     @Environment(Session.self) private var session
     /// The host's archive policy, nil until read or when it could not be.
     @State private var archiveDays: UInt32?
+    /// The folder Clone Repository clones into, as saved and as typed; nil until read or when it could not be.
+    @State private var cloneFolder: String?
+    @State private var cloneFolderTyped = ""
     @State private var problem: String?
 
     init(host: Inaba_V1_Host, openUpdate: Bool = false, onChanged: @escaping () -> Void = {}, onRemoved: @escaping () -> Void = {}, onOpenThread: @escaping (String) -> Void = { _ in }) {
@@ -69,6 +72,23 @@ struct HostSettingsView: View {
                     Text("Threads nothing happened in for this long are archived by themselves, except pinned or working ones. Archiving can be undone.")
                 }
             }
+            if host.online, host.may(.hostSettings), let cloneFolder {
+                Section {
+                    TextField("Clone Folder", text: $cloneFolderTyped, prompt: Text(verbatim: "~"))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.body.monospaced())
+                        .submitLabel(.done)
+                        .onSubmit { Task { await setCloneFolder() } }
+                    if cloneFolderTyped != cloneFolder {
+                        Button("Save") { Task { await setCloneFolder() } }
+                    }
+                } header: {
+                    Text("Clone Folder")
+                } footer: {
+                    Text("Where Clone Repository puts a new clone unless given another path: an absolute path or ~/….")
+                }
+            }
             if host.removable {
                 Section {
                     Button("Remove Host", role: .destructive) { removing = host }
@@ -84,7 +104,10 @@ struct HostSettingsView: View {
             // About's own update rows, on a page of their own, as Settings' General has Software Update: they sit at About's foot.
             Form { HostUpdateSection(host: host, current: host.system.updateChannel) }.navigationTitle("Software Update")
         }
-        .task(id: host.online) { await loadArchiveDays() }
+        .task(id: host.online) {
+            await loadArchiveDays()
+            await loadCloneFolder()
+        }
         .problemAlert($problem)
     }
 
@@ -95,6 +118,25 @@ struct HostSettingsView: View {
         guard host.online, let inaba = session.inaba else { return }
         // An older host without the policy, or one that does not answer, simply has no row for it.
         archiveDays = try? await inaba.host(host.id).housekeeping.getArchivePolicy(request: Inaba_V1_GetArchivePolicyRequest()).value().afterDays
+    }
+
+    private func loadCloneFolder() async {
+        guard host.online, host.may(.hostSettings), let inaba = session.inaba else { return }
+        // An older host that cannot clone has no row for it.
+        guard let folder = try? await inaba.host(host.id).projects.getCloneTarget(request: Inaba_V1_GetCloneTargetRequest()).value().folder else { return }
+        (cloneFolder, cloneFolderTyped) = (folder, folder)
+    }
+
+    private func setCloneFolder() async {
+        guard let inaba = session.inaba, cloneFolderTyped != cloneFolder else { return }
+        var req = Inaba_V1_SetCloneFolderRequest()
+        req.folder = cloneFolderTyped.trimmingCharacters(in: .whitespaces)
+        do {
+            let folder = try await inaba.host(host.id).projects.setCloneFolder(request: req).value().folder
+            (cloneFolder, cloneFolderTyped) = (folder, folder)
+        } catch {
+            problem = Problem.describe(error)
+        }
     }
 
     private func setArchiveDays(_ days: UInt32) async {
