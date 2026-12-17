@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { BrowserControl, BrowserStateSchema } from "@/gen/inaba/v1/browser_pb";
-import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, newTabId } from "./tabs";
+import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, localOf, newTabId, ownerOf, shellIdOf, surfaceOf } from "./tabs";
 
 it("sees the thread's own agent take its browser once, the first word heard included", () => {
   const st = (control: BrowserControl, agentThread = "") => create(BrowserStateSchema, { control, agentThread });
@@ -34,6 +34,30 @@ it("knows the devices module's device_open however a provider titles it", () => 
 it("opens a devices tab for each device, as each shows a device of its own", () => {
   expect(newTabId("devices", [])).toBe("devices-1");
   expect(newTabId("devices", ["shell-1", "devices-1"])).toBe("devices-2");
+});
+
+it("names another thread's tabs after it, apart from the viewed thread's own", () => {
+  const open = ["shell-1", "changes-1@t2", "shell-1@t2", "thread-t2"];
+  expect(newTabId("shell", open)).toBe("shell-2");
+  expect(newTabId("shell", open, "t2")).toBe("shell-2@t2");
+  expect(newTabId("changes", open)).toBe("changes-1");
+  expect(newTabId("changes", open, "t2")).toBe("changes-1@t2");
+  expect(newTabId("changes", open, "t3")).toBe("changes-1@t3");
+  expect(ownerOf("shell-1", "t1")).toBe("t1");
+  expect(ownerOf("new-1", "t1")).toBe("t1");
+  expect(ownerOf("shell-1@t2", "t1")).toBe("t2");
+  expect(ownerOf("thread-t2", "t1")).toBe("t2");
+  expect(localOf("shell-2@t2")).toBe("shell-2");
+  expect(localOf("thread-t2")).toBe("thread-t2");
+  expect(surfaceOf("browser-3@t2")).toBe("browser");
+  expect(surfaceOf("thread-t2")).toBe("thread");
+});
+
+it("names another thread's terminal as the host takes a shell id, after the dock it is in", () => {
+  const viewed = "0123abcd4567ef89";
+  expect(shellIdOf("shell-1", viewed)).toBe("shell-1");
+  expect(shellIdOf("shell-12@9f3a00001111beef", viewed)).toBe(`shell-12_${viewed}`);
+  expect(shellIdOf("shell-12@9f3a00001111beef", viewed)).toMatch(/^[A-Za-z0-9_-]{0,32}$/);
 });
 
 describe("bindTab", () => {

@@ -388,6 +388,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   const remembered = localStorage.getItem(HOST_KEY);
   const hostId = onThread?.host ?? onTab?.host ?? onProject?.host ?? automationsAt?.host ?? projectsAt?.host ?? onTerminal?.host ?? onProjectThreads?.host ?? onHost?.host ?? (hostList?.some((h) => h.id === remembered) ? remembered! : undefined);
   const threadId = onThread?.thread ?? onTab?.thread;
+  // A thread the sidebar opens in a new tab of the thread shown (Thread.tsx's openTab).
+  const [tabAsk, setTabAsk] = useState<{ id: string; n: number }>();
   const automating = onAutomations;
   const administering = onAdmin ? ((adminAt?.section || "overview") as AdminSection) : undefined;
   const [addingHost, setAddingHost] = useState(false);
@@ -609,6 +611,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
               openProject={draft?.id}
               onSelect={(id) => (id ? openThread(id) : home())}
               onThreadSettings={threadSettings}
+              onOpenTab={threadId ? (id) => setTabAsk((a) => ({ id, n: (a?.n ?? 0) + 1 })) : undefined}
               onNewThread={openProject}
               onAddProject={() => setPalette("add")}
               onAllProjects={() => navigate(`/hosts/${shownHost}/projects`)}
@@ -706,7 +709,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             />
           </>
         ) : link && threadId ? (
-          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(paths.projectThreads(shownHost, p.id))} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} />
+          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(paths.projectThreads(shownHost, p.id))} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} openTab={tabAsk} />
         ) : (
           <>
             <Head title={pageTitle(host?.name)} />

@@ -283,3 +283,10 @@ export const useThemePrefs = () => useSyncExternalStore(theme.subscribe, themePr
 
 // main.tsx imports this module before it renders, so the saved look is on before anything draws.
 if (typeof document !== "undefined") applyTheme();
+
+// Opening a thread hides the tabs in its dock that are other threads': only its own show, and another thread's come
+// back through Open Tabs or the sidebar's Open in New Tab. On unless turned off.
+const ownTabs = localPref("inaba.ownTabs");
+export const setOwnTabs = (on: boolean) => ownTabs.set(on ? "on" : "off");
+export const ownTabsOnly = () => ownTabs.get() !== "off";
+export const useOwnTabs = () => useSyncExternalStore(ownTabs.subscribe, ownTabsOnly);

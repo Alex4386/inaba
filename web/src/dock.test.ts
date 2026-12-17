@@ -28,6 +28,8 @@ test("readLayout passes this build's layout through and refuses what it cannot r
   const l = readLayout(JSON.stringify({ dock, pages: {}, popouts: { "shell-1": { width: 800, height: 600 } }, driver: "c2" }))!;
   expect(l.dock).toEqual(dock);
   expect(l.popouts).toEqual({ "shell-1": { width: 800, height: 600 } });
+  expect(l.hidden).toEqual([]);
+  expect(readLayout(JSON.stringify({ dock, hidden: ["shell-2", 3, null] }))!.hidden).toEqual(["shell-2"]);
   for (const bad of ["", "garbage", "[]", "null", "3", JSON.stringify({ dock: 1 }), JSON.stringify({ dock: { grid: null, panels: {} } })]) expect(readLayout(bad)).toBeUndefined();
 });
 

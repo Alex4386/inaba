@@ -10,6 +10,7 @@ import {
   PinIcon,
   PlusIcon,
   ArrowDownUpIcon,
+  SquarePlusIcon,
   SquareTerminalIcon,
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -18,7 +19,7 @@ import type { HostLink } from "@/api";
 import { ProjectMenuItems, ThreadMenuItems, useProjectDialogs, useThreadDialogs, wakeTime } from "@/components/entity-menus";
 import { PeopleStack, usePeople } from "@/components/presence";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   SidebarGroup,
   SidebarGroupAction,
@@ -173,6 +174,7 @@ function ThreadRow({
   active,
   unread,
   onSelect,
+  onOpenTab,
   menu: items,
   snoozed,
 }: {
@@ -180,6 +182,8 @@ function ThreadRow({
   active: boolean;
   unread: boolean;
   onSelect: () => void;
+  /** Opens it in a tab of its own: ⌘- or Ctrl-click, or a middle click, as a link opens in a new browser tab. */
+  onOpenTab?: () => void;
   /** The thread's menu, as this place offers it. */
   menu: ReactNode;
   snoozed?: Muted;
@@ -200,7 +204,17 @@ function ThreadRow({
         setMenu(true);
       }}
     >
-      <SidebarMenuSubButton render={<button type="button" />} className="h-auto w-full items-start py-1.5 pr-7 text-left" isActive={active} onClick={onSelect}>
+      <SidebarMenuSubButton render={<button type="button" />} className="h-auto w-full items-start py-1.5 pr-7 text-left" isActive={active}
+        onClick={(e) => (onOpenTab && (e.metaKey || e.ctrlKey) ? onOpenTab() : onSelect())}
+        // Held down, the middle button would start the browser's autoscroll.
+        onMouseDown={(e) => onOpenTab && e.button === 1 && e.preventDefault()}
+        onAuxClick={(e) => {
+          if (onOpenTab && e.button === 1) {
+            e.preventDefault();
+            onOpenTab();
+          }
+        }}
+      >
         <span className="mt-0.5 shrink-0">
           {running ? (
             <Spinner />
@@ -266,7 +280,10 @@ export function ProjectTree({
   onAllProjects,
   onProjectThreads,
   onThreadSettings,
+  onOpenTab,
 }: {
+  /** Opens a thread in a new tab of the main pane, beside the one in front. */
+  onOpenTab?: (id: string) => void;
   /** Opens the page listing every project, archived ones too. */
   onAllProjects: () => void;
   /** Opens the page listing every thread of a project, archived ones too. */
@@ -298,6 +315,19 @@ export function ProjectTree({
       link={link}
       thread={th}
       shown={th.id === selected}
+      top={
+        onOpenTab && (
+          <DropdownMenuItem
+            onClick={() => {
+              setOpenMobile(false);
+              onOpenTab(th.id);
+            }}
+          >
+            <SquarePlusIcon />
+            {t("thread.openInNewTab")}
+          </DropdownMenuItem>
+        )
+      }
       onChanged={() => refresh()}
       onLabel={(label, on) => relabel(th.id, label, on)}
       onOpen={onSelect}
@@ -502,6 +532,7 @@ export function ProjectTree({
                           setOpenMobile(false);
                           onSelect(th.id);
                         }}
+                        onOpenTab={onOpenTab && (() => (setOpenMobile(false), onOpenTab(th.id)))}
                         menu={menuFor(th, project)}
                         snoozed={snoozes.thread(th.id)}
                       />
@@ -527,6 +558,7 @@ export function ProjectTree({
                   setOpenMobile(false);
                   onSelect(th.id);
                 }}
+                onOpenTab={onOpenTab && (() => (setOpenMobile(false), onOpenTab(th.id)))}
                 menu={menuFor(th)}
                 snoozed={snoozes.thread(th.id)}
               />

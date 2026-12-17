@@ -3,11 +3,12 @@ import { type Docks, oneChanges, type TabId } from "@/lib/tabs";
 
 /**
  * The thread's screen as it is shared through the host (Thread.layout): dockview's layout, the page or device each
- * browser or devices tab shows, the tabs the driver uses in windows of their own and how big those are, and who drives.
+ * browser or devices tab shows, the tabs the driver uses in windows of their own and how big those are, the tabs
+ * hidden from the dock (kept, unchecked in Open Tabs), and who drives.
  * popouts is derived from dock's popoutGroups by popoutsOf, for whoever cannot read dockview's format (Go's
  * rules.PoppedOut, and through it the apps); nothing else reads it back into a dock.
  */
-export type Layout = { dock: SerializedDockview; pages: Record<TabId, string>; popouts: Popouts; driver?: string };
+export type Layout = { dock: SerializedDockview; pages: Record<TabId, string>; popouts: Popouts; hidden: TabId[]; driver?: string };
 /** A popped-out tab's window: its inner size in CSS pixels. */
 export type Popouts = Record<TabId, { width: number; height: number }>;
 
@@ -15,8 +16,8 @@ export type Popouts = Record<TabId, { width: number; height: number }>;
 export const CONVERSATION = "conversation";
 export const MAIN_GROUP = "main";
 /**
- * The two groups the header's buttons show and hide, beside and below the conversation: the docks of before. Their ids
- * name them; tabs move freely between them and any other group split off around them.
+ * The two groups beside and below the conversation: the docks of before. Their ids name them; tabs move freely between
+ * them and any other group split off around them.
  */
 export const EDGES = ["right", "bottom"] as const;
 export type Edge = (typeof EDGES)[number];
@@ -34,8 +35,13 @@ export function readLayout(json: string): Layout | undefined {
     return undefined;
   }
   if (!isRecord(raw)) return undefined;
-  const { dock, pages, popouts, driver, ...old } = raw as Record<string, unknown>;
-  const base = { pages: isRecord(pages) ? (pages as Record<TabId, string>) : {}, popouts: isRecord(popouts) ? (popouts as Popouts) : {}, driver: typeof driver === "string" ? driver : undefined };
+  const { dock, pages, popouts, hidden, driver, ...old } = raw as Record<string, unknown>;
+  const base = {
+    pages: isRecord(pages) ? (pages as Record<TabId, string>) : {},
+    popouts: isRecord(popouts) ? (popouts as Popouts) : {},
+    hidden: Array.isArray(hidden) ? hidden.filter((x): x is string => typeof x === "string") : [],
+    driver: typeof driver === "string" ? driver : undefined,
+  };
   if (dock !== undefined) {
     const d = dock as SerializedDockview;
     return isRecord(d) && isRecord(d.grid) && isRecord(d.grid.root) && isRecord(d.panels) ? { ...base, dock: d } : undefined;

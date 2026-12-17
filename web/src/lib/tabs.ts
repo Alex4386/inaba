@@ -10,13 +10,39 @@ export type TabId = string;
 /** The id a newly opened surface gets: the next number free among the open tabs. Terminals, file trees, pages and
  * devices open as many times as wanted; the changes panel shows the thread's one diff scope, so it always gets the
  * same id and opening it again only moves and focuses the one already open. */
-export function newTabId(surface: Surface, open: TabId[]): TabId {
+export function newTabId(surface: Surface, open: TabId[], owner?: string): TabId {
+  const at = owner ? `@${owner}` : "";
   // A layout saved before there could be only one may still hold changes-2; reuse it so no second tab appears.
-  if (surface === "changes") return open.find((tab) => tab.startsWith(`${surface}-`)) ?? `${surface}-1`;
+  if (surface === "changes") return open.find((tab) => tab.startsWith(`${surface}-`) && atOf(tab) === at) ?? `${surface}-1${at}`;
   let n = 1;
-  while (open.includes(`${surface}-${n}`)) n++;
-  return `${surface}-${n}`;
+  while (open.includes(`${surface}-${n}${at}`)) n++;
+  return `${surface}-${n}${at}`;
 }
+
+/** Another thread's conversation as a tab of this one's dock: thread-{id}. */
+export const THREAD_TAB = "thread-";
+/** What a tab shows: its surface, or thread for a thread's conversation. */
+export const surfaceOf = (tab: TabId) => tab.split("-")[0] as Surface;
+const atOf = (tab: TabId) => (tab.includes("@") ? tab.slice(tab.indexOf("@")) : "");
+
+/**
+ * The thread a tab is of: a dock shows other threads' surfaces too, as {surface}-{n}@{thread}, and their
+ * conversations as thread-{id}; any other tab is the viewed thread's own.
+ */
+export function ownerOf(tab: TabId, viewed: string): string {
+  if (tab.startsWith(THREAD_TAB)) return tab.slice(THREAD_TAB.length);
+  return atOf(tab).slice(1) || viewed;
+}
+
+/** A tab's id without the thread it is of, as its own thread's dock would name it: shell-1@T is shell-1. */
+export const localOf = (tab: TabId) => tab.split("@")[0];
+
+/**
+ * The id a terminal tab's shell has in its own thread. Another thread's, opened in the viewed thread's dock, is named
+ * after that dock (shell-1_{viewed}): never one of its own thread's dock's shells, nor another dock's, and in what the
+ * host takes (up to 32 letters, digits, - and _), which @ is not.
+ */
+export const shellIdOf = (tab: TabId, viewed: string) => (tab.includes("@") ? `${localOf(tab)}_${viewed}` : tab);
 
 /** A dock of before dockview (lib/dock.ts reads them into groups): whether it shows, its tabs in order, and the one in front. */
 export type DockState = { open: boolean; tabs: TabId[]; active?: TabId };

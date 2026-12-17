@@ -20,7 +20,10 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   `initialize` itself, and an agent that answers in v1, refuses v2 (a version or request-shape error), cannot read
   it, exits or says nothing for two minutes is started again in v1, and kept in v1 for the host run once that works;
   any other error fails that start (`acp.go`'s `connect`). The v2 side is `v2.go` and its hand-written types `v2types.go` (acp-go-sdk is v1 only);
-  updates with v1's shape still go through v1's `onUpdate`. In v2 a turn ends at the session's `idle`, not when
+  updates with v1's shape still go through v1's `onUpdate`. A v2 agent's fork points before each message
+  (`cursor_update`) are logged as `SessionCursor` events; Rewind and ForkThread set `Thread.fork_from` from them, and
+  the host's `openSession` passes it as `provider.Config.ForkSessionID/ForkCursorID`, which `start2` sends as
+  `session/fork` (`provider.Forker` says whether it took; `Event.forked` marks it in the log). In v2 a turn ends at the session's `idle`, not when
   `session/prompt` answers; a turn the agent starts itself is emitted by the session as TurnStarted/TurnEnded, which
   the host runs the queue after (`agentEmit`) and the thread log shows as the agent's own (a TurnStarted with no
   message before it). `agentEmit` keeps it in order with the host's turn: one started before the host's TurnEnded
@@ -256,12 +259,19 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
 - **The web UI** (`web/`) is React + TypeScript (Vite, Tailwind, shadcn components in
   `web/src/components/ui`). It is embedded in the binaries (`internal/webui`).
   - A thread's screen (`web/src/Thread.tsx`) is one [dockview](https://dockview.dev) dock: the conversation is
-    a locked group in the middle, and the docks beside and below it are the groups with ids `right` and `bottom`,
-    which the header's buttons show and hide; the driver drags tabs between groups, splits them and pops one
-    out into a window of its own (dockview's popout group, `web/public/popout.html`). The conversation and each
-    pane are drawn once, into nodes the dock only shows, so nothing is drawn again when the layout changes.
+    a locked group in the middle, and the docks beside and below it are the groups with ids `right` and `bottom`;
+    the driver drags tabs between groups, splits them and pops one out into a window of its own (dockview's
+    popout group, `web/public/popout.html`). The conversation and each pane are drawn once, into nodes the dock
+    only shows, so nothing is drawn again when the layout changes.
+  - Tabs open from each group's + (and an empty group's picker), the header's bottom and side panel buttons show
+    and hide those docks, and a few shortcuts open tabs too (the branch button, answer links, the agent's pages).
+    Open Tabs at the header's top right lists the viewed thread's own tabs: checked while in the dock, unchecked
+    while hidden (kept, its terminal running), with each tab's menu, drag to reorder and bulk actions. The dock also
+    holds other threads' tabs, which it does not list: `thread-<id>` is that thread's conversation (the sidebar's
+    Open in New Tab), `<surface>-<n>@<thread>` its surface, read with that thread's own seat (`lib/tabs.ts`'s
+    `ownerOf`); tabs without `@` are the viewed thread's.
   - The layout is `Thread.layout`, shared through the host (`SetLayout`, `LayoutChanged`): JSON with `dock`
     (dockview's `toJSON`), `pages` (each browser or devices tab's page or device), `popouts` (each popped-out
-    tab's window size, derived from `dock`) and `driver`. `web/src/lib/dock.ts` reads it, migrates the
+    tab's window size, derived from `dock`), `hidden` (tabs out of the dock, kept) and `driver`. `web/src/lib/dock.ts` reads it, migrates the
     `{right, bottom}` docks of before, and folds popped-out tabs back before laying it out. Go and the apps read
     only `popouts` and `pages`, through `internal/rules.PoppedOut` (libinaba's `inaba_layout_popouts`).

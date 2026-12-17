@@ -116,6 +116,7 @@ export function BrowserPanel({
   onTitle,
   driving = true,
   listed,
+  fresh = false,
 }: {
   link: HostLink;
   threadId: string;
@@ -137,6 +138,8 @@ export function BrowserPanel({
   driving?: boolean;
   /** The pages as the host last told them (WatchBrowser), each change looked at at once; unset from an older host. */
   listed?: BrowserState;
+  /** Opens a page of its own rather than take one no tab shows: another thread's, whose own tabs this dock cannot see. */
+  fresh?: boolean;
 }) {
   const { t } = useI18n();
   const [pages, setPages] = useState<BrowserPage[]>();
@@ -195,8 +198,8 @@ export function BrowserPanel({
   const translate = useRef(translator());
 
   // The latest of what the dock says, read when the browser answers rather than when the call was made.
-  const ties = useRef({ bound, taken, onBind, onGone, onPages, onOpened, driving });
-  ties.current = { bound, taken, onBind, onGone, onPages, onOpened, driving };
+  const ties = useRef({ bound, taken, onBind, onGone, onPages, onOpened, driving, fresh });
+  ties.current = { bound, taken, onBind, onGone, onPages, onOpened, driving, fresh };
   // A tab with no page takes one no tab shows, or opens one, once.
   const claiming = useRef(false);
   const refresh = useCallback(
@@ -205,13 +208,13 @@ export function BrowserPanel({
         async (st) => {
           setError("");
           let pages = st.pages;
-          const { bound, taken, onBind, onGone, onPages, driving } = ties.current;
+          const { bound, taken, onBind, onGone, onPages, driving, fresh } = ties.current;
           let mine = bound;
           if (mine && !pages.some((p) => p.id === mine)) return onGone();
           // Only the driver finds a tab its page, so watchers do not each open one.
           if (!mine && driving && !claiming.current) {
             claiming.current = true;
-            mine = pages.find((p) => !taken.includes(p.id))?.id;
+            mine = fresh ? undefined : pages.find((p) => !taken.includes(p.id))?.id;
             if (!mine) {
               const opened = await link.browser.navigate({ threadId, url: "about:blank", newPage: true });
               pages = opened.pages;
