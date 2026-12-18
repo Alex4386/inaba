@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { CodeFontPicker, UiFontPicker } from "@/components/font-picker";
 import { AboutPanel } from "@/components/about-panel";
 import { ProfilePanel } from "@/components/profile-panel";
-import { type PushDevice, PushPlatform, type User } from "@/gen/inaba/v1/server_pb";
+import { type Host, type PushDevice, PushPlatform, type User } from "@/gen/inaba/v1/server_pb";
 import { useTheme } from "next-themes";
 import { type ReactNode, useState } from "react";
 import { type HostLink, notifications } from "@/api";
@@ -36,6 +36,7 @@ export function SettingsDialog({
   onClose,
   user,
   onUser,
+  onHostUsage,
   host,
   version,
 }: {
@@ -46,6 +47,8 @@ export function SettingsDialog({
   /** The signed-in account, for its profile. */
   user: User;
   onUser: (user: User) => void;
+  /** Opens a host's own usage, in its settings. */
+  onHostUsage: (host: Host) => void;
   /** The section shown; the dialog is open while it is set. */
   section?: SettingsSection;
   onSection: (section: SettingsSection) => void;
@@ -182,7 +185,7 @@ export function SettingsDialog({
           {current === "tokens" && <ApiTokensPanel />}
           {current === "about" && <AboutPanel version={version} />}
           {current === "profile" && <ProfilePanel user={user} onUser={onUser} />}
-          {current === "usage" && <UsageAcrossHosts />}
+          {current === "usage" && <UsageAcrossHosts onHost={onHostUsage} />}
         </>
       )}
     </SectionDialog>

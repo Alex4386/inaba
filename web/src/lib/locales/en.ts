@@ -51,6 +51,7 @@ export const en = {
   "usage.byProvider": "By provider",
   "usage.byHost": "By host",
   "usage.hosts": "Hosts",
+  "usage.host": "Host",
   "usage.acrossHelp": "Every host you use, added up. A host counts everyone's turns on it, not only yours.",
   "usage.notCounted": "Not counted, as they are offline or could not say: {hosts}",
   "usage.byProject": "By project",

@@ -286,7 +286,7 @@ function DayChart({ summary, measure, format, tones, byCost, name }: { summary: 
 }
 
 /** For the account: every host it uses, summed, over 7, 30 or 90 days, with each host's share. A host counts everyone's turns on it. */
-export function UsageAcrossHosts() {
+export function UsageAcrossHosts({ onHost: openHost }: { onHost: (host: Host) => void }) {
   const { t, locale } = useI18n();
   const [days, setDays] = useState<(typeof ranges)[number]>(30);
   const [list, setList] = useState<Host[]>();
@@ -361,6 +361,25 @@ export function UsageAcrossHosts() {
           </section>
         </div>
       )}
+      {/* Each host's numbers; a row opens the host's own Usage, in its settings. */}
+      <section className="grid gap-3">
+        <h3 className="text-sm font-medium">{t("usage.hosts")}</h3>
+        <DataTable
+          rows={u?.hosts}
+          getRowKey={(r) => r.id}
+          onRowClick={(r) => {
+            const h = list?.find((x) => x.id === r.id);
+            if (h) openHost(h);
+          }}
+          empty={{ icon: ActivityIcon, title: t("usage.none"), description: t("usage.noneHelp") }}
+          columns={[
+            { header: t("usage.host"), cell: (r) => <span className="block max-w-56 truncate">{hostName(r.id)}</span>, sortBy: (r) => hostName(r.id) },
+            { header: t(byCost ? "usage.cost" : "usage.tokens"), align: "right", cell: (r) => <span className="tabular-nums">{format(measure(r.totals))}</span>, sortBy: (r) => measure(r.totals) },
+            { header: t("usage.turns"), align: "right", cell: (r) => <span className="tabular-nums">{r.totals?.turns ?? 0}</span>, sortBy: (r) => r.totals?.turns ?? 0 },
+            { header: t("usage.threads"), align: "right", cell: (r) => <span className="tabular-nums">{r.totals?.threads ?? 0}</span>, sortBy: (r) => r.totals?.threads ?? 0 },
+          ]}
+        />
+      </section>
     </div>
   );
 }

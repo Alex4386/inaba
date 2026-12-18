@@ -819,6 +819,10 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         onClose={() => setSettings(undefined)}
         user={user}
         onUser={onUser}
+        onHostUsage={(h) => {
+          setSettings(undefined);
+          setHostSettings({ host: h, section: "usage" });
+        }}
         host={host && link ? { link, hostName: host.name } : undefined}
         version={config.version}
       />

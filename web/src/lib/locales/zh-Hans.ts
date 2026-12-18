@@ -51,6 +51,7 @@ export const zhHans: Record<MessageKey, string> = {
   "usage.byProvider": "按提供商",
   "usage.byHost": "按主机",
   "usage.hosts": "主机",
+  "usage.host": "主机",
   "usage.acrossHelp": "你使用的所有主机的合计。每台主机计入其上所有人的轮次，而不仅是你的。",
   "usage.notCounted": "因离线或无响应而未计入：{hosts}",
   "usage.byProject": "按项目",
