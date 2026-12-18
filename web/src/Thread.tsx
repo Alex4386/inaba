@@ -99,6 +99,7 @@ import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/compone
 import { WhereCard } from "@/components/where-card";
 import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, localOf, newTabId, ownerOf, shellIdOf, type Surface, surfaceOf, surfaces, HOST_TERMINAL_TAB, NEW_THREAD_TAB, PAGE_TAB, THREAD_TAB, type TabId } from "@/lib/tabs";
 import { NewThreadView } from "./NewThread";
+import { TabsIcon } from "@/components/tabs-icon";
 import { InTab, TabActions, TabMenu, type TabMenuItem, TabSlot } from "@/lib/in-tab";
 import { CONVERSATION, foldPopouts, type Layout, MAIN_GROUP, type Popouts, popoutsOf, readLayout, withMain } from "@/lib/dock";
 import { CLIENT, heldByOther, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
@@ -1880,6 +1881,78 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
       {/* The tab in front's own buttons (TabActions), keyed so the slot moves with it. */}
       <DockOverflow group={group} />
       {front && <TabSlotHost key={front} tab={front} />}
+      {/* This thread's tabs, from a button of their own: not for a tab of no thread. */}
+      {!(front && isThreadless(front)) && (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("tabs.open")} title={t("tabs.open")} />}>
+            <TabsIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
+            {current && (
+              <>
+                {/* Whose tabs these are: the dock can hold several threads'. */}
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="flex items-center gap-1.5">
+                    <BotIcon className="size-4 shrink-0" />
+                    <span className="max-w-60 truncate">{current.name}</span>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                {/* Its conversation only while hidden: shown, it is the page itself. */}
+                {listed.length === 0 && <DropdownMenuItem disabled>{t("tabs.none")}</DropdownMenuItem>}
+                {listed.map(({ tab, on }) => (
+                  <DropdownMenuCheckboxItem key={tab} checked={on} disabled={dock.locked} onCheckedChange={(next) => dock.toggle(tab, next)}>
+                    <TabLabel tab={tab} />
+                  </DropdownMenuCheckboxItem>
+                ))}
+                {/* Every action under the one line, closing last. */}
+                {!dock.locked && (offer.length > 0 || listed.length > 0) && (
+                  <>
+                    <DropdownMenuSeparator />
+                    {offer.length > 0 && (
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>
+                          <PlusIcon />
+                          {t("tabs.new")}
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent>
+                          {offer.map((surface) => {
+                            const Icon = sideTabIcon[surface];
+                            return (
+                              <DropdownMenuItem key={surface} onClick={() => dock.openFor(current.id, surface, group.id)}>
+                                <Icon />
+                                {t(sideTabTitle[surface])}
+                              </DropdownMenuItem>
+                            );
+                          })}
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                    )}
+                    {listed.length > 0 && (
+                      <>
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>
+                            <EyeOffIcon />
+                            {t("tabs.hide")}
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            <DropdownMenuItem onClick={bulk.hideOthers}>{t("tabs.hideOthers")}</DropdownMenuItem>
+                            <DropdownMenuItem onClick={bulk.hideOwn}>{t("tabs.hideThis")}</DropdownMenuItem>
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                        <DropdownMenuItem variant="destructive" onClick={bulk.closeOwn}>
+                          <XIcon />
+                          {t("tabs.closeThis")}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("browser.more")} title={t("browser.more")} />}>
           <MoreHorizontalIcon />
@@ -1902,78 +1975,6 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
               </DropdownMenuSub>
             </>
           )}
-          {!(front && isThreadless(front)) && (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <ListChecksIcon />
-                {t("tabs.open")}
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-auto whitespace-nowrap">
-                {current && (
-                  <>
-                    {/* Whose tabs these are: the dock can hold several threads'. */}
-                    <DropdownMenuGroup>
-                      <DropdownMenuLabel className="flex items-center gap-1.5">
-                        <BotIcon className="size-4 shrink-0" />
-                        <span className="max-w-60 truncate">{current.name}</span>
-                      </DropdownMenuLabel>
-                    </DropdownMenuGroup>
-                    <DropdownMenuSeparator />
-                    {/* Its conversation only while hidden: shown, it is the page itself. */}
-                    {listed.length === 0 && <DropdownMenuItem disabled>{t("tabs.none")}</DropdownMenuItem>}
-                    {listed.map(({ tab, on }) => (
-                      <DropdownMenuCheckboxItem key={tab} checked={on} disabled={dock.locked} onCheckedChange={(next) => dock.toggle(tab, next)}>
-                        <TabLabel tab={tab} />
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                    {/* Every action under the one line, closing last. */}
-                    {!dock.locked && (offer.length > 0 || listed.length > 0) && (
-                      <>
-                        <DropdownMenuSeparator />
-                        {offer.length > 0 && (
-                          <DropdownMenuSub>
-                            <DropdownMenuSubTrigger>
-                              <PlusIcon />
-                              {t("tabs.new")}
-                            </DropdownMenuSubTrigger>
-                            <DropdownMenuSubContent>
-                              {offer.map((surface) => {
-                                const Icon = sideTabIcon[surface];
-                                return (
-                                  <DropdownMenuItem key={surface} onClick={() => dock.openFor(current.id, surface, group.id)}>
-                                    <Icon />
-                                    {t(sideTabTitle[surface])}
-                                  </DropdownMenuItem>
-                                );
-                              })}
-                            </DropdownMenuSubContent>
-                          </DropdownMenuSub>
-                        )}
-                        {listed.length > 0 && (
-                          <>
-                            <DropdownMenuSub>
-                              <DropdownMenuSubTrigger>
-                                <EyeOffIcon />
-                                {t("tabs.hide")}
-                              </DropdownMenuSubTrigger>
-                              <DropdownMenuSubContent>
-                                <DropdownMenuItem onClick={bulk.hideOthers}>{t("tabs.hideOthers")}</DropdownMenuItem>
-                                <DropdownMenuItem onClick={bulk.hideOwn}>{t("tabs.hideThis")}</DropdownMenuItem>
-                              </DropdownMenuSubContent>
-                            </DropdownMenuSub>
-                            <DropdownMenuItem variant="destructive" onClick={bulk.closeOwn}>
-                              <XIcon />
-                              {t("tabs.closeThis")}
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                      </>
-                    )}
-                  </>
-                )}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          )}
           {front &&
             dock.menuOf(front).map((item) => (
               <DropdownMenuItem key={item.label} disabled={item.disabled} onClick={item.onSelect}>
@@ -1984,7 +1985,7 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
           {/* This group's own, under the tab's: emptied, it goes. Closing ends the viewed thread's tabs and only hides other threads' (drop). */}
           {!dock.locked && (
             <>
-              {(thread || !(front && isThreadless(front)) || (front && dock.menuOf(front).length > 0)) && <DropdownMenuSeparator />}
+              {(thread || (front && dock.menuOf(front).length > 0)) && <DropdownMenuSeparator />}
               <DropdownMenuSub>
                 {/* Red as a closing item is (variant destructive), its submenu holding the closing itself. */}
                 <DropdownMenuSubTrigger data-variant="destructive" className="text-destructive focus:bg-destructive/10 focus:text-destructive data-popup-open:bg-destructive/10 data-popup-open:text-destructive dark:focus:bg-destructive/20 dark:data-popup-open:bg-destructive/20 *:[svg]:text-destructive">
