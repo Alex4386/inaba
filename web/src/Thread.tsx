@@ -100,7 +100,7 @@ import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/compone
 import { WhereCard } from "@/components/where-card";
 import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, localOf, newTabId, ownerOf, shellIdOf, type Surface, surfaceOf, surfaces, HOST_TERMINAL_TAB, NEW_THREAD_TAB, PAGE_TAB, THREAD_TAB, type TabId } from "@/lib/tabs";
 import { NewThreadView } from "./NewThread";
-import { InTab } from "@/lib/in-tab";
+import { InTab, TabActions, TabSlot } from "@/lib/in-tab";
 import { CONVERSATION, foldPopouts, type Layout, MAIN_GROUP, type Popouts, popoutsOf, readLayout, withMain } from "@/lib/dock";
 import { CLIENT, heldByOther, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import type { Host } from "./gen/inaba/v1/server_pb";
@@ -279,6 +279,9 @@ export function ThreadView({
   const [fileOf, setFileOf] = useState<Record<TabId, string | undefined>>({});
   // The title of the page each browser tab shows, as its tab's name.
   const [titleOf, setTitleOf] = useState<Record<TabId, string | undefined>>({});
+  // Each tab's place for its own buttons beside its group's …, there while it is in front (TabActions).
+  const [slots, setSlots] = useState<Record<TabId, HTMLElement | null>>({});
+  const setSlot = useCallback((tab: TabId, el: HTMLElement | null) => setSlots((s) => (s[tab] === el ? s : { ...s, [tab]: el })), []);
   // The tabs unchecked in Open Tabs: out of the dock, what they show kept (a terminal runs on, a page stays open), and
   // back where their kind is when checked again. Part of the layout everyone sees.
   const [hidden, setHidden] = useState<TabId[]>([]);
@@ -1059,10 +1062,6 @@ export function ThreadView({
                 {t("thread.restart")}
               </DropdownMenuItem>
             )}
-            <DropdownMenuCheckboxItem checked={info} onCheckedChange={(on) => setInfo(on)}>
-              <InfoIcon />
-              {t("thread.info")}
-            </DropdownMenuCheckboxItem>
     </DropdownMenuGroup>
   );
   const threadMenu = (
@@ -1129,6 +1128,7 @@ export function ThreadView({
     corner,
     menu: threadMenu,
     view: viewMenu,
+    setSlot,
     people: <PeopleStack people={here} label={driving ? t("drive.watchers") : undefined} />,
     state: threadWorking(thread) || switching ? "working" : threadFailed(thread) ? "failed" : undefined,
     threads,
@@ -1163,6 +1163,11 @@ export function ThreadView({
   };
   const main = (
       <div className="@container relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+        <TabActions>
+          <Button size="icon-sm" variant={info ? "secondary" : "ghost"} aria-pressed={info} aria-label={t("thread.info")} title={t("thread.info")} onClick={() => setInfo((v) => !v)}>
+            <InfoIcon />
+          </Button>
+        </TabActions>
         {info && (
           <WhereCard
             host={host}
@@ -1172,7 +1177,8 @@ export function ThreadView({
             provider={provider?.displayName || thread.provider}
             onChanges={git?.repository && driving ? () => openSurface(undefined, "changes") : undefined}
             branches={driving ? { list: branches.branches, switching: branches.switching, onSwitch: branches.checkout } : undefined}
-            className="absolute top-14 right-3 z-10"
+            // Right under the tab bar, whose … opens it: the conversation has no header of its own.
+            className="absolute top-2 right-3 z-10"
           >
             <WorkflowReader value={readWorkflowAgent}>
               <RunningAgents tasks={running} open={agentsOpen} onOpenChange={setAgentsOpen} workflows={agentGroups} onStop={driving ? stopTask : undefined} onGoTo={(b) => goTo.current?.(b.toolCallId, b.callSeq)} />
@@ -1309,15 +1315,15 @@ export function ThreadView({
           />
         </div>
       </div>
-      {createPortal(main, nodeOf(CONVERSATION))}
+      {createPortal(<TabSlot.Provider value={slots[CONVERSATION]}>{main}</TabSlot.Provider>, nodeOf(CONVERSATION))}
       {tabs.map((tab) =>
         createPortal(
-          <>
+          <TabSlot.Provider value={slots[tab]}>
             {drawn(tab) && pane(tab)}
             {/* The driver's own window shows it; everyone else is told, and may open one of their own. A driver gone
                 without saving (the browser closed) leaves its popouts in the layout: with the seat free, they are not. */}
             {!driving && !!driver && popouts[tab] && <PoppedOut own={!!driver && !other} url={tabUrl(tab)} name={`inaba-${threadId}-${tab}`} size={popouts[tab]} />}
-          </>,
+          </TabSlot.Provider>,
           nodeOf(tab),
           tab,
         ),
@@ -1430,6 +1436,8 @@ type DockCtx = {
   view: ReactNode;
   /** Who else has the thread open, beside that same …. */
   people: ReactNode;
+  /** Where a tab's own buttons go, set by its group's header while it is in front. */
+  setSlot: (tab: TabId, el: HTMLElement | null) => void;
   /** The conversation's tab says the thread is at work, or failed. */
   state?: "working" | "failed";
   /** Each thread with tabs in the dock, and its tabs: in the dock or hidden. */
@@ -1849,6 +1857,8 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
   return (
     <div className="flex h-full items-center gap-2 px-1">
       {thread && dock.people}
+      {/* The tab in front's own buttons (TabActions), keyed so the slot moves with it. */}
+      {front && <TabSlotHost key={front} tab={front} />}
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("browser.more")} title={t("browser.more")} />}>
           <MoreHorizontalIcon />
@@ -1971,6 +1981,14 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
       </DropdownMenu>
     </div>
   );
+}
+
+/** The place beside a group's … where the tab in front puts its own buttons (TabActions). */
+function TabSlotHost({ tab }: { tab: TabId }) {
+  const { setSlot } = useDock();
+  // Stable, so the slot is set once and not cleared and set again at each draw.
+  const ref = useCallback((el: HTMLSpanElement | null) => setSlot(tab, el), [setSlot, tab]);
+  return <span className="flex items-center gap-1 empty:hidden" ref={ref} />;
 }
 
 /** An empty group: the surfaces to open in it, each with its key. */

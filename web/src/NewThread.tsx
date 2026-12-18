@@ -40,7 +40,8 @@ import { uploadAttachments } from "@/lib/upload";
 import { cached, keep } from "@/lib/host-cache";
 import { useI18n } from "@/lib/i18n";
 import { agentLanguageChoice, agentLanguageTag } from "@/lib/settings";
-import { shortPath } from "@/lib/utils";
+import { useInTab } from "@/lib/in-tab";
+import { cn, shortPath } from "@/lib/utils";
 
 /**
  * Whether a branch name looks valid to git, so a typo shows before the thread is started.
@@ -70,6 +71,7 @@ export function NewThreadView({
   onCreated: (threadId: string) => void;
 }) {
   const { t, locale } = useI18n();
+  const inTab = useInTab();
   const people = usePeople();
   // The list last read from the host first, so the composer is there at once on a slow link.
   const [providers, setProviders] = useState<Provider[]>(() => cached(link.hostId, "providers", ProviderSchema) ?? []);
@@ -261,7 +263,8 @@ export function NewThreadView({
           host={host}
           cwd={project.cwd}
           git={git}
-          className="absolute top-14 right-3 z-10"
+          // Under the header; in a tab, right under the tab bar, which has its buttons.
+          className={cn("absolute right-3 z-10", inTab ? "top-2" : "top-14")}
         />
       )}
       <form
