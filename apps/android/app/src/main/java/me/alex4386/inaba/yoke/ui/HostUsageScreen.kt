@@ -52,6 +52,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.connectrpc.getOrThrow
 import com.google.protobuf.Timestamp
 import inaba.v1.Host
+import inaba.v1.Server
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Currency
@@ -233,6 +235,120 @@ internal fun HostUsageScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
                 }
             }
             // What was read before stays, with why the newer could not be.
+            if (s != null) error?.let { ProblemBanner(it, Modifier.align(Alignment.BottomCenter)) }
+        }
+    }
+}
+
+/**
+ * What every host the account uses spent, added up by the server (GetUsageAcrossHosts): the account's Settings › Usage.
+ * Its chart stacks each day by host, and a host's row opens that host's own Usage.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun AccountUsageScreen(inaba: Inaba, onBack: () -> Unit, onHost: (String) -> Unit) {
+    val background = MaterialTheme.colorScheme.surfaceContainer
+    var days by rememberSaveable { mutableIntStateOf(30) }
+    var usage by remember { mutableStateOf<Server.UsageAcrossHosts?>(null) }
+    var names by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var tries by remember { mutableIntStateOf(0) }
+    var refreshing by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(days, tries) {
+        try {
+            val from = (System.currentTimeMillis() - days * DateUtils.DAY_IN_MILLIS) / 1000
+            val request = Server.GetUsageAcrossHostsRequest.newBuilder().setFrom(Timestamp.newBuilder().setSeconds(from)).build()
+            usage = inaba.hosts.getUsageAcrossHosts(request).getOrThrow()
+            error = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = Problem.describe(e)
+        }
+        refreshing = false
+    }
+    // The hosts' names; without them, their ids.
+    LaunchedEffect(tries) {
+        attempt({}) { names = inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList.associate { it.id to it.name } }
+    }
+    val host = { id: String -> names[id]?.ifEmpty { null } ?: id }
+    val s = usage
+    val byCost = s?.currency?.isNotEmpty() == true
+    val money = remember(s?.currency) {
+        NumberFormat.getCurrencyInstance().apply { currency = runCatching { Currency.getInstance(s?.currency) }.getOrDefault(Currency.getInstance("USD")) }
+    }
+    val compact = remember { CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT) }
+    val count = remember { NumberFormat.getIntegerInstance() }
+    val tokens = stringResource(R.string.n_tokens, "%s")
+    val amount = { t: Host.UsageTotals -> if (byCost) money.format(t.cost) else tokens.format(compact.format(t.totalTokens)) }
+    Screen(stringResource(R.string.usage), onBack = onBack, background = background) { padding ->
+        PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; tries++ }, modifier = Modifier.padding(padding).fillMaxSize()) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
+                item {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                        RANGES.forEachIndexed { i, n ->
+                            SegmentedButton(days == n, { days = n }, SegmentedButtonDefaults.itemShape(i, RANGES.size)) { Text(stringResource(R.string.days_range, n)) }
+                        }
+                    }
+                }
+                item { Footer(stringResource(R.string.usage_across_hosts_detail)) }
+                if (s == null) {
+                    item { Box(Modifier.fillParentMaxHeight(0.7f).fillMaxWidth()) { Unread(error) { tries++ } } }
+                    return@LazyColumn
+                }
+                item {
+                    Group(listOf<SheetRow>(
+                        { shapes -> ValueRow(stringResource(if (byCost) R.string.usage_cost else R.string.usage_tokens), shapes) { Plain(amount(s.totals)) } },
+                        { shapes -> ValueRow(stringResource(R.string.turns), shapes) { Plain(count.format(s.totals.turns)) } },
+                        { shapes -> ValueRow(stringResource(R.string.threads), shapes) { Plain(count.format(s.totals.threads)) } },
+                        { shapes -> ValueRow(stringResource(R.string.hosts), shapes) { Plain(count.format(s.hostsCount)) } },
+                    ))
+                }
+                item { Header(stringResource(if (byCost) R.string.cost_by_day else R.string.tokens_by_day)) }
+                item {
+                    SegmentedListItem(shapes = ListItemDefaults.segmentedShapes(0, 1)) {
+                        val bars = remember(s) { dayBars(s.daysList, byCost) }
+                        // A host keeps its colour whichever day it is on: the server lists them most used first.
+                        val palette = MaterialTheme.colorScheme.let { listOf(it.primary, it.tertiary, it.secondary, it.error, it.outline, it.inversePrimary) }
+                        val hosts = remember(s) { (s.hostsList.map { it.id } + bars.flatMap { b -> b.parts.map { it.first } }).distinct() }
+                        val colors = hosts.withIndex().associate { (i, id) -> id to palette[i % palette.size] }
+                        DayChart(
+                            bars, colors, stringResource(if (byCost) R.string.cost_by_day else R.string.tokens_by_day),
+                            picked = s.daysList.find { it.date == picked }?.let { "${dayName(it.date)}: ${amount(it.totals)}" },
+                            pickedAt = bars.indexOfFirst { it.date == picked },
+                            first = bars.firstOrNull()?.let { dayName(it.date) }.orEmpty(), last = bars.lastOrNull()?.let { dayName(it.date) }.orEmpty(),
+                            legend = hosts.map { host(it) to colors.getValue(it) },
+                            axis = { v -> if (byCost) money.format(v) else compact.format(v) },
+                        ) { i -> picked = i?.let { bars[it].date } }
+                    }
+                }
+                if (s.hostsCount > 0) {
+                    item { Header(stringResource(R.string.hosts)) }
+                    item {
+                        Group(s.hostsList.map<Host.UsageSummary.Group, SheetRow> { g ->
+                            { shapes ->
+                                SegmentedListItem(
+                                    onClick = { onHost(g.id) }, shapes = shapes,
+                                    supportingContent = { Text(pluralStringResource(R.plurals.turns_count, g.totals.turns.toInt(), count.format(g.totals.turns))) },
+                                    trailingContent = { Plain(amount(g.totals)) },
+                                ) { Text(host(g.id)) }
+                            }
+                        })
+                    }
+                }
+                if (s.providersCount > 0) {
+                    item { Header(stringResource(R.string.by_provider)) }
+                    item {
+                        Group(s.providersList.map<Host.UsageSummary.Group, SheetRow> { g -> { shapes -> MeterRow(g.id, amount(g.totals), "", usageShare(g.totals, s.totals, byCost), shapes) } })
+                    }
+                }
+                if (s.leftOutCount > 0) item { Footer(stringResource(R.string.usage_left_out, s.leftOutList.joinToString(", ") { host(it) })) }
+            }
             if (s != null) error?.let { ProblemBanner(it, Modifier.align(Alignment.BottomCenter)) }
         }
     }

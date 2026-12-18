@@ -21,8 +21,11 @@ data class DayBar(val date: String, val parts: List<Pair<String, Double>>) {
 }
 
 /** The chart's bars, a day each, oldest first, with the days nothing was used (HostUsageView.chart's bars). */
-fun dayBars(s: Host.UsageSummary): List<DayBar> =
-    s.daysList.map { d -> DayBar(d.date, d.providersList.map { it.id to usageValue(it.totals, s.byCost) }.filter { it.second > 0 }) }
+fun dayBars(s: Host.UsageSummary): List<DayBar> = dayBars(s.daysList, s.byCost)
+
+/** The same from days alone, as the server sends them for every host added up, each day's groups being hosts. */
+fun dayBars(days: List<Host.UsageSummary.Day>, byCost: Boolean): List<DayBar> =
+    days.map { d -> DayBar(d.date, d.providersList.map { it.id to usageValue(it.totals, byCost) }.filter { it.second > 0 }) }
 
 /** Which bar is at x in a chart that wide; null when there is none. */
 fun barAt(x: Float, width: Float, bars: Int): Int? = if (bars <= 0 || width <= 0) null else (x / width * bars).toInt().coerceIn(0, bars - 1)

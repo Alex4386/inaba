@@ -1421,4 +1421,9 @@
     <string name="auto_resume_detail">エージェントの使用量の上限でターンが止まったとき、上限がリセットされたらスレッドが自動で「continue」を送信します。</string>
     <string name="auto_resume_follow_host">ホストの設定に従う</string>
     <string name="continues_at">%1$sに続行</string>
+    <string name="usage_across_hosts_detail">使っているすべてのホストの合計です。各ホストには自分の分だけでなく、そのホストの全員のターンが含まれます。</string>
+    <string name="usage_left_out">オフラインまたは応答がなく含まれていないホスト: %1$s</string>
+    <plurals name="turns_count">
+        <item quantity="other">%1$sターン</item>
+    </plurals>
 </resources>

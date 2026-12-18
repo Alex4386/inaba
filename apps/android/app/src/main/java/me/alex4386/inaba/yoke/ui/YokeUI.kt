@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.NoAccounts
@@ -293,6 +294,7 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         }
         composable("settings") { SettingsScreen(app, signedIn, onBack = { nav.popBackStack() }, onOpen = { nav.navigate("settings/$it") }) }
         composable("settings/profile") { ProfileScreen(app, signedIn, onBack = { nav.popBackStack() }) }
+        composable("settings/usage") { AccountUsageScreen(signedIn, onBack = { nav.popBackStack() }) { nav.navigate("hostsettings/$it/usage") } }
         composable("settings/sessions") { SessionsScreen(signedIn, onBack = { nav.popBackStack() }) }
         composable("settings/apps") { AppsScreen(signedIn, onBack = { nav.popBackStack() }) }
         composable("settings/tokens") { TokensScreen(app, signedIn, onBack = { nav.popBackStack() }) }
@@ -627,6 +629,8 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
                 item { EntryRow(stringResource(R.string.signed_in_apps), Icons.Outlined.Apps, ListItemDefaults.segmentedShapes(2, 4)) { onOpen("apps") } }
                 item { EntryRow(stringResource(R.string.api_tokens), Icons.Outlined.Key, ListItemDefaults.segmentedShapes(3, 4)) { onOpen("tokens") } }
                 item { Footer(stringResource(if (u.oidc) R.string.security_oidc_detail else R.string.security_password_detail)) }
+                // Every host the account uses, added up.
+                item { Box(Modifier.padding(top = 8.dp)) { EntryRow(stringResource(R.string.usage), Icons.Outlined.BarChart) { onOpen("usage") } } }
             }
             item { Header(stringResource(R.string.notifications)) }
             itemsIndexed(modes) { i, (m, title, detail) ->
