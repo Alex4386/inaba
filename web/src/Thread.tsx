@@ -1433,10 +1433,12 @@ function DockTab({ api }: IDockviewPanelHeaderProps) {
           {/* A terminal, page or file tree says whose it is: the dock can hold several threads'. */}
           {owner && (
             <>
-              <DropdownMenuLabel className="flex items-center gap-1.5">
-                <BotIcon className="size-4 shrink-0" />
-                <span className="max-w-60 truncate">{owner}</span>
-              </DropdownMenuLabel>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="flex items-center gap-1.5">
+                  <BotIcon className="size-4 shrink-0" />
+                  <span className="max-w-60 truncate">{owner}</span>
+                </DropdownMenuLabel>
+              </DropdownMenuGroup>
               <DropdownMenuSeparator />
             </>
           )}
@@ -1708,6 +1710,14 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
             <DropdownMenuSubContent className="w-auto whitespace-nowrap">
               {current && (
                 <>
+                  {/* Whose tabs these are: the dock can hold several threads'. */}
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="flex items-center gap-1.5">
+                      <BotIcon className="size-4 shrink-0" />
+                      <span className="max-w-60 truncate">{current.name}</span>
+                    </DropdownMenuLabel>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
                   {/* Its conversation only while hidden: shown, it is the page itself. */}
                   {listed.length === 0 && <DropdownMenuItem disabled>{t("tabs.none")}</DropdownMenuItem>}
                   {listed.map(({ tab, on }) => (
