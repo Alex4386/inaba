@@ -94,6 +94,7 @@ import me.alex4386.inaba.yoke.thread.Conversation
 import me.alex4386.inaba.yoke.thread.DeviceRules
 import me.alex4386.inaba.yoke.thread.DeviceStream
 import me.alex4386.inaba.yoke.thread.DevicesSession
+import kotlinx.coroutines.launch
 
 /**
  * The host's simulators and emulators, over the conversation as its browser is: the list to open one from, and the open
@@ -242,10 +243,14 @@ private fun DeviceScreen(session: DevicesSession, device: Devices.Device, using:
     val agentTouch = session.agent?.takeIf { it.hasTouch() }?.touch
     val touchAt = agentTouch?.let { DeviceRules.touchPoint(it, ios, screen) }
     val ping = remember { Animatable(1f) }
+    // The dot, shown a moment each time the agent touches, as a finger lifts; not for a touch from before it was opened.
+    val shown = remember { Animatable(0f) }
+    val firstSeq = remember { agentTouch?.seq }
     LaunchedEffect(agentTouch?.seq) {
-        if (agentTouch != null) {
-            ping.snapTo(0f)
-            ping.animateTo(1f, tween(900))
+        if (agentTouch != null && agentTouch.seq != firstSeq) {
+            launch { ping.snapTo(0f); ping.animateTo(1f, tween(900)) }
+            shown.snapTo(1f)
+            shown.animateTo(0f, tween(300, delayMillis = 700))
         }
     }
     val label = stringResource(R.string.devices_screen, device.name)
@@ -300,15 +305,15 @@ private fun DeviceScreen(session: DevicesSession, device: Devices.Device, using:
                     // serve-sim's picture of a turned simulator is its portrait framebuffer, turned upright here.
                     modifier = Modifier.align(Alignment.Center).requiredSize(if (sideways) h else w, if (sideways) w else h).rotate(rotation),
                 )
-                // Where the agent last touched: a dot that stays, and a ring each time it touches again.
+                // Where the agent touched: a dot and a ring each time it touches, gone a moment later.
                 touchAt?.let { p ->
                     val tint = MaterialTheme.colorScheme.primary
                     val ring = MaterialTheme.colorScheme.surface
                     Canvas(Modifier.fillMaxSize()) {
                         val at = Offset((p.x * size.width).toFloat(), (p.y * size.height).toFloat())
                         if (ping.value < 1f) drawCircle(tint.copy(alpha = 0.4f * (1 - ping.value)), 16.dp.toPx() * (0.5f + ping.value), at)
-                        drawCircle(ring, 8.dp.toPx(), at)
-                        drawCircle(tint, 6.dp.toPx(), at)
+                        drawCircle(ring.copy(alpha = shown.value), 8.dp.toPx(), at)
+                        drawCircle(tint.copy(alpha = shown.value), 6.dp.toPx(), at)
                     }
                 }
             }

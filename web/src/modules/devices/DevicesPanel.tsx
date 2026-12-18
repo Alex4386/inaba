@@ -364,9 +364,14 @@ function DeviceScreen({
         >
           <div ref={holder} className="absolute top-0 left-0" style={media} />
           {touchAt && (
-            // Where the agent last touched: a dot that stays, and a ring each time it touches again.
-            <div aria-hidden className="pointer-events-none absolute z-10 transition-[left,top] duration-150 ease-out" style={{ left: touchAt.x * frame.width, top: touchAt.y * frame.height }}>
-              <span key={String(agent?.touch?.seq)} className="bg-primary/40 absolute -top-4 -left-4 size-8 animate-ping rounded-full [animation-iteration-count:2]" />
+            // Where the agent touched, each time it touches: a dot and a ring, gone a moment later, as a finger lifts.
+            <div
+              key={String(agent?.touch?.seq)}
+              aria-hidden
+              className="animate-out fade-out-0 fill-mode-forwards pointer-events-none absolute z-10 delay-700 duration-300"
+              style={{ left: touchAt.x * frame.width, top: touchAt.y * frame.height }}
+            >
+              <span className="bg-primary/40 absolute -top-4 -left-4 size-8 animate-ping rounded-full [animation-iteration-count:1]" />
               <span className="bg-primary ring-background absolute -top-1.5 -left-1.5 size-3 rounded-full ring-2" />
             </div>
           )}

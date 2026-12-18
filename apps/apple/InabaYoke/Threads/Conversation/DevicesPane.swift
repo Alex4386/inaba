@@ -818,6 +818,8 @@ private final class DeviceScreenView: UIView {
         dot.frame.size = CGSize(width: 12, height: 12)
         dot.layer.cornerRadius = 6
         dot.isUserInteractionEnabled = false
+        // Shown only a moment each time the agent touches, as a finger lifts.
+        dot.alpha = 0
         surface.addSubview(dot)
         catcher.accessibilityLabel = String(localized: "Typing into the device")
         catcher.send = { [weak self] typed in
@@ -879,9 +881,12 @@ private final class DeviceScreenView: UIView {
         dot.isHidden = touch == nil
         if let touch {
             let at = CGPoint(x: touch.x * frame.width, y: touch.y * frame.height)
-            UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.15) { self.dot.center = at }
             if pingSoon {
                 pingSoon = false
+                dot.layer.removeAllAnimations()
+                dot.center = at
+                dot.alpha = 1
+                UIView.animate(withDuration: 0.3, delay: 0.7) { self.dot.alpha = 0 }
                 if !UIAccessibility.isReduceMotionEnabled { ping(at) }
             }
         }
@@ -900,7 +905,7 @@ private final class DeviceScreenView: UIView {
         let fade = CABasicAnimation(keyPath: "opacity")
         (fade.fromValue, fade.toValue) = (1, 0)
         let both = CAAnimationGroup()
-        (both.animations, both.duration, both.repeatCount) = ([grow, fade], 0.6, 2)
+        (both.animations, both.duration, both.repeatCount) = ([grow, fade], 0.6, 1)
         ring.opacity = 0
         ring.add(both, forKey: "ping")
         CATransaction.commit()
