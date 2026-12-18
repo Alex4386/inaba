@@ -1,4 +1,3 @@
-import { WorkingIcon } from "@/components/active-icons";
 import {
   ArchiveIcon,
   BellOffIcon,
@@ -218,7 +217,7 @@ function ThreadRow({
       >
         <span className="mt-0.5 shrink-0">
           {running ? (
-            <WorkingIcon className="text-muted-foreground" />
+            <Spinner />
           ) : waiting ? (
             <CircleHelpIcon className="text-info size-4" />
           ) : failed ? (
@@ -488,7 +487,7 @@ export function ProjectTree({
                   <SnoozedMark muted={snoozes.project(project.id)} />
                   {/* Who has the project's own page open. */}
                   <PeopleStack size="xs" people={people.filter((p) => p.projectId === project.id && !p.threadId)} />
-                  {listedThreads.some(threadWorking) && <WorkingIcon className="text-muted-foreground group-data-open/project:hidden" />}
+                  {listedThreads.some(threadWorking) && <Spinner className="group-data-open/project:hidden" />}
                 </CollapsibleTrigger>
                 {/* One menu, shown on hover or while open, holds what a project offers. */}
                 <DropdownMenu>

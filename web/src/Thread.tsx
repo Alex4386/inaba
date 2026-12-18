@@ -1612,7 +1612,7 @@ function TabLabel({ tab }: { tab: TabId }) {
   const title: MessageKey | undefined = sideTabTitle[surfaceOf(tab)];
   return (
     <>
-      {state === "working" ? <WorkingIcon className="text-muted-foreground" /> : state === "failed" ? <CircleAlertIcon className="text-destructive size-4 shrink-0" /> : <Icon className="size-4 shrink-0" />}
+      {state === "working" ? <Spinner className="text-muted-foreground size-4 shrink-0" /> : state === "failed" ? <CircleAlertIcon className="text-destructive size-4 shrink-0" /> : <Icon className="size-4 shrink-0" />}
       {name ? (
         <span className="max-w-40 truncate" title={name}>
           {dock.fileOf[tab] ? name.split("/").at(-1) : name}
@@ -3061,7 +3061,7 @@ function Chat({
           <div className="animate-in fade-in-0 slide-in-from-bottom-1 bg-background/90 absolute bottom-full left-4 z-10 flex duration-150 max-w-[calc(100%-2rem)] min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur" role="status">
             {stateShown && (
               <span className={cn("flex h-6 min-w-0 items-center gap-1 px-2 text-xs", failed ? "text-destructive" : "text-muted-foreground")}>
-                {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <WorkingIcon aria-hidden className="size-3.5" />}
+                {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <Spinner aria-hidden className="shrink-0" />}
                 <span className="truncate">{t(failed ? "thread.failed" : asking ? "thread.asks" : "thread.working")}</span>
               </span>
             )}
@@ -3163,7 +3163,7 @@ const WorkLog = memo(
       // Open while the agent works, so its steps show as they happen; folded once it has answered.
       <details className="group/work border-border/60 border-b pb-2" open={running}>
         <summary className="text-muted-foreground flex cursor-pointer list-none items-center gap-1.5 text-sm tabular-nums [&::-webkit-details-marker]:hidden">
-          {running && <WorkingIcon />}
+          {running && <Spinner />}
           {running ? t("chat.working") : turn.endedAt !== undefined && t("chat.workedFor", { duration })}
           {background > 0 && (
             <span className="flex items-center gap-1 text-xs">
