@@ -40,8 +40,6 @@ import {
   SearchIcon,
   ShieldQuestionIcon,
   MoreHorizontalIcon,
-  PanelBottomIcon,
-  PanelRightIcon,
   PlusIcon,
   RotateCwIcon,
   SquareTerminalIcon,
@@ -98,7 +96,7 @@ import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/compone
 
 import { WhereCard } from "@/components/where-card";
 import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, localOf, newTabId, ownerOf, shellIdOf, type Surface, surfaceOf, surfaces, HOST_TERMINAL_TAB, THREAD_TAB, type TabId } from "@/lib/tabs";
-import { CONVERSATION, EDGES, type Edge, foldPopouts, type Layout, MAIN_GROUP, type Popouts, popoutsOf, readLayout, withMain } from "@/lib/dock";
+import { CONVERSATION, foldPopouts, type Layout, MAIN_GROUP, type Popouts, popoutsOf, readLayout, withMain } from "@/lib/dock";
 import { CLIENT, heldByOther, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import type { Host } from "./gen/inaba/v1/server_pb";
 import { FilesPanel, rawUrl } from "@/components/files-panel";
@@ -267,7 +265,6 @@ export function ThreadView({
   // back where their kind is when checked again. Part of the layout everyone sees.
   const [hidden, setHidden] = useState<TabId[]>([]);
   // Whether the docks beside and below the conversation show, for the header's buttons.
-  const [edges, setEdges] = useState<Record<Edge, boolean>>({ right: false, bottom: false });
   const [discarding, setDiscarding] = useState<() => void>();
   const guard = (list: TabId[], go: () => void) => {
     if (!list.some((x) => unsaved.current.has(x))) return go();
@@ -279,17 +276,12 @@ export function ThreadView({
   const isMobile = useIsMobile();
   // What opens a tab shows it: the dock is the page, on a phone too.
   const reveal = () => {};
-  // The dock beside or below the conversation, shown, made again where it was if its last tab took it away.
-  const edgeGroup = (e: Edge) => {
+  // Where a tab opens when no group is asked for: the active group, as an editor opens one where one is working (not
+  // a window of its own), else the conversation's. There is no side or bottom panel to open it in out of sight.
+  const activeGroup = () => {
     const api = dock.current!;
-    const g = groupById(e) ?? api.addGroup({ id: e, direction: e === "right" ? "right" : "below" });
-    if (!g.api.isVisible) g.api.setVisible(true);
-    return g;
-  };
-  const toggleDock = (e: Edge) => {
-    const g = groupById(e);
-    if (g?.api.isVisible) g.api.setVisible(false);
-    else if (dock.current) edgeGroup(e);
+    const active = api.activeGroup?.api.location.type === "grid" ? api.activeGroup : undefined;
+    return active ?? api.getPanel(CONVERSATION)?.group ?? api.groups.find((g) => g.api.location.type === "grid") ?? api.addGroup();
   };
   // Every tab's id, those hidden too, so a new tab never takes a hidden one's (and its terminal or page).
   const taken = () => [...dockTabs(), ...now.current.hidden];
@@ -324,16 +316,15 @@ export function ThreadView({
       for (const tab of list) dock.current?.getPanel(tab)?.api.close();
     });
   // The group a new tab of a surface goes to: the one with that surface's tabs already, else the right dock.
-  const groupFor = (surface: Surface, otherwise: Edge = "right") => dock.current?.panels.find((p) => p.id !== CONVERSATION && surfaceOf(p.id) === surface)?.group ?? edgeGroup(otherwise);
+  const groupFor = (surface: Surface) => dock.current?.panels.find((p) => p.id !== CONVERSATION && surfaceOf(p.id) === surface && p.group.api.location.type === "grid")?.group ?? activeGroup();
   // Opens a surface of the thread: another terminal, file tree or page each time, and the one diff brought to the
   // front, in the dock beside or below. What this browser opens, it shows: on a phone too.
-  const openSurface = (where: string, surface: Surface) => {
+  const openSurface = (where: string | undefined, surface: Surface) => {
     const api = dock.current;
     if (!api) return;
     const tab = newTabId(surface, taken());
     if (show(tab)) return;
-    const group = (EDGES as readonly string[]).includes(where) ? edgeGroup(where as Edge) : groupById(where);
-    api.addPanel({ id: tab, component: "pane", position: { referenceGroup: group ?? edgeGroup("right") } });
+    api.addPanel({ id: tab, component: "pane", position: { referenceGroup: (where && groupById(where)) || groupFor(surface) } });
     reveal();
   };
   // Another thread of the host opened here as a tab, from the sidebar or a tab bar's +: brought to the front if open
@@ -344,9 +335,7 @@ export function ThreadView({
     if (!api) return;
     if (hidden.includes(tab)) return unhide(tab);
     if (show(tab)) return;
-    // In the group asked for, else the active one, as an editor opens a tab where one is working (not a window of its own).
-    const active = api.activeGroup?.api.location.type === "grid" ? api.activeGroup : undefined;
-    const group = (into && groupById(into)) || active || api.getPanel(CONVERSATION)?.group || edgeGroup("right");
+    const group = (into && groupById(into)) || activeGroup();
     api.addPanel({ id: tab, component: "pane", position: { referenceGroup: group } });
     reveal();
   };
@@ -365,7 +354,7 @@ export function ThreadView({
     setDiffScope(turn.after);
     if (!now$.current.driving) return;
     const tab = ownTab("changes");
-    if (!tab || !show(tab)) openSurface("right", "changes");
+    if (!tab || !show(tab)) openSurface(undefined, "changes");
   };
   // The page of the thread's browser each browser tab shows, and the device each devices tab shows, shared with the layout.
   const [pageOf, setPageOf] = useState<Record<TabId, string>>({});
@@ -527,6 +516,12 @@ export function ThreadView({
     }
     // The conversation is a tab like the others: its group has a tab bar and takes tabs dropped in, whatever an
     // older layout said.
+    // A layout from when the side and bottom panels could be hidden: their tabs show, and an empty one goes.
+    for (const g of [...api.groups]) {
+      if (g.api.location.type !== "grid" || g.api.isVisible) continue;
+      if (g.panels.length) g.api.setVisible(true);
+      else api.removeGroup(g);
+    }
     const own = api.getPanel(CONVERSATION)?.group;
     if (own) {
       own.header.hidden = false;
@@ -752,7 +747,7 @@ export function ThreadView({
   const openFile = ({ path, line, folder, outside }: FindFileLinksResponse_Link) => {
     const tab = ownTab("files") ?? newTabId("files", taken());
     setFileRequest({ tab, path, line: line || undefined, folder, outside });
-    if (!show(tab)) openSurface("right", "files");
+    if (!show(tab)) openSurface(undefined, "files");
   };
   // What the agent's answers point at on the host: its pictures through the files module, its links in this
   // browser or, for the one driving, the thread's own on the host. Made each render: it is read on a click.
@@ -935,7 +930,7 @@ export function ThreadView({
     const panel = changesTab ? dock.current?.getPanel(changesTab) : undefined;
     if (panel && (!panel.group.api.isVisible || !panel.api.isActive)) show(panel.id);
     else if (changesTab) closeTab(changesTab);
-    else openSurface("right", "changes");
+    else openSurface(undefined, "changes");
   };
   const here = people.filter((p) => p.threadId === threadId);
   const other = !!driver && !driving && heldByOther(driver, clients, here);
@@ -958,8 +953,7 @@ export function ThreadView({
   };
 
   // The agent's browser is seen once it uses it: its first browser tool brings the browser tab to the front, or opens
-  // one, which takes the agent's page, in the side or bottom dock that is open, where the person is looking, or the
-  // side one when neither is. Only a call made just now, not one replayed as the thread opens, and once a visit, so a tab closed on
+  // one, which takes the agent's page, beside the other browser tabs or else in the active group. Only a call made just now, not one replayed as the thread opens, and once a visit, so a tab closed on
   // purpose stays closed.
   const showBrowser = () => {
     if (browserShown.current || !now$.current.driving || !modules.has("browser")) return;
@@ -967,8 +961,7 @@ export function ThreadView({
     // One already in the dock comes to the front there: a new one would take a blank page of its own, not the agent's.
     const tab = ownTab("browser");
     if (!tab || !show(tab)) {
-      const shown = (e: Edge) => groupById(e)?.api.isVisible;
-      openSurface(!shown("right") && shown("bottom") ? "bottom" : "right", "browser");
+      openSurface(undefined, "browser");
     }
   };
   // The host saying this thread's agent took the browser is the sure sign, made by a workflow's agents and before
@@ -988,7 +981,7 @@ export function ThreadView({
     // A device the agent opened shows in the devices tab, as its browser does in the browser tab.
     if (!devicesShown.current && unshown("devices") && called(isDeviceOpenTool)) {
       devicesShown.current = true;
-      openSurface("right", "devices");
+      openSurface(undefined, "devices");
     }
   };
   const sideChat = side && (
@@ -998,7 +991,7 @@ export function ThreadView({
   );
   // The thread's actions, in its tab bar's … (and, on a phone, its header's): where it is, its changes, the docks and
   // the info card, then the thread's own menu.
-  // The thread's view of itself, at the top of the …: its changes, a restart, the info card and the docks.
+  // The thread's view of itself, at the top of the …: its changes, a restart and the info card.
   const viewMenu = (
     <DropdownMenuGroup>
             {git?.repository && (
@@ -1018,20 +1011,6 @@ export function ThreadView({
               <InfoIcon />
               {t("thread.info")}
             </DropdownMenuCheckboxItem>
-            {(["bottom", "right"] as const).map((dock) => {
-              const on = edges[dock];
-              return (
-                <DropdownMenuCheckboxItem
-                  key={dock}
-                  checked={on}
-                  disabled={!driving}
-                  onCheckedChange={() => toggleDock(dock)}
-                >
-                  {dock === "bottom" ? <PanelBottomIcon /> : <PanelRightIcon />}
-                  {t(`dock.${dock}`)}
-                </DropdownMenuCheckboxItem>
-              );
-            })}
     </DropdownMenuGroup>
   );
   const threadMenu = (
@@ -1108,7 +1087,7 @@ export function ThreadView({
     // A thread's surface opened in a group: the viewed thread's as its own tabs are, another's as its tabs are named.
     openFor: (owner, surface, into) => {
       if (owner === threadId) return openSurface(into, surface);
-      dock.current?.addPanel({ id: newTabId(surface, taken(), owner), component: "pane", position: { referenceGroup: groupById(into) ?? edgeGroup("right") } });
+      dock.current?.addPanel({ id: newTabId(surface, taken(), owner), component: "pane", position: { referenceGroup: groupById(into) ?? activeGroup() } });
     },
     offerFor: (owner) => (owner === threadId ? available : surfaces.filter((x) => x === "changes" || modules.has(x))),
     locked: !driving,
@@ -1117,12 +1096,7 @@ export function ThreadView({
     titleOf,
     available: driving ? available : [],
     open: openSurface,
-    hide: (e) => groupById(e)?.api.setVisible(false),
     close: closeTabs,
-    moveTo: (tab, e) => {
-      const panel = dock.current?.getPanel(tab);
-      if (panel) panel.api.moveTo({ group: edgeGroup(e) });
-    },
     // Not on a phone, which opens a tab for a window anyway.
     popOut: isMobile ? undefined : popOut,
   };
@@ -1135,7 +1109,7 @@ export function ThreadView({
             git={git}
             connection={direct ? "direct" : "relayed"}
             provider={provider?.displayName || thread.provider}
-            onChanges={git?.repository && driving ? () => openSurface("right", "changes") : undefined}
+            onChanges={git?.repository && driving ? () => openSurface(undefined, "changes") : undefined}
             branches={driving ? { list: branches.branches, switching: branches.switching, onSwitch: branches.checkout } : undefined}
             className="absolute top-14 right-3 z-10"
           >
@@ -1253,7 +1227,6 @@ export function ThreadView({
               const tabsNow = () => setTabs(api.panels.map((p) => p.id).filter((id) => id !== CONVERSATION));
               const changed = () => {
                 setDockRev((n) => n + 1);
-                setEdges({ right: !!api.getGroup("right")?.api.isVisible, bottom: !!api.getGroup("bottom")?.api.isVisible });
               };
               api.onDidAddPanel((panel) => {
                 tabsNow();
@@ -1404,16 +1377,13 @@ type DockCtx = {
   available: Surface[];
   /** Opens a surface in a group, by its id. */
   open: (group: string, surface: Surface) => void;
-  hide: (edge: Edge) => void;
   close: (tabs: TabId[]) => void;
-  moveTo: (tab: TabId, edge: Edge) => void;
   popOut?: (tab: TabId) => void;
 };
 const DockContext = createContext<DockCtx | undefined>(undefined);
 const useDock = () => useContext(DockContext)!;
 // The dock in the app's own colours, light and dark (index.css).
 const inabaTheme: DockviewTheme = { name: "inaba", className: "dockview-theme-inaba" };
-const dockMoveLabel = { right: "dock.toRight", bottom: "dock.toBottom" } as const;
 
 /** Puts a node of the page here, and leaves it be once this goes: another place may have taken it already. */
 function Mount({ node, className }: { node: HTMLElement; className?: string }) {
@@ -1546,13 +1516,6 @@ function TabMenuItems({ tab, group, out, hidden = false, list, after }: { tab: T
   const dock = useDock();
   return (
     <>
-      {/* A hidden tab is in no group to move from: it is checked to come back. */}
-      {!hidden && EDGES.filter((e) => group !== e).map((e) => (
-        <DropdownMenuItem key={e} onClick={() => dock.moveTo(tab, e)}>
-          {e === "bottom" ? <PanelBottomIcon /> : <PanelRightIcon />}
-          {t(dockMoveLabel[e])}
-        </DropdownMenuItem>
-      ))}
       {/* Not another thread's surface, whose window (tabUrl) would read it as this thread's, nor a new tab, which only the driver picks in. */}
       {/* The conversation stays in this window: the page around it is the thread's. */}
       {dock.popOut && !out && !hidden && localOf(tab) === tab && tab !== CONVERSATION && (

@@ -277,7 +277,7 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
     closed, and the thread has no header of its own: the top left tab bar starts with the sidebar's toggle, and each
     tab bar has a + right after its tabs (a search of the host's threads, one picked opening there as a tab) and a
     "…" at its end. The "…" has the actions of the tab in front of that group: for a conversation the thread's view
-    toggles (changes, info, the bottom and side docks) and its menu (Thread ▸); then Open tabs ▸, the tabs of the
+    toggles (changes, info) and its menu (Thread ▸); then Open tabs ▸, the tabs of the
     front tab's thread, checked while in the dock and hidden (kept, its terminal running) when unchecked, with New
     tab ▸, Hide tabs ▸ (other threads / this thread) and Close all tabs. A tab's own menu is its right-click (on a
     phone a ⋮ beside its ×), headed by its thread's name. `thread-<id>` is another thread's conversation (the
