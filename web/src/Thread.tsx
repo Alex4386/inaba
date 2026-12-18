@@ -100,7 +100,7 @@ import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/compone
 import { WhereCard } from "@/components/where-card";
 import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, localOf, newTabId, ownerOf, shellIdOf, type Surface, surfaceOf, surfaces, HOST_TERMINAL_TAB, NEW_THREAD_TAB, PAGE_TAB, THREAD_TAB, type TabId } from "@/lib/tabs";
 import { NewThreadView } from "./NewThread";
-import { InTab, TabActions, TabSlot } from "@/lib/in-tab";
+import { InTab, TabActions, TabMenu, type TabMenuItem, TabSlot } from "@/lib/in-tab";
 import { CONVERSATION, foldPopouts, type Layout, MAIN_GROUP, type Popouts, popoutsOf, readLayout, withMain } from "@/lib/dock";
 import { CLIENT, heldByOther, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import type { Host } from "./gen/inaba/v1/server_pb";
@@ -282,6 +282,17 @@ export function ThreadView({
   // Each tab's place for its own buttons beside its group's …, there while it is in front (TabActions).
   const [slots, setSlots] = useState<Record<TabId, HTMLElement | null>>({});
   const setSlot = useCallback((tab: TabId, el: HTMLElement | null) => setSlots((s) => (s[tab] === el ? s : { ...s, [tab]: el })), []);
+  // Each tab's own items for its group's … (useTabMenu), kept aside and read when the menu opens; one setter a tab, kept.
+  const menus = useRef(new Map<TabId, TabMenuItem[]>());
+  const menuSetters = useRef(new Map<TabId, (items: TabMenuItem[]) => void>());
+  const menuSetter = (tab: TabId) => {
+    let set = menuSetters.current.get(tab);
+    if (!set) {
+      set = (items) => void menus.current.set(tab, items);
+      menuSetters.current.set(tab, set);
+    }
+    return set;
+  };
   // The tabs unchecked in Open Tabs: out of the dock, what they show kept (a terminal runs on, a page stays open), and
   // back where their kind is when checked again. Part of the layout everyone sees.
   const [hidden, setHidden] = useState<TabId[]>([]);
@@ -1129,6 +1140,7 @@ export function ThreadView({
     menu: threadMenu,
     view: viewMenu,
     setSlot,
+    menuOf: (tab) => menus.current.get(tab) ?? [],
     people: <PeopleStack people={here} label={driving ? t("drive.watchers") : undefined} />,
     state: threadWorking(thread) || switching ? "working" : threadFailed(thread) ? "failed" : undefined,
     threads,
@@ -1319,7 +1331,9 @@ export function ThreadView({
       {tabs.map((tab) =>
         createPortal(
           <TabSlot.Provider value={slots[tab]}>
+            <TabMenu.Provider value={menuSetter(tab)}>
             {drawn(tab) && pane(tab)}
+            </TabMenu.Provider>
             {/* The driver's own window shows it; everyone else is told, and may open one of their own. A driver gone
                 without saving (the browser closed) leaves its popouts in the layout: with the seat free, they are not. */}
             {!driving && !!driver && popouts[tab] && <PoppedOut own={!!driver && !other} url={tabUrl(tab)} name={`inaba-${threadId}-${tab}`} size={popouts[tab]} />}
@@ -1438,6 +1452,8 @@ type DockCtx = {
   people: ReactNode;
   /** Where a tab's own buttons go, set by its group's header while it is in front. */
   setSlot: (tab: TabId, el: HTMLElement | null) => void;
+  /** A tab's own … items (useTabMenu). */
+  menuOf: (tab: TabId) => TabMenuItem[];
   /** The conversation's tab says the thread is at work, or failed. */
   state?: "working" | "failed";
   /** Each thread with tabs in the dock, and its tabs: in the dock or hidden. */
@@ -1950,6 +1966,13 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
               </DropdownMenuSubContent>
             </DropdownMenuSub>
           )}
+          {front &&
+            dock.menuOf(front).map((item) => (
+              <DropdownMenuItem key={item.label} disabled={item.disabled} onClick={item.onSelect}>
+                {item.icon}
+                {item.label}
+              </DropdownMenuItem>
+            ))}
           {/* This group's own: emptied, it goes. Closing ends the viewed thread's tabs and only hides other threads' (drop). */}
           {!dock.locked && (
             <DropdownMenuSub>

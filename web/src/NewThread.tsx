@@ -40,7 +40,7 @@ import { uploadAttachments } from "@/lib/upload";
 import { cached, keep } from "@/lib/host-cache";
 import { useI18n } from "@/lib/i18n";
 import { agentLanguageChoice, agentLanguageTag } from "@/lib/settings";
-import { useInTab } from "@/lib/in-tab";
+import { useInTab, useTabMenu } from "@/lib/in-tab";
 import { cn, shortPath } from "@/lib/utils";
 
 /**
@@ -134,6 +134,8 @@ export function NewThreadView({
     providers[0];
   // Taking up a session the agent keeps, started outside inaba.
   const [importing, setImporting] = useState(false);
+  // In a tab, Import a Session is in its …, not a button over the page.
+  useTabMenu([{ label: t("import.title"), icon: <HistoryIcon />, disabled: !provider?.structured, onSelect: () => setImporting(true) }]);
   // An agent that also has a terminal can be started there instead of the chat.
   const [terminalMode, setTerminalMode] = useState(false);
   // Until the providers are in, the message box is offered as for an agent: typing need not wait, only sending does.
@@ -222,6 +224,8 @@ export function NewThreadView({
             (p) => p.projectId === project.id && !p.threadId,
           )}
         />
+        {/* In a tab, it is in the tab's … (useTabMenu). */}
+        {!inTab && (
         <Button
           className={
             people.some((p) => p.projectId === project.id && !p.threadId)
@@ -237,6 +241,7 @@ export function NewThreadView({
           <HistoryIcon data-icon="inline-start" />
           <span className="hidden sm:inline">{t("import.title")}</span>
         </Button>
+        )}
         <Button
           size="icon-sm"
           variant={info ? "secondary" : "ghost"}
