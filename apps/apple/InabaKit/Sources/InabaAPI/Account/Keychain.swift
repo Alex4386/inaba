@@ -13,6 +13,14 @@ public enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
+    /// The servers a token is kept for.
+    public static func servers() -> [String] {
+        var out: AnyObject?
+        let q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecReturnAttributes: true, kSecMatchLimit: kSecMatchLimitAll]
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let items = out as? [[String: Any]] else { return [] }
+        return items.compactMap { $0[kSecAttrAccount as String] as? String }
+    }
+
     /// Every token yoke kept: what deleting the app leaves behind in the Keychain, cleared on its next first launch.
     /// True when there was one to clear.
     @discardableResult

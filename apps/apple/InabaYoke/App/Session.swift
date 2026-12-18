@@ -26,9 +26,13 @@ final class Session {
 
     /// Waiting for the first unlock since a restart to read the sign-in.
     private var unlocked: [NSObjectProtocol] = []
+    /// Started before the first unlock since a restart: this process may read its defaults empty for its whole life,
+    /// as iOS kept what it read before the unlock.
+    private var startedLocked = false
 
     init() {
         guard UIApplication.shared.isProtectedDataAvailable else {
+            startedLocked = true
             // Started before the first unlock since a restart (woken by a push, or prewarmed): the defaults and the
             // Keychain cannot be read yet, and read as empty they would look like a first launch, which clears the
             // sign-in. A process suspended at the unlock never hears of it, so becoming active reads it too.
@@ -50,17 +54,28 @@ final class Session {
         unlocked.forEach(NotificationCenter.default.removeObserver)
         unlocked = []
         signedOutReason = UserDefaults.standard.string(forKey: "signedOutReason")
-        // The Keychain outlives the app; a token from before it was deleted is not signed in again.
-        if !UserDefaults.standard.bool(forKey: "launched") {
+        // The Keychain outlives the app; a token from before it was deleted is not signed in again. A first launch is
+        // told by the defaults and a file in the container together, both gone with the app, and never by a process
+        // started before the unlock, whose defaults can read empty: that cleared a good sign-in after a restart.
+        let marker = URL.applicationSupportDirectory.appending(path: "launched")
+        let launched = UserDefaults.standard.bool(forKey: "launched") || FileManager.default.fileExists(atPath: marker.path)
+        if !launched && !startedLocked {
             if Keychain.removeAll() { said(String(localized: "Inaba Yoke was installed again, or its settings were lost, so its sign-in was cleared.")) }
-            UserDefaults.standard.set(true, forKey: "launched")
         }
+        UserDefaults.standard.set(true, forKey: "launched")
+        if !FileManager.default.fileExists(atPath: marker.path) {
+            try? FileManager.default.createDirectory(at: marker.deletingLastPathComponent(), withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: marker.path, contents: nil)
+        }
+        // A server read empty for the same reason is the one the Keychain keeps a token for.
+        if lastServer.isEmpty, let kept = Keychain.servers().first { lastServer = kept }
         if let url = URL(string: lastServer), let token = Keychain.token(for: lastServer) {
             // Shown signed in at once; who it is comes when the server answers.
             inaba = watched(Inaba(server: url, token: token, tokenID: tokenID))
             Task { await refreshUser() }
         }
-        WatchLink.shared.send(server: inaba?.server.absoluteString, token: inaba?.token)
+        // Nothing read by a process started before the unlock is not a sign-out to hand the watch.
+        if inaba != nil || !startedLocked { WatchLink.shared.send(server: inaba?.server.absoluteString, token: inaba?.token) }
     }
 
     /// Keeps why yoke signed out by itself, with when, for the sign-in to say however long after; nil forgets it.
