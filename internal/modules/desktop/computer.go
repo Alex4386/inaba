@@ -287,7 +287,9 @@ func (t *tools) show(ctx context.Context, o on, p []float64, ptr *inabav1.Deskto
 // down around them for pause, and shows watchers ptr at p (display pixels, or where the cursor is).
 func (t *tools) act(ctx context.Context, o on, ptr *inabav1.DesktopPointer, p []float64, hold []string, pause time.Duration, ins ...*inabav1.DesktopInput) (*mcp.CallToolResult, any, error) {
 	// A person who took the desktop keeps it; the call answers before its client gives up.
-	if err := t.s.agentActs(ctx, o.sc, t.thread); err != nil {
+	if err := t.s.agentActs(ctx, o.sc, t.thread); errors.Is(err, errDeclined) || errors.Is(err, errUnanswered) {
+		return nil, nil, err
+	} else if err != nil {
 		return waiting("The user has taken the desktop and has not given it back yet. Nothing was done. Call this tool again to keep waiting, or tell the user you are waiting.")
 	}
 	// A hold given back too late to fit in the call is not cut short and called a failure.

@@ -1068,6 +1068,8 @@
     <string name="unknown">Unknown</string>
     <string name="desktop_agents">Let Agents Use the Desktop</string>
     <string name="desktop_agents_detail">Gives threads’ agents tools to see this machine’s screen and use its mouse and keyboard, as the person at it can. Applies to agent sessions started after the change.</string>
+    <string name="desktop_auto_allow">Allow Desktop Use Automatically</string>
+    <string name="desktop_auto_allow_detail">When off, an agent asks in its thread’s chat each time it starts using the desktop, and uses it once someone there allows it.</string>
     <string name="keep_awake">Keep the Screen Awake</string>
     <string name="keep_awake_detail">While the module runs, this machine’s display does not sleep and its screen does not lock. Anyone at the machine can use it unlocked.</string>
     <string name="desktop_helper">Secure Screens and Administrator Windows</string>

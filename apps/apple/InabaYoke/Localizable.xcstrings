@@ -1,6 +1,62 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Allow Desktop Use Automatically": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デスクトップの使用を自動的に許可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "데스크톱 사용 자동 허용"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动允许使用桌面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動允許使用桌面"
+          }
+        }
+      }
+    },
+    "When off, an agent asks in its thread's chat each time it starts using the desktop, and uses it once someone there allows it.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフにすると、エージェントはデスクトップを使い始めるたびにスレッドのチャットで確認し、許可されると使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끄면 에이전트가 데스크톱을 쓰기 시작할 때마다 스레드 채팅에서 묻고, 허용되면 씁니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭时，智能体每次开始使用桌面都会在对话中询问，获得允许后才使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉時，代理程式每次開始使用桌面都會在對話中詢問，獲得允許後才使用。"
+          }
+        }
+      }
+    },
     "Continue After Usage Limit" : {
       "localizations" : {
         "ja" : {

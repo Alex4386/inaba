@@ -622,6 +622,7 @@ struct ModulesSettings: View {
             PermissionRow(symbol: "cursorarrow.rays", title: LocalizedStringKey(Access.inputPane), detail: "Clicks and types on this Mac from the web UI.", on: access.input, ask: access.askInput)
             if let d = settings.desktop {
                 sub("Agents may use the screen", "When a thread allows it.", d.agentAccess) { var s = d; s.agentAccess = $0; await settings.save(s) }
+                sub("Allow it without asking", "When off, an agent asks in its thread's chat each time it starts using the screen.", d.agentAutoAllow) { var s = d; s.agentAutoAllow = $0; await settings.save(s) }
                 sub("Keep this Mac awake", "While someone watches or an agent drives the screen.", d.keepAwake) { var s = d; s.keepAwake = $0; await settings.save(s) }
             }
         case "browser":

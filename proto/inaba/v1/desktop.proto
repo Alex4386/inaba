@@ -203,6 +203,9 @@ message DesktopSettings {
   // Windows only: the desktop helper, as the host finds it each time the settings are read. Filled in by the host,
   // never saved, and ignored when sent.
   DesktopHelper helper = 9;
+  // Whether a thread's agent uses the desktop without asking. Off, it asks in the thread's chat each time it starts
+  // using the desktop (Allow, Allow in This Thread, Deny); allowed, it keeps it until its turn ends.
+  bool agent_auto_allow = 10;
 }
 
 // Windows' desktop helper: inaba-desktop-helper, a service run as SYSTEM in the console's session, so the lock

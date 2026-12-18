@@ -656,6 +656,10 @@ public struct Inaba_V1_DesktopSettings: Sendable {
   /// Clears the value of `helper`. Subsequent reads from it will return its default value.
   public mutating func clearHelper() {self._helper = nil}
 
+  /// Whether a thread's agent uses the desktop without asking. Off, it asks in the thread's chat each time it starts
+  /// using the desktop (Allow, Allow in This Thread, Deny); allowed, it keeps it until its turn ends.
+  public var agentAutoAllow: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1650,7 +1654,7 @@ extension Inaba_V1_GetDesktopSettingsRequest: SwiftProtobuf.Message, SwiftProtob
 
 extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DesktopSettings"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}agent_access\0\u{3}keep_awake\0\u{1}headless\0\u{3}headless_size\0\u{3}headless_session\0\u{3}headless_sharing\0\u{3}desktop_helper\0\u{3}gnome_direct\0\u{1}helper\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}agent_access\0\u{3}keep_awake\0\u{1}headless\0\u{3}headless_size\0\u{3}headless_session\0\u{3}headless_sharing\0\u{3}desktop_helper\0\u{3}gnome_direct\0\u{1}helper\0\u{3}agent_auto_allow\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1667,6 +1671,7 @@ extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._Messag
       case 7: try { try decoder.decodeSingularBoolField(value: &self.desktopHelper) }()
       case 8: try { try decoder.decodeSingularBoolField(value: &self.gnomeDirect) }()
       case 9: try { try decoder.decodeSingularMessageField(value: &self._helper) }()
+      case 10: try { try decoder.decodeSingularBoolField(value: &self.agentAutoAllow) }()
       default: break
       }
     }
@@ -1704,6 +1709,9 @@ extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._Messag
     try { if let v = self._helper {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
     } }()
+    if self.agentAutoAllow != false {
+      try visitor.visitSingularBoolField(value: self.agentAutoAllow, fieldNumber: 10)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1717,6 +1725,7 @@ extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if lhs.desktopHelper != rhs.desktopHelper {return false}
     if lhs.gnomeDirect != rhs.gnomeDirect {return false}
     if lhs._helper != rhs._helper {return false}
+    if lhs.agentAutoAllow != rhs.agentAutoAllow {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

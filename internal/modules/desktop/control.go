@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -31,6 +32,9 @@ func (sc *screen) setControl(c inabav1.DesktopControl, thread string) {
 // agentActs is the agent of thread acting on the screen: it takes it, or waits while a
 // person has it. It fails only when ctx ends first.
 func (s *service) agentActs(ctx context.Context, sc *screen, thread string) error {
+	if err := s.agentMayUse(ctx, thread); err != nil {
+		return err
+	}
 	for {
 		s.mu.Lock()
 		if sc.state.Control != inabav1.DesktopControl_DESKTOP_CONTROL_USER {
@@ -49,9 +53,91 @@ func (s *service) agentActs(ctx context.Context, sc *screen, thread string) erro
 	}
 }
 
-// agentDone lets go of any desktop thread's agent has: its turn ended.
+// desktopAllowedLabel marks a thread whose people let its agent use the desktop without asking again.
+const desktopAllowedLabel = "desktop-allowed"
+
+// What an agent is told when it may not use the desktop: its people said no, or no one answered in the call's time.
+var (
+	errDeclined   = errors.New("The user did not allow you to use the desktop. Do not use it unless they ask you to.")
+	errUnanswered = errors.New("The user has not yet answered whether you may use the desktop; the question is in the chat. Call this tool again to keep waiting, or tell the user you are waiting.")
+)
+
+// askLimit is how long a question about the desktop stays in the chat unanswered.
+var askLimit = 30 * time.Minute
+
+// agentMayUse is whether the thread's agent may use the desktop in this turn: the host lets agents use it without
+// asking (DesktopSettings.agent_auto_allow), the thread's people let it before (this turn, or in the thread), or they
+// are asked in the chat. The question outlives the call, so one that ends first leaves it up for the next to wait on;
+// each call waits up to callBudget.
+func (s *service) agentMayUse(ctx context.Context, thread string) error {
+	s.mu.Lock()
+	if s.settings.AgentAutoAllow || s.allowed[thread] {
+		s.mu.Unlock()
+		return nil
+	}
+	if s.asking == nil {
+		s.asking, s.allowed = map[string]chan struct{}{}, map[string]bool{}
+	}
+	done, ok := s.asking[thread]
+	if !ok {
+		done = make(chan struct{})
+		s.asking[thread] = done
+		go func() {
+			ctx, cancel := context.WithTimeout(s.life, askLimit)
+			defer cancel()
+			ok, _ := s.ask(ctx, thread)
+			s.mu.Lock()
+			delete(s.asking, thread)
+			if ok {
+				s.allowed[thread] = true
+			}
+			s.mu.Unlock()
+			close(done)
+		}()
+	}
+	s.mu.Unlock()
+	wait, cancel := context.WithTimeout(ctx, callBudget)
+	defer cancel()
+	select {
+	case <-done:
+	case <-wait.Done():
+		return errUnanswered
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.allowed[thread] {
+		return nil
+	}
+	// A later call asks again.
+	return errDeclined
+}
+
+// ask asks the thread's people in its chat whether its agent may use the desktop, unless they let it in the thread.
+func (s *service) ask(ctx context.Context, thread string) (bool, error) {
+	if th, err := s.threads.GetThread(rpc.Trusted(context.Background()), &inabav1.GetThreadRequest{ThreadId: thread}); err == nil && th.Labels[desktopAllowedLabel] != "" {
+		return true, nil
+	}
+	option, _, err := s.threads.Ask(ctx, thread, &inabav1.PermissionRequest{
+		Title: "Let the agent use this machine's desktop?",
+		Options: []*inabav1.PermissionRequest_Option{
+			{Id: "allow_once", Name: "Allow", Kind: "allow_once"},
+			{Id: "allow_always", Name: "Allow in this thread", Kind: "allow_always"},
+			{Id: "reject_once", Name: "Deny", Kind: "reject_once"},
+		},
+	})
+	if err != nil {
+		return false, err
+	}
+	if option == "allow_always" {
+		_ = s.threads.SetLabel(thread, desktopAllowedLabel, "1")
+	}
+	return option == "allow_once" || option == "allow_always", nil
+}
+
+// agentDone lets go of any desktop thread's agent has: its turn ended. The next turn asks again.
 func (s *service) agentDone(thread string) {
 	s.mu.Lock()
+	delete(s.allowed, thread)
 	screens := append(s.shared.all(), s.host)
 	for _, sc := range screens {
 		if sc.state.Control == inabav1.DesktopControl_DESKTOP_CONTROL_AGENT && sc.state.AgentThreadId == thread {

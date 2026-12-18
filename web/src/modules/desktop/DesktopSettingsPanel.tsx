@@ -35,6 +35,7 @@ export function DesktopSettingsPanel({ hostId }: { hostId: string }) {
   const { settings, saving, save } = useModuleSettings(desktop, (d) => d.getDesktopSettings({}));
   const [state, setState] = useState<DesktopState>();
   const [agentAccess, setAgentAccess] = useState(false);
+  const [autoAllow, setAutoAllow] = useState(false);
   const [keepAwake, setKeepAwake] = useState(false);
   const [headless, setHeadless] = useState(false);
   const [headlessSize, setHeadlessSize] = useState("");
@@ -52,6 +53,7 @@ export function DesktopSettingsPanel({ hostId }: { hostId: string }) {
   useEffect(() => {
     if (!settings) return;
     setAgentAccess(settings.agentAccess);
+    setAutoAllow(settings.agentAutoAllow);
     setKeepAwake(settings.keepAwake);
     setHeadless(settings.headless);
     setHeadlessSize(settings.headlessSize);
@@ -72,7 +74,7 @@ export function DesktopSettingsPanel({ hostId }: { hostId: string }) {
     e.preventDefault();
     // What it shows changes with the desktop it is: read again once saved. The helper is the host's to say, and
     // desktopHelper sent true would ask to install it.
-    void save(desktop.saveDesktopSettings({ ...settings, agentAccess, keepAwake, headless, headlessSize: headlessSize.trim(), headlessSession: headlessSession.trim(), headlessSharing, desktopHelper: false, helper: undefined, gnomeDirect })).then(() =>
+    void save(desktop.saveDesktopSettings({ ...settings, agentAccess, agentAutoAllow: autoAllow, keepAwake, headless, headlessSize: headlessSize.trim(), headlessSession: headlessSession.trim(), headlessSharing, desktopHelper: false, helper: undefined, gnomeDirect })).then(() =>
       desktop.getDesktopState({}).then(setState, () => {}),
     );
   };
@@ -107,6 +109,13 @@ export function DesktopSettingsPanel({ hostId }: { hostId: string }) {
           <FieldDescription>{t("desktopSettings.agentAccessHelp")}</FieldDescription>
         </FieldContent>
         <Switch id="desktop-agent-access" checked={agentAccess} onCheckedChange={setAgentAccess} />
+      </Field>
+      <Field orientation="horizontal" data-disabled={!agentAccess || undefined}>
+        <FieldContent>
+          <FieldLabel htmlFor="desktop-auto-allow">{t("desktopSettings.autoAllow")}</FieldLabel>
+          <FieldDescription>{t("desktopSettings.autoAllowHelp")}</FieldDescription>
+        </FieldContent>
+        <Switch id="desktop-auto-allow" checked={autoAllow} disabled={!agentAccess} onCheckedChange={setAutoAllow} />
       </Field>
       <Field orientation="horizontal">
         <FieldContent>

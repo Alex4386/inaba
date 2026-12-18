@@ -86,6 +86,10 @@ func (t *tools) screen(ctx context.Context) (*screen, desk.Desktop, error) {
 	if !t.s.agentAccess() {
 		return nil, nil, errors.New(accessOff)
 	}
+	// Seeing the desktop is using it: the thread's people are asked first, as for acting on it.
+	if err := t.s.agentMayUse(ctx, t.thread); err != nil {
+		return nil, nil, err
+	}
 	sc, err := t.s.screenFor(ctx, t.thread)
 	if err != nil {
 		return nil, nil, err

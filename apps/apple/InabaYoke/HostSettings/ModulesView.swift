@@ -152,6 +152,12 @@ struct DesktopSettingsView: View {
                     Text("Gives threads' agents tools to see this machine's screen and use its mouse and keyboard, as the person at it can. Applies to agent sessions started after the change.")
                 }
                 Section {
+                    Toggle("Allow Desktop Use Automatically", isOn: $draft.agentAutoAllow)
+                        .disabled(!draft.agentAccess)
+                } footer: {
+                    Text("When off, an agent asks in its thread's chat each time it starts using the desktop, and uses it once someone there allows it.")
+                }
+                Section {
                     Toggle("Keep the Screen Awake", isOn: $draft.keepAwake)
                 } footer: {
                     Text("While the module runs, this machine's display does not sleep and its screen does not lock. Anyone at the machine can use it unlocked.")

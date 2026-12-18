@@ -343,12 +343,6 @@ export function DesktopPanel({ link, threadId, driving = true }: { link: HostLin
           <span className="text-sm">{shown.name}</span>
         )}
         <span className="flex-1" />
-        {agent && (
-          <span className="text-muted-foreground flex items-center gap-1 text-xs">
-            <BotIcon className="size-3.5" />
-            {t("desktop.agentUsing")}
-          </span>
-        )}
         {/* What it is doing now, read out politely as each act arrives. */}
         <span aria-live="polite" className="text-primary flex min-w-0 items-center gap-1 text-xs">
           {actWords && ActIcon && (
@@ -403,11 +397,17 @@ export function DesktopPanel({ link, threadId, driving = true }: { link: HostLin
             <KeyboardIcon />
           </Button>
         )}
-        <Button size="sm" variant={mine ? "secondary" : "ghost"} disabled={!driving} onClick={() => void setControl(mine ? DesktopControl.UNSPECIFIED : DesktopControl.USER)}>
-          <HandIcon data-icon="inline-start" />
-          {t(mine ? "desktop.giveBack" : "desktop.take")}
-        </Button>
       </header>
+      {/* Who has the desktop, and the way to take it or give it back, as the browser says it. */}
+      <div role="status" className="bg-muted/60 flex h-9 shrink-0 items-center gap-2 border-b px-3 text-xs">
+        {agent ? <BotIcon className="text-primary size-3.5 shrink-0 animate-pulse" /> : <HandIcon className="size-3.5 shrink-0" />}
+        <span className="min-w-0 flex-1 truncate">{t(agent ? "desktop.agentUsing" : mine ? "desktop.youHaveControl" : "desktop.free")}</span>
+        {driving && (
+          <Button size="xs" variant={mine ? "outline" : "default"} onClick={() => void setControl(mine ? DesktopControl.UNSPECIFIED : DesktopControl.USER)}>
+            {t(mine ? "desktop.giveBack" : "desktop.take")}
+          </Button>
+        )}
+      </div>
       {state.permissions?.hint && <p className="bg-muted/60 border-b px-3 py-2 text-xs">{state.permissions.hint}</p>}
       <div className="bg-muted/40 relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2">
         {/* The picture is the input surface: its box is the display, so positions scale straight to its pixels. */}

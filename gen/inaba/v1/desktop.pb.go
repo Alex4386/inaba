@@ -1176,9 +1176,12 @@ type DesktopSettings struct {
 	GnomeDirect bool `protobuf:"varint,8,opt,name=gnome_direct,json=gnomeDirect,proto3" json:"gnome_direct,omitempty"`
 	// Windows only: the desktop helper, as the host finds it each time the settings are read. Filled in by the host,
 	// never saved, and ignored when sent.
-	Helper        *DesktopHelper `protobuf:"bytes,9,opt,name=helper,proto3" json:"helper,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Helper *DesktopHelper `protobuf:"bytes,9,opt,name=helper,proto3" json:"helper,omitempty"`
+	// Whether a thread's agent uses the desktop without asking. Off, it asks in the thread's chat each time it starts
+	// using the desktop (Allow, Allow in This Thread, Deny); allowed, it keeps it until its turn ends.
+	AgentAutoAllow bool `protobuf:"varint,10,opt,name=agent_auto_allow,json=agentAutoAllow,proto3" json:"agent_auto_allow,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *DesktopSettings) Reset() {
@@ -1272,6 +1275,13 @@ func (x *DesktopSettings) GetHelper() *DesktopHelper {
 		return x.Helper
 	}
 	return nil
+}
+
+func (x *DesktopSettings) GetAgentAutoAllow() bool {
+	if x != nil {
+		return x.AgentAutoAllow
+	}
+	return false
 }
 
 // Windows' desktop helper: inaba-desktop-helper, a service run as SYSTEM in the console's session, so the lock
@@ -2622,7 +2632,7 @@ const file_inaba_v1_desktop_proto_rawDesc = "" +
 	"\x18SetDesktopControlRequest\x122\n" +
 	"\acontrol\x18\x01 \x01(\x0e2\x18.inaba.v1.DesktopControlR\acontrol\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\"\x1b\n" +
-	"\x19GetDesktopSettingsRequest\"\xff\x02\n" +
+	"\x19GetDesktopSettingsRequest\"\xa9\x03\n" +
 	"\x0fDesktopSettings\x12!\n" +
 	"\fagent_access\x18\x01 \x01(\bR\vagentAccess\x12\x1d\n" +
 	"\n" +
@@ -2633,7 +2643,9 @@ const file_inaba_v1_desktop_proto_rawDesc = "" +
 	"\x10headless_sharing\x18\x06 \x01(\x0e2\x18.inaba.v1.DesktopSharingR\x0fheadlessSharing\x12%\n" +
 	"\x0edesktop_helper\x18\a \x01(\bR\rdesktopHelper\x12!\n" +
 	"\fgnome_direct\x18\b \x01(\bR\vgnomeDirect\x12/\n" +
-	"\x06helper\x18\t \x01(\v2\x17.inaba.v1.DesktopHelperR\x06helper\"\xac\x01\n" +
+	"\x06helper\x18\t \x01(\v2\x17.inaba.v1.DesktopHelperR\x06helper\x12(\n" +
+	"\x10agent_auto_allow\x18\n" +
+	" \x01(\bR\x0eagentAutoAllow\"\xac\x01\n" +
 	"\rDesktopHelper\x122\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x1c.inaba.v1.DesktopHelperStateR\x05state\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x16\n" +

@@ -1048,6 +1048,8 @@
     <string name="unknown">不明</string>
     <string name="desktop_agents">エージェントにデスクトップの使用を許可</string>
     <string name="desktop_agents_detail">スレッドのエージェントに、このマシンの前にいる人と同じように画面を見てマウスとキーボードを使うツールを与えます。変更後に開始したエージェントのセッションに適用されます。</string>
+    <string name="desktop_auto_allow">デスクトップの使用を自動的に許可</string>
+    <string name="desktop_auto_allow_detail">オフにすると、エージェントはデスクトップを使い始めるたびにスレッドのチャットで確認し、許可されると使います。</string>
     <string name="keep_awake">画面をスリープさせない</string>
     <string name="keep_awake_detail">モジュールの実行中は、このマシンのディスプレイがスリープせず、画面もロックされません。マシンの前にいる誰でもロックされていない状態で使えます。</string>
     <string name="desktop_helper">セキュリティ画面と管理者のウィンドウ</string>

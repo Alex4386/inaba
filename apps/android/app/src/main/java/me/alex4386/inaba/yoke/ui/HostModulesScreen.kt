@@ -288,6 +288,9 @@ private fun DesktopSettingsPage(inaba: Inaba, hostId: String, os: String?, onBac
         item { SwitchRow(stringResource(R.string.desktop_agents), shown.agentAccess, ListItemDefaults.segmentedShapes(0, 1)) { on -> draft = shown.toBuilder().setAgentAccess(on).build() } }
         item { Footer(stringResource(R.string.desktop_agents_detail)) }
         gap()
+        item { SwitchRow(stringResource(R.string.desktop_auto_allow), shown.agentAutoAllow, ListItemDefaults.segmentedShapes(0, 1), enabled = shown.agentAccess) { on -> draft = shown.toBuilder().setAgentAutoAllow(on).build() } }
+        item { Footer(stringResource(R.string.desktop_auto_allow_detail)) }
+        gap()
         item { SwitchRow(stringResource(R.string.keep_awake), shown.keepAwake, ListItemDefaults.segmentedShapes(0, 1)) { on -> draft = shown.toBuilder().setKeepAwake(on).build() } }
         item { Footer(stringResource(R.string.keep_awake_detail)) }
         // The desktop helper is Windows' alone, and installed, updated and removed only at the machine: these ask the person

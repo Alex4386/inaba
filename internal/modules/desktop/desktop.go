@@ -53,6 +53,10 @@ type service struct {
 
 	mu       sync.Mutex
 	settings *inabav1.DesktopSettings
+	// allowed is the threads whose people let their agent use the desktop in its running turn; asking is the
+	// threads whose people are being asked, closed once they answer.
+	allowed map[string]bool
+	asking  map[string]chan struct{}
 	// host is the host's desktop: the machine's own screen, or its headless one shared host-wide.
 	host *screen
 

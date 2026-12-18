@@ -19,6 +19,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	desk "github.com/Alex4386/inaba/internal/desktop"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/pkg/module"
 )
 
 func TestKeyOf(t *testing.T) {
@@ -430,5 +431,54 @@ func TestHoldEndsWhenAPersonTakesTheDesktop(t *testing.T) {
 	}
 	if st, _ := s.snapshot(s.host); len(f.inputs) != 2 || !proto.Equal(f.inputs[1], key("Shift", up)) || st.AgentPointer.GetHeld() {
 		t.Fatalf("sent %v, shown %v", f.inputs, st.AgentPointer)
+	}
+}
+
+// askThreads answers the desktop's question with answer, and keeps the thread's labels.
+type askThreads struct {
+	module.Threads
+	answer string
+	asked  int
+	labels map[string]string
+}
+
+func (a *askThreads) GetThread(context.Context, *inabav1.GetThreadRequest) (*inabav1.Thread, error) {
+	return &inabav1.Thread{Id: "t1", Labels: a.labels}, nil
+}
+
+func (a *askThreads) Ask(context.Context, string, *inabav1.PermissionRequest) (string, string, error) {
+	a.asked++
+	return a.answer, "u1", nil
+}
+
+func (a *askThreads) SetLabel(_, key, value string) error {
+	a.labels[key] = value
+	return nil
+}
+
+// Unless the host lets agents use the desktop outright, the thread's people are asked in the chat once a turn, or
+// once in the thread.
+func TestTheAgentAsksInTheChatBeforeUsingTheDesktop(t *testing.T) {
+	s, _ := newTest(t, true)
+	s.settings.AgentAutoAllow = false
+	th := &askThreads{answer: "reject_once", labels: map[string]string{}}
+	s.threads = th
+	cs := dial(t, s, "t1")
+	click := map[string]any{"coordinate": []int{10, 10}}
+	if res := call(t, cs, "desktop_left_click", click); !res.IsError || !strings.Contains(textOf(t, res), "did not allow") || th.asked != 1 {
+		t.Fatalf("denied: %+v, asked %d", res.Content, th.asked)
+	}
+	th.answer = "allow_once"
+	shoot(t, cs)
+	if res := call(t, cs, "desktop_left_click", click); res.IsError || th.asked != 2 {
+		t.Fatalf("allowed once: %+v, asked %d", res.Content, th.asked)
+	}
+	s.agentDone("t1")
+	th.answer = "allow_always"
+	shoot(t, cs)
+	s.agentDone("t1")
+	shoot(t, cs)
+	if th.asked != 3 || th.labels[desktopAllowedLabel] == "" {
+		t.Fatalf("allowed in the thread: asked %d, labels %v", th.asked, th.labels)
 	}
 }

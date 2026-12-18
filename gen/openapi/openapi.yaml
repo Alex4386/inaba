@@ -8598,6 +8598,11 @@ components:
                     description: |-
                         Windows only: the desktop helper, as the host finds it each time the settings are read. Filled in by the host,
                          never saved, and ignored when sent.
+                agent_auto_allow:
+                    type: boolean
+                    description: |-
+                        Whether a thread's agent uses the desktop without asking. Off, it asks in the thread's chat each time it starts
+                         using the desktop (Allow, Allow in This Thread, Deny); allowed, it keeps it until its turn ends.
         DesktopState:
             type: object
             properties:
