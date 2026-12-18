@@ -54,6 +54,7 @@ import {
   FileIcon,
   InfoIcon,
   TriangleAlertIcon,
+  Columns2Icon,
 } from "lucide-react";
 import { BackgroundIcon, WorkingIcon } from "@/components/active-icons";
 import { CompactingIcon } from "@/components/compacting-icon";
@@ -1874,7 +1875,7 @@ function DockAdd({ group }: IDockviewHeaderActionsProps) {
  * After a group's tabs, as an editor's: a menu of the threads with tabs in the dock, each with its tabs, checked while
  * in the dock and hidden when unchecked (what they show kept), and the thread's bulk actions. Only the driver changes them.
  */
-function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
+function DockMore({ group, activePanel, containerApi }: IDockviewHeaderActionsProps) {
   const { t } = useI18n();
   const dock = useDock();
   // shortcut: none in a popped-out window, as menus open in the main window's page.
@@ -1888,6 +1889,7 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
   const bulk = dock.bulkOf(current?.id ?? viewed);
   const listed = current?.tabs.filter((x) => !(x.on && (x.tab === CONVERSATION || isThreadTab(x.tab)))) ?? [];
   const offer = current ? dock.offerFor(current.id) : [];
+  const panes = containerApi.groups.filter((g) => g.api.location.type === "grid" && g.activePanel);
   return (
     <div className="flex h-full items-center gap-2 px-1">
       {thread && dock.people}
@@ -1995,6 +1997,22 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
                 {item.label}
               </DropdownMenuItem>
             ))}
+          {/* A phone shows one group of a split at a time (the one in front): the others are reached from here. */}
+          {dock.mobile && panes.length > 1 && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <Columns2Icon />
+                {t("tabs.panes")}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-auto whitespace-nowrap">
+                {panes.map((g) => (
+                  <DropdownMenuItem key={g.id} className={cn(g === group && "bg-primary/10 font-medium")} aria-current={g === group || undefined} onClick={() => g.activePanel?.api.setActive()}>
+                    {g.activePanel && <TabLabel tab={g.activePanel.id} />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
           {/* This group's own, under the tab's: emptied, it goes. Closing ends the viewed thread's tabs and only hides other threads' (drop). */}
           {!dock.locked && (
             <>

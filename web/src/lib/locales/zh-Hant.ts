@@ -1081,6 +1081,7 @@ export const zhHant: Record<MessageKey, string> = {
   "tabs.hideThis": "此對話",
   "tabs.closeThis": "關閉所有分頁",
   "tabs.closePane": "關閉此窗格",
+  "tabs.panes": "窗格",
   "tabs.hideAll": "隱藏所有分頁",
   "tabs.threads": "對話",
   "tabs.closeThread": "關閉此對話的標籤頁",

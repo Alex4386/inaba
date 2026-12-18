@@ -1083,6 +1083,7 @@ export const en = {
   "tabs.hideThis": "This thread",
   "tabs.closeThis": "Close all tabs",
   "tabs.closePane": "Close this pane",
+  "tabs.panes": "Panes",
   "tabs.hideAll": "Hide all tabs",
   "tabs.threads": "Threads",
   "tabs.closeThread": "Close tabs of this thread",
