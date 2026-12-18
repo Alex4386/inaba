@@ -1348,6 +1348,7 @@ export const zhHans: Record<MessageKey, string> = {
   "palette.back": "返回",
   "palette.close": "关闭",
   "dock.closeOthers": "关闭其他标签页",
+  "dock.allTabs": "此窗格的标签页",
   "dock.closeRight": "关闭右侧标签页",
   "dock.popOut": "在新窗口中打开",
   "dock.poppedOther": "正在控制此对话的人正在独立窗口中使用此标签页。",

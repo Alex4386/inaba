@@ -1348,6 +1348,7 @@ export const ja: Record<MessageKey, string> = {
   "palette.back": "戻る",
   "palette.close": "閉じる",
   "dock.closeOthers": "他のタブを閉じる",
+  "dock.allTabs": "このペインのタブ",
   "dock.closeRight": "右側のタブを閉じる",
   "dock.popOut": "新しいウィンドウで開く",
   "dock.poppedOther": "スレッドを操作している人がこのタブを別ウィンドウで使っています。",

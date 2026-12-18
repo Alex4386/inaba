@@ -1348,6 +1348,7 @@ export const zhHant: Record<MessageKey, string> = {
   "palette.back": "返回",
   "palette.close": "關閉",
   "dock.closeOthers": "關閉其他分頁",
+  "dock.allTabs": "此窗格的分頁",
   "dock.closeRight": "關閉右側分頁",
   "dock.popOut": "在新視窗中開啟",
   "dock.poppedOther": "正在控制此對話的人正在獨立視窗中使用此分頁。",

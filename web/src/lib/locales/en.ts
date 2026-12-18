@@ -1358,6 +1358,7 @@ export const en = {
   "palette.back": "Back",
   "palette.close": "Close",
   "dock.closeOthers": "Close other tabs",
+  "dock.allTabs": "Tabs in this pane",
   "dock.closeRight": "Close tabs to the right",
   "dock.popOut": "Open in new window",
   "dock.poppedOther": "The person in control of this thread is using this tab in a window of its own.",

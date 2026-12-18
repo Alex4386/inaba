@@ -1297,6 +1297,10 @@ export function ThreadView({
             prefixHeaderActionsComponent={DockCorner}
             leftHeaderActionsComponent={DockAdd}
             rightHeaderActionsComponent={DockMore}
+            // Its own list of the tabs that do not fit is not the app's menu: DockMore has one (DockOverflow).
+            disableTabsOverflowList
+            // The browser's own scrolling, so a tab brought to the front can be scrolled into the strip.
+            scrollbars="native"
             watermarkComponent={DockEmpty}
             locked={!driving}
             disableDnd={!driving}
@@ -1874,6 +1878,7 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
     <div className="flex h-full items-center gap-2 px-1">
       {thread && dock.people}
       {/* The tab in front's own buttons (TabActions), keyed so the slot moves with it. */}
+      <DockOverflow group={group} />
       {front && <TabSlotHost key={front} tab={front} />}
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("browser.more")} title={t("browser.more")} />}>
@@ -2003,6 +2008,52 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+  );
+}
+
+/** Whether a group's tab strip has more tabs than it shows, watched as it is resized and tabs come and go. */
+function useOverflowing(group: IDockviewHeaderActionsProps["group"]) {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    const strip = group.element.querySelector<HTMLElement>(".dv-tabs-container");
+    if (!strip) return;
+    const check = () => setOver(strip.scrollWidth > strip.clientWidth + 1);
+    const resized = new ResizeObserver(check);
+    resized.observe(strip);
+    const changed = new MutationObserver(check);
+    changed.observe(strip, { childList: true, subtree: true });
+    check();
+    // The tab brought to the front is scrolled wholly into the strip, picked from the list or opened anew.
+    const front = group.api.onDidActivePanelChange(() =>
+      requestAnimationFrame(() => strip.querySelector(".dv-active-tab")?.scrollIntoView({ block: "nearest", inline: "nearest" })),
+    );
+    return () => {
+      resized.disconnect();
+      changed.disconnect();
+      front.dispose();
+    };
+  }, [group]);
+  return over;
+}
+
+/** A group's tabs, from a chevron while they do not all fit its strip: the app's menu, the one in front checked. */
+function DockOverflow({ group }: { group: IDockviewHeaderActionsProps["group"] }) {
+  const { t } = useI18n();
+  const over = useOverflowing(group);
+  if (!over) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("dock.allTabs")} title={t("dock.allTabs")} />}>
+        <ChevronDownIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto max-w-80 whitespace-nowrap">
+        {group.panels.map((p) => (
+          <DropdownMenuCheckboxItem key={p.id} checked={group.activePanel?.id === p.id} onCheckedChange={() => p.api.setActive()}>
+            <TabLabel tab={p.id} />
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

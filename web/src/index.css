@@ -428,39 +428,14 @@
 .dockview-theme-inaba .dv-tab.dv-active-tab {
     box-shadow: inset 0 -2px 0 var(--foreground);
 }
-/* The tabs that do not fit, listed from the strip's chevron: a menu as the app's others are (DropdownMenuContent),
-   each tab a row of it, its close shown on hover. */
-.dv-tabs-overflow-container {
-    /* dockview anchors it at the chevron's middle: under the 3rem tab bar, as a menu opens under its button. */
-    margin-top: 1.75rem;
-    min-width: 12rem;
-    padding: 0.25rem;
-    border: 1px solid var(--border);
-    border-radius: calc(var(--radius) - 2px);
-    background-color: var(--popover);
-    color: var(--popover-foreground);
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+/* The + after the tabs keeps its place when they do not all fit: the strip scrolls instead. */
+.dockview-theme-inaba .dv-left-actions-container {
+    flex-shrink: 0;
 }
-.dv-tabs-overflow-container .dv-tab,
-.dv-tabs-overflow-container .dv-tab.dv-active-tab,
-.dv-tabs-overflow-container .dv-tab.dv-inactive-tab {
-    height: 2rem;
-    border: 0;
-    border-radius: calc(var(--radius) - 4px);
-    background-color: transparent;
-    color: var(--popover-foreground);
-    box-shadow: none;
+/* The strip scrolls without a bar of its own showing: the chevron's list and the wheel reach the tabs past its end. */
+.dockview-theme-inaba .dv-tabs-container {
+    scrollbar-width: none;
 }
-.dv-tabs-overflow-container .dv-tab:hover {
-    background-color: var(--accent);
-    color: var(--accent-foreground);
-}
-.dv-tabs-overflow-container .dv-tab > div {
-    padding-inline: 0.5rem;
-}
-.dv-tabs-overflow-container .dv-tab [role="button"] {
-    visibility: hidden;
-}
-.dv-tabs-overflow-container .dv-tab:hover [role="button"] {
-    visibility: visible;
+.dockview-theme-inaba .dv-tabs-container::-webkit-scrollbar {
+    display: none;
 }

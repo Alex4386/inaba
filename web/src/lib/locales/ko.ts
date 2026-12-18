@@ -1360,6 +1360,7 @@ export const ko: Record<MessageKey, string> = {
   "palette.back": "뒤로",
   "palette.close": "닫기",
   "dock.closeOthers": "다른 탭 닫기",
+  "dock.allTabs": "이 패널의 탭",
   "dock.closeRight": "오른쪽 탭 닫기",
   "dock.popOut": "새 창에서 열기",
   "dock.poppedOther": "스레드를 제어하는 사람이 이 탭을 외부 창으로 열어 사용하고 있습니다.",
