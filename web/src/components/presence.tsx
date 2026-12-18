@@ -77,7 +77,7 @@ type Present = {
 };
 
 /** Says where this tab is every few seconds, and keeps who else is on the host and who drives the thread or host terminal. */
-export function usePresence(hostId: string | undefined, threadId: string | undefined, projectId: string | undefined, terminalId?: string): Present {
+export function usePresence(hostId: string | undefined, threadId: string | undefined, projectId: string | undefined, terminalId?: string, /** Set for a pane that is somewhere besides the page, as a host terminal's tab: its own client. */ suffix = ""): Present {
   const [people, setPeople] = useState<Presence[]>([]);
   const [clients, setClients] = useState<string[]>();
   const [seat, setSeat] = useState<Seat>();
@@ -99,7 +99,7 @@ export function usePresence(hostId: string | undefined, threadId: string | undef
     const beat = (ask: Ask = {}) => {
       const sentAt = performance.now();
       // CLIENT is read at each call, as it may change after start.
-      return presence.heartbeat({ clientId: CLIENT, hostId, threadId: threadId ?? "", projectId: projectId ?? "", terminalId: terminalId ?? "", ...ask }).then(
+      return presence.heartbeat({ clientId: CLIENT + suffix, hostId, threadId: threadId ?? "", projectId: projectId ?? "", terminalId: terminalId ?? "", ...ask }).then(
         (r) => {
           if (!live) return undefined;
           const next = { driver: r.driver, sentAt };
@@ -115,7 +115,7 @@ export function usePresence(hostId: string | undefined, threadId: string | undef
     void beatRef.current();
     const timer = setInterval(() => void beatRef.current(), 10_000);
     // A closed or left page says so at once, so its driver seat frees without waiting for presence to forget it.
-    const gone = () => navigator.sendBeacon("/v1/presence", new Blob([JSON.stringify({ clientId: CLIENT, hostId })], { type: "application/json" }));
+    const gone = () => navigator.sendBeacon("/v1/presence", new Blob([JSON.stringify({ clientId: CLIENT + suffix, hostId })], { type: "application/json" }));
     window.addEventListener("pagehide", gone);
     // Shown again, it says where it is at once and clears the notifications about the thread now on screen.
     const shown = () => {
@@ -131,7 +131,7 @@ export function usePresence(hostId: string | undefined, threadId: string | undef
       window.removeEventListener("pagehide", gone);
       document.removeEventListener("visibilitychange", shown);
     };
-  }, [hostId, threadId, projectId, terminalId]);
+  }, [hostId, threadId, projectId, terminalId, suffix]);
   const take = useCallback((from: string) => beatRef.current({ take: true, from }), []);
   const release = useCallback(() => beatRef.current({ release: true }), []);
   const give = useCallback((giveTo: string, from: string) => beatRef.current({ giveTo, from }), []);

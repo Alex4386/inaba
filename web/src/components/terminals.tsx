@@ -1,11 +1,11 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { pageTitle, useHead } from "@/lib/head";
+import { Head, pageTitle } from "@/lib/head";
 import { ChevronRightIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, SquareTerminalIcon, Trash2Icon, UndoIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import type { HostLink } from "@/api";
 import { ConfirmDialog, RenameDialog } from "@/components/dialogs";
-import { CLIENT, usePresent, WatchingBanner } from "@/components/presence";
+import { CLIENT, PresenceContext, usePresence, usePresent, WatchingBanner } from "@/components/presence";
 import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -182,7 +182,19 @@ export function TerminalTree({ link, selected, onOpen }: { link: HostLink; selec
 }
 
 /** One terminal filling the main area. Leaving it leaves the shell running; coming back attaches again and replays recent output. */
-export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLink; id: string; onClosed: () => void; /** Never takes a free seat by itself. */ stealth?: boolean }) {
+/** A host terminal as a tab of a thread's dock: its own seat, as the page is the thread's, and its name given to the tab. */
+export function HostTerminalTab(props: { link: HostLink; id: string; onClosed: () => void; stealth?: boolean; onTitle: (title: string | undefined) => void }) {
+  const present = usePresence(props.link.hostId, undefined, undefined, props.id, TAB_CLIENT);
+  return (
+    <PresenceContext.Provider value={present}>
+      <HostTerminalPage {...props} />
+    </PresenceContext.Provider>
+  );
+}
+const TAB_CLIENT = ".terminal";
+const TabHeader = ({ children }: { children: React.ReactNode }) => <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">{children}</header>;
+
+export function HostTerminalPage({ link, id, onClosed, stealth, onTitle }: { link: HostLink; id: string; onClosed: () => void; /** Never takes a free seat by itself. */ stealth?: boolean; /** In a tab, which takes the name, where a page titles the browser's tab. */ onTitle?: (title: string | undefined) => void }) {
   const { t } = useI18n();
   // One browser tab types and sizes the terminal, as a thread's driver does; every other tab watches.
   const { clients, seat, take, refresh } = usePresent();
@@ -198,7 +210,8 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
   }, [id, refresh]);
   // Not before the server has answered for this terminal: a duplicated tab learns its own id only then.
   const driver = seat?.driver || undefined;
-  const driving = seat !== undefined && driver === CLIENT;
+  const me = onTitle ? CLIENT + TAB_CLIENT : CLIENT;
+  const driving = seat !== undefined && driver === me;
   // The seat may yet come to this tab by itself (no answer for this terminal yet, or a free one with nobody else on it), so
   // keys typed now are held for it; someone else driving, or others watching a free seat, means this tab only watches.
   const pending = !stealth && !driving && (!seat || seat.sentAt < openedAt || (!seat.driver && !clients?.length));
@@ -208,7 +221,7 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
   }, [seat, clients, stealth, take, openedAt]);
   const askToTake = () =>
     take(driver ?? "").then((s) => {
-      if (s && s.driver !== CLIENT) toast.error(t("drive.denied"));
+      if (s && s.driver !== me) toast.error(t("drive.denied"));
       else if (s && typeof BroadcastChannel !== "undefined") {
         const channel = new BroadcastChannel("inaba.seat");
         channel.postMessage(id);
@@ -223,8 +236,10 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
   const [live, setLive] = useState<{ id: string; title: string }>();
   const liveTitle = (live?.id === id && live.title) || undefined;
   const title = term ? terminalName(term, liveTitle || term.title) : liveTitle;
-  useHead(pageTitle(title, t("terminals.title")));
+  useEffect(() => onTitle?.(title), [title]); // eslint-disable-line react-hooks/exhaustive-deps
   const { ask, dialog } = useClose(link, onClosed);
+  // A tab's bar has the sidebar's toggle already.
+  const Header = onTitle ? TabHeader : PageHeader;
   const io = useMemo<TerminalIO>(
     () => ({
       attach: (size, signal) => link.hostTerminals.attachHostTerminal({ id, ...size }, { signal }),
@@ -236,8 +251,9 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {/* Only the owner's own tabs share a terminal's seat, so it is always theirs to take. */}
+      {!onTitle && <Head title={pageTitle(title, t("terminals.title"))} />}
       {seat && !driving && term && <WatchingBanner driver={driver} onTake={askToTake} />}
-      <PageHeader>
+      <Header>
         <SquareTerminalIcon className="text-muted-foreground size-4 shrink-0" />
         <h1 className="min-w-0 truncate text-sm font-medium" title={term?.cwd}>
           {title}
@@ -255,7 +271,7 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
             </Button>
           )}
         </div>
-      </PageHeader>
+      </Header>
       {/* The terminal attaches by its id at once; the list only names it, and says when it is gone. */}
       {error === "off" || gone ? (
         <p className="text-muted-foreground p-6 text-sm">{error === "off" ? t("terminals.moduleOff") : t("terminals.notFound")}</p>

@@ -26,6 +26,7 @@ import { Alert, AlertDescription } from "@/components/reui/alert";
 import { UpdateBanner } from "@/components/update-banner";
 import { AutomationsView } from "./modules/automations/AutomationsView";
 import { HostTerminalPage, TerminalTree } from "./components/terminals";
+import { HOST_TERMINAL_TAB } from "@/lib/tabs";
 import { AdminNav, AdminPage, type AdminSection } from "@/components/admin-dialog";
 import { SettingsDialog, type SettingsSection } from "@/components/settings-dialog";
 import { ProjectTree } from "@/components/project-tree";
@@ -602,7 +603,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         <SidebarContent>
           {link && canOn(host, Permission.THREADS_ANYWHERE) && modulesOn.has("terminal") && (
             // Not the host's id alone, which the project tree beside it is keyed by: two children with one key are not told apart, and each host change left another of these behind.
-            <TerminalTree key={`terminals:${activeId}`} link={link} selected={onTerminal?.terminal} onOpen={(id) => navigate(paths.terminal(shownHost, id))} />
+            <TerminalTree key={`terminals:${activeId}`} link={link} selected={onTerminal?.terminal} onOpen={(id) => (threadId ? setTabAsk((a) => ({ id: HOST_TERMINAL_TAB + id, n: (a?.n ?? 0) + 1 })) : navigate(paths.terminal(shownHost, id)))} />
           )}
           {link && <ProjectTree
               key={activeId}
@@ -709,7 +710,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             />
           </>
         ) : link && threadId ? (
-          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(paths.projectThreads(shownHost, p.id))} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} openTab={tabAsk} />
+          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(paths.projectThreads(shownHost, p.id))} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} openTab={tabAsk} onTerminal={(id) => navigate(paths.terminal(shownHost, id))} />
         ) : (
           <>
             <Head title={pageTitle(host?.name)} />
