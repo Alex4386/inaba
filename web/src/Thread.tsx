@@ -2039,6 +2039,7 @@ function useOverflowing(group: IDockviewHeaderActionsProps["group"]) {
 /** A group's tabs, from a chevron while they do not all fit its strip: the app's menu, the one in front checked. */
 function DockOverflow({ group }: { group: IDockviewHeaderActionsProps["group"] }) {
   const { t } = useI18n();
+  const dock = useDock();
   const over = useOverflowing(group);
   if (!over) return null;
   return (
@@ -2050,6 +2051,24 @@ function DockOverflow({ group }: { group: IDockviewHeaderActionsProps["group"] }
         {group.panels.map((p) => (
           <DropdownMenuCheckboxItem key={p.id} checked={group.activePanel?.id === p.id} onCheckedChange={() => p.api.setActive()}>
             <TabLabel tab={p.id} />
+            {/* Closes it as its tab's × does, the menu left open for the next. */}
+            {!dock.locked && (
+              <span
+                role="button"
+                tabIndex={-1}
+                aria-label={t("palette.close")}
+                title={t("palette.close")}
+                className="hover:bg-muted ml-auto rounded-sm p-0.5 opacity-60 hover:opacity-100"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  dock.close([p.id]);
+                }}
+              >
+                <XIcon className="size-3.5" />
+              </span>
+            )}
           </DropdownMenuCheckboxItem>
         ))}
       </DropdownMenuContent>
