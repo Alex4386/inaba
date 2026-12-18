@@ -94,7 +94,7 @@ import { loadDraft, saveDraft } from "@/lib/drafts";
 import { TerminalView } from "./Terminal";
 import { type ShareActions, ShareBanner } from "@/components/terminal-share";
 import { HostTerminalTab } from "@/components/terminals";
-import { type BrowserState, BrowserStateSchema } from "@/gen/inaba/v1/browser_pb";
+import { BrowserControl, type BrowserState, BrowserStateSchema } from "@/gen/inaba/v1/browser_pb";
 import { type FindFileLinksResponse_Link, type FindFileLinksResponse_Text, FindFileLinksResponse_TextSchema } from "@/gen/inaba/v1/files_pb";
 import type { TerminalShare } from "@/gen/inaba/v1/host_pb";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
@@ -1162,6 +1162,7 @@ export function ThreadView({
     menuOf: (tab) => menus.current.get(tab) ?? [],
     people: <PeopleStack people={here} label={driving ? t("drive.watchers") : undefined} />,
     state: threadWorking(thread) || switching ? "working" : threadFailed(thread) ? "failed" : undefined,
+    agentBrowsing: browserState?.control === BrowserControl.AGENT && browserState.agentThread === threadId,
     threads,
     toggle: (tab, on) => (on ? unhide(tab) : hideTabs([tab])),
     bulkOf,
@@ -1479,6 +1480,8 @@ type DockCtx = {
   menuOf: (tab: TabId) => TabMenuItem[];
   /** The conversation's tab says the thread is at work, or failed. */
   state?: "working" | "failed";
+  /** Whether this thread's agent is at work in its browser: the browser tabs' icons say so, the tab in front staying. */
+  agentBrowsing: boolean;
   /** Each thread with tabs in the dock, and its tabs: in the dock or hidden. */
   threads: TabThread[];
   /** Puts a tab in the dock, or hides it, what it shows kept. */
@@ -1619,6 +1622,8 @@ function TabLabel({ tab }: { tab: TabId }) {
   const dock = useDock();
   const Icon = isThreadTab(tab) || tab === CONVERSATION ? BotIcon : isHostTerminalTab(tab) ? SquareTerminalIcon : isNewThreadTab(tab) ? SquarePenIcon : isPageTab(tab) ? LayoutListIcon : (sideTabIcon[surfaceOf(tab)] ?? FileIcon);
   const state = tab === CONVERSATION ? dock.state : undefined;
+  const viewed = dock.threads[0]?.id ?? "";
+  const browsing = dock.agentBrowsing && surfaceOf(tab) === "browser" && ownerOf(tab, viewed) === viewed;
   const name = tab === CONVERSATION ? dock.name : (dock.fileOf[tab] ?? dock.titleOf[tab] ?? dock.pageNames[tab]);
   // A thread's tab is named once its thread is read.
   if (!name && (isThreadTab(tab) || isHostTerminalTab(tab) || isNewThreadTab(tab) || isPageTab(tab))) return <Icon className="size-4 shrink-0" />;
@@ -1626,7 +1631,7 @@ function TabLabel({ tab }: { tab: TabId }) {
   const title: MessageKey | undefined = sideTabTitle[surfaceOf(tab)];
   return (
     <>
-      {state === "working" ? <Spinner className="text-muted-foreground size-4 shrink-0" /> : state === "failed" ? <CircleAlertIcon className="text-destructive size-4 shrink-0" /> : <Icon className="size-4 shrink-0" />}
+      {state === "working" ? <Spinner className="text-muted-foreground size-4 shrink-0" /> : state === "failed" ? <CircleAlertIcon className="text-destructive size-4 shrink-0" /> : <Icon className={cn("size-4 shrink-0", browsing && "text-warning")} />}
       {name ? (
         <span className="max-w-40 truncate" title={name}>
           {dock.fileOf[tab] ? name.split("/").at(-1) : name}
