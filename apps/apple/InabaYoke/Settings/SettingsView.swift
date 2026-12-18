@@ -125,20 +125,17 @@ struct SettingsView: View {
                 Link("Privacy Policy", destination: Links.privacy)
                 Link("Support", destination: Links.support)
             }
-            #if DEBUG
-            // Debug builds only, and in English only: not for people, so not in the string catalog.
-            Section {
-                ForEach(LiveActivities.samples, id: \.self) { name in
-                    Button { LiveActivities.demo(name) } label: { Text(verbatim: "Live Activity: " + name) }
-                }
-                Button(role: .destructive) { LiveActivities.endDemo() } label: { Text(verbatim: "End Live Activity Samples") }
-            } header: { Text(verbatim: "Debug") }
-            #endif
             if session.user?.admin == true {
                 Section {
                     NavigationLink { AdministrationView(onOpenHost: onOpenHost) } label: { Label("Administration", systemImage: "lock.shield") }
                 }
             }
+            #if DEBUG
+            // Debug builds only, and in English only: not for people, so not in the string catalog.
+            Section {
+                NavigationLink { DebugView() } label: { Label { Text(verbatim: "Debug") } icon: { Image(systemName: "ladybug") } }
+            }
+            #endif
         }
         .navigationTitle("Settings")
         .task { await session.refreshUser() }
@@ -212,3 +209,20 @@ struct ProfileHeader: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+#if DEBUG
+/// Debug builds' tools, behind one row in Settings.
+private struct DebugView: View {
+    var body: some View {
+        Form {
+            Section {
+                ForEach(LiveActivities.samples, id: \.self) { name in
+                    Button { LiveActivities.demo(name) } label: { Text(verbatim: name) }
+                }
+                Button(role: .destructive) { LiveActivities.endDemo() } label: { Text(verbatim: "End Samples") }
+            } header: { Text(verbatim: "Live Activity Samples") }
+        }
+        .navigationTitle(Text(verbatim: "Debug"))
+    }
+}
+#endif
