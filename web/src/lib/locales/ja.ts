@@ -1076,7 +1076,7 @@ export const ja: Record<MessageKey, string> = {
   "tabs.findThread": "スレッドを検索…",
   "thread.openInNewTab": "新しいタブで開く",
   "tabs.closeBelow": "下のタブを閉じる",
-  "tabs.hide": "タブを隠す",
+  "tabs.hide": "…のタブを隠す",
   "tabs.hideOthers": "ほかのスレッド",
   "tabs.hideThis": "このスレッド",
   "tabs.closeThis": "タブをすべて閉じる",

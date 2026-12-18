@@ -1076,7 +1076,7 @@ export const zhHant: Record<MessageKey, string> = {
   "tabs.findThread": "尋找對話…",
   "thread.openInNewTab": "在新分頁中開啟",
   "tabs.closeBelow": "關閉下方分頁",
-  "tabs.hide": "隱藏分頁",
+  "tabs.hide": "隱藏…的分頁",
   "tabs.hideOthers": "其他對話",
   "tabs.hideThis": "此對話",
   "tabs.closeThis": "關閉所有分頁",

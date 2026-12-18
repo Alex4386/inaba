@@ -1078,7 +1078,7 @@ export const en = {
   "tabs.findThread": "Find a thread…",
   "thread.openInNewTab": "Open in new tab",
   "tabs.closeBelow": "Close tabs below",
-  "tabs.hide": "Hide tabs",
+  "tabs.hide": "Hide tabs from…",
   "tabs.hideOthers": "Other threads",
   "tabs.hideThis": "This thread",
   "tabs.closeThis": "Close all tabs",

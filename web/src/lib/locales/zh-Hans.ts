@@ -1076,7 +1076,7 @@ export const zhHans: Record<MessageKey, string> = {
   "tabs.findThread": "查找对话…",
   "thread.openInNewTab": "在新标签页中打开",
   "tabs.closeBelow": "关闭下方标签页",
-  "tabs.hide": "隐藏标签页",
+  "tabs.hide": "隐藏…的标签页",
   "tabs.hideOthers": "其他对话",
   "tabs.hideThis": "此对话",
   "tabs.closeThis": "关闭所有标签页",

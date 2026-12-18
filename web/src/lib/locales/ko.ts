@@ -1080,7 +1080,7 @@ export const ko: Record<MessageKey, string> = {
   "tabs.findThread": "스레드 찾기…",
   "thread.openInNewTab": "새 탭에서 열기",
   "tabs.closeBelow": "아래 탭 닫기",
-  "tabs.hide": "탭 숨기기",
+  "tabs.hide": "…의 탭 숨기기",
   "tabs.hideOthers": "다른 스레드",
   "tabs.hideThis": "이 스레드",
   "tabs.closeThis": "탭 모두 닫기",
