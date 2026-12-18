@@ -88,9 +88,6 @@ export const agentTookBrowser = (prev: BrowserState | undefined, next: BrowserSt
   return has(next) && !has(prev);
 };
 
-/** Whether a tool call's title names one of the shell tools a thread's agent gets for a shell handed to it. */
-export const isShellTool = (title: string) => /(^|[^a-z])shell_(list|read|type|wait)($|[^a-z_])/i.test(title);
-
 /** Whether a tool call's title names the devices module's device_open, however a provider titles it. */
 export const isDeviceOpenTool = (title: string) => /(^|[^a-z])device_open($|[^a-z_])/i.test(title);
 

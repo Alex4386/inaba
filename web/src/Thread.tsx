@@ -99,7 +99,7 @@ import type { TerminalShare } from "@/gen/inaba/v1/host_pb";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
 
 import { WhereCard } from "@/components/where-card";
-import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, localOf, newTabId, ownerOf, shellIdOf, type Surface, surfaceOf, surfaces, HOST_TERMINAL_TAB, NEW_THREAD_TAB, PAGE_TAB, THREAD_TAB, type TabId } from "@/lib/tabs";
+import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, localOf, newTabId, ownerOf, shellIdOf, type Surface, surfaceOf, surfaces, HOST_TERMINAL_TAB, NEW_THREAD_TAB, PAGE_TAB, THREAD_TAB, type TabId } from "@/lib/tabs";
 import { NewThreadView } from "./NewThread";
 import { TabsIcon } from "@/components/tabs-icon";
 import { InTab, TabActions, TabMenu, type TabMenuItem, TabSlot } from "@/lib/in-tab";
@@ -691,11 +691,9 @@ export function ThreadView({
   // Before the return below, as every hook must be: whether the agent's browser, and a device it opened, have been shown this visit.
   const browserShown = useRef(false);
   const devicesShown = useRef(false);
-  const shellShown = useRef(false);
   useEffect(() => {
     browserShown.current = false;
     devicesShown.current = false;
-    shellShown.current = false;
   }, [threadId]);
   // The thread's browser's pages and who has it, as the host tells them the moment they change, for everyone in the
   // thread: each page gets a tab, and the browser tab comes up as this thread's agent takes the browser.
@@ -1029,17 +1027,18 @@ export function ThreadView({
       .finally(() => setSwitching(false));
   };
 
-  // The agent's browser is seen once it uses it: its first browser tool brings the browser tab to the front, or opens
-  // one, which takes the agent's page, beside the other browser tabs or else in the active group. Only a call made just now, not one replayed as the thread opens, and once a visit, so a tab closed on
-  // purpose stays closed.
+  // The agent's browser or device gets a tab once it uses it, where none is open, behind the tab in front: nothing the
+  // agent does moves the focus. Only a call made just now, not one replayed as the thread opens, and once a visit, so a
+  // tab closed on purpose stays closed.
+  const openUnseen = (surface: Surface) => {
+    const api = dock.current;
+    if (!api || ownTab(surface)) return;
+    api.addPanel({ id: newTabId(surface, taken()), component: "pane", position: { referenceGroup: groupFor(surface) }, inactive: true });
+  };
   const showBrowser = () => {
     if (browserShown.current || !now$.current.driving || !modules.has("browser")) return;
     browserShown.current = true;
-    // One already in the dock comes to the front there: a new one would take a blank page of its own, not the agent's.
-    const tab = ownTab("browser");
-    if (!tab || !show(tab)) {
-      openSurface(undefined, "browser");
-    }
+    openUnseen("browser");
   };
   // The host saying this thread's agent took the browser is the sure sign, made by a workflow's agents and before
   // this visit too; the tool calls below still cover the MCP sign-in, which is no agent command, and older hosts.
@@ -1047,18 +1046,10 @@ export function ThreadView({
   const agentTools = (titles: string[]) => {
     if (!now$.current.driving) return;
     const called = (is: (title: string) => boolean) => titles.some(is);
-    const unshown = (surface: Surface) => modules.has(surface) && !ownTab(surface);
     if (called(isBrowserTool)) showBrowser();
-    // A shell handed to the agent comes to the front as it uses it, where one is open.
-    if (!shellShown.current && called(isShellTool)) {
-      shellShown.current = true;
-      const tab = ownTab("shell");
-      if (tab) show(tab);
-    }
-    // A device the agent opened shows in the devices tab, as its browser does in the browser tab.
-    if (!devicesShown.current && unshown("devices") && called(isDeviceOpenTool)) {
+    if (!devicesShown.current && modules.has("devices") && called(isDeviceOpenTool)) {
       devicesShown.current = true;
-      openSurface(undefined, "devices");
+      openUnseen("devices");
     }
   };
   const sideChat = side && (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { BrowserControl, BrowserStateSchema } from "@/gen/inaba/v1/browser_pb";
-import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, localOf, newTabId, ownerOf, shellIdOf, surfaceOf } from "./tabs";
+import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, localOf, newTabId, ownerOf, shellIdOf, surfaceOf } from "./tabs";
 
 it("sees the thread's own agent take its browser once, the first word heard included", () => {
   const st = (control: BrowserControl, agentThread = "") => create(BrowserStateSchema, { control, agentThread });
@@ -19,11 +19,6 @@ describe("isBrowserTool", () => {
     for (const title of ["mcp__browser__browser_navigate", "browser.browser_click", "browser_snapshot (browser MCP Server)", "Browser_type", "mcp__inaba-mcp__sign_in_mcp_server"]) expect(isBrowserTool(title)).toBe(true);
     for (const title of ["Bash", "mcp__inaba__list_threads", "Read src/browser.ts", "open the browser", ""]) expect(isBrowserTool(title)).toBe(false);
   });
-});
-
-it("knows the shell tools of a shell handed to the agent however a provider titles them", () => {
-  for (const title of ["mcp__shell__shell_type", "shell.shell_read", "shell_wait", "shell_list (shell MCP Server)"]) expect(isShellTool(title)).toBe(true);
-  for (const title of ["mcp__terminal__terminal_type", "shell_typed", "Bash", "myshell_type", ""]) expect(isShellTool(title)).toBe(false);
 });
 
 it("knows the devices module's device_open however a provider titles it", () => {
