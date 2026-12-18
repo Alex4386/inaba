@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Badge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -550,14 +551,19 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
 
 /**
  * Projects or the host's own terminals, each listed on its own, switched between at the top as the iPhone's segmented
- * control is, with room under it before the list (ThreadsList.swift's tabs); Terminals says how many of them run.
+ * control is, with room under it before the list (ThreadsList.swift's tabs); Terminals has a badge of how many run.
  */
 @Composable
 private fun KindSwitch(terminals: Boolean, running: Int, onPick: (Boolean) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
-        val sides = listOf(false to stringResource(R.string.projects), true to stringResource(R.string.terminals) + if (running > 0) " $running" else "")
+        val sides = listOf(false to stringResource(R.string.projects), true to stringResource(R.string.terminals))
         sides.forEachIndexed { i, (side, label) ->
-            SegmentedButton(terminals == side, { onPick(side) }, SegmentedButtonDefaults.itemShape(i, sides.size)) { Text(label, maxLines = 1) }
+            SegmentedButton(terminals == side, { onPick(side) }, SegmentedButtonDefaults.itemShape(i, sides.size)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(label, maxLines = 1)
+                    if (side && running > 0) Badge { Text("$running") }
+                }
+            }
         }
     }
 }

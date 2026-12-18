@@ -193,25 +193,26 @@ struct ThreadsList: View {
     /// The Projects and Terminals control itself, while the host has terminals.
     @ViewBuilder private var switcher: some View {
         if terminals?.off == false {
-            let running = terminals?.list.filter { !$0.exited }.count ?? 0
             Picker("View", selection: $terminalsShown) {
                 Text("Projects").tag(false)
-                // How many run, as a tab bar's badge would say.
-                (Text("Terminals") + Text(verbatim: running > 0 ? " \(running)" : "")).tag(true)
+                Text("Terminals").tag(true)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
         }
     }
 
-    /// On iPhone, the switch as a list's first row: no background, no separator, not a row to select.
+    /// On iPhone, the switch as a list's first row: no background, no separator, not a row to select. A section of its
+    /// own, so the rows under it keep their group's rounded top.
     @ViewBuilder private var switcherRow: some View {
         if sizeClass == .compact, terminals?.off == false {
-            switcher
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
-                .selectionDisabled()
+            Section {
+                switcher
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .selectionDisabled()
+            }
         }
     }
 
@@ -241,13 +242,15 @@ struct ThreadsList: View {
         return List {
             switcherRow
             if let terminals {
-                ForEach(list, id: \.id) { t in
-                    Button { openTerminal = t } label: {
-                        Label { Text(verbatim: HostTerminals.name(t)).foregroundStyle(t.exited ? .secondary : .primary) } icon: { Image(systemName: "apple.terminal") }
-                    }
-                    .accessibilityValue(t.exited ? Text("Exited") : Text(verbatim: ""))
-                    .contextMenu {
-                        HostTerminalMenu(terminals: terminals, terminal: t, rename: { renamingTerminal = t }, close: { closingTerminal = t })
+                Section {
+                    ForEach(list, id: \.id) { t in
+                        Button { openTerminal = t } label: {
+                            Label { Text(verbatim: HostTerminals.name(t)).foregroundStyle(t.exited ? .secondary : .primary) } icon: { Image(systemName: "apple.terminal") }
+                        }
+                        .accessibilityValue(t.exited ? Text("Exited") : Text(verbatim: ""))
+                        .contextMenu {
+                            HostTerminalMenu(terminals: terminals, terminal: t, rename: { renamingTerminal = t }, close: { closingTerminal = t })
+                        }
                     }
                 }
             }
