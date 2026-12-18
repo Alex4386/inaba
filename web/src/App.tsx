@@ -553,8 +553,9 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   const projectPage = (p: { id: string }) => openPage(`${PAGE_TAB}project.${p.id}`);
   // While a thread shows, its new thread opens as a tab of its dock (ThreadView sends a browser that does not drive to
   // the page instead).
+  // A new thread's page: in place of the thread viewed under Only This Thread's Tabs, else a tab beside it.
   const openProject = (project: Project) => {
-    if (!threadId) return startIn(project);
+    if (!threadId || ownTabsOnly()) return startIn(project);
     setPicked(project);
     setTabAsk((a) => ({ id: NEW_THREAD_TAB + project.id, n: (a?.n ?? 0) + 1 }));
   };
