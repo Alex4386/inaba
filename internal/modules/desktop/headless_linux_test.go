@@ -82,6 +82,11 @@ func (f threadsOf) MayDrive(_ context.Context, thread string) error {
 
 func (f threadsOf) ReloadTools(string) {}
 
+// The thread's people let the agent use the desktop each time it asks.
+func (f threadsOf) Ask(context.Context, string, *inabav1.PermissionRequest) (string, string, error) {
+	return "allow_once", "", nil
+}
+
 func (f threadsOf) GetThread(_ context.Context, req *inabav1.GetThreadRequest) (*inabav1.Thread, error) {
 	project, ok := f.projects[req.ThreadId]
 	if !ok {
