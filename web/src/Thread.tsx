@@ -1902,16 +1902,11 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
                       )}
                       {listed.length > 0 && (
                         <>
-                          <DropdownMenuSub>
-                            <DropdownMenuSubTrigger>
-                              <EyeOffIcon />
-                              {t("tabs.hide")}
-                            </DropdownMenuSubTrigger>
-                            <DropdownMenuSubContent>
-                              <DropdownMenuItem onClick={bulk.hideOthers}>{t("tabs.hideOthers")}</DropdownMenuItem>
-                              <DropdownMenuItem onClick={bulk.hideOwn}>{t("tabs.hideThis")}</DropdownMenuItem>
-                            </DropdownMenuSubContent>
-                          </DropdownMenuSub>
+                          {/* Open Tabs is this thread's: other threads' tabs are not its to hide. */}
+                          <DropdownMenuItem onClick={bulk.hideOwn}>
+                            <EyeOffIcon />
+                            {t("tabs.hideThis")}
+                          </DropdownMenuItem>
                           <DropdownMenuItem variant="destructive" onClick={bulk.closeOwn}>
                             <XIcon />
                             {t("tabs.closeThis")}
