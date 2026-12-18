@@ -460,3 +460,21 @@
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* The compaction's arrows, pressing in on the line and back (CompactingIcon). */
+@keyframes compacting-down {
+  50% {
+    transform: translateY(2.5px);
+  }
+}
+@keyframes compacting-up {
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+.compacting-down {
+  animation: compacting-down 1.2s ease-in-out infinite;
+}
+.compacting-up {
+  animation: compacting-up 1.2s ease-in-out infinite;
+}

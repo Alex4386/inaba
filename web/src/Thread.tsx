@@ -55,6 +55,7 @@ import {
   InfoIcon,
   TriangleAlertIcon,
 } from "lucide-react";
+import { CompactingIcon } from "@/components/compacting-icon";
 import { pageTitle, useHead } from "@/lib/head";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -3077,7 +3078,7 @@ function Chat({
             )}
             {compacting && (
               <span className="text-muted-foreground flex h-6 min-w-0 items-center gap-1 px-2 text-xs">
-                <Spinner aria-hidden className="shrink-0" />
+                <CompactingIcon aria-hidden />
                 <span className="truncate">{t("compact.running")}</span>
               </span>
             )}
@@ -3807,7 +3808,7 @@ const ItemView = memo(function ItemView({
                 : t("compact.failed")
               : t("compact.cancelled");
       return (
-        <Row icon={item.status === "in_progress" ? <Spinner /> : <FoldVerticalIcon />} className={item.status === "failed" ? "text-destructive" : undefined}>
+        <Row icon={item.status === "in_progress" ? <CompactingIcon /> : <FoldVerticalIcon />} className={item.status === "failed" ? "text-destructive" : undefined}>
           {item.summary ? (
             <details>
               <summary className="cursor-pointer">{label}</summary>
