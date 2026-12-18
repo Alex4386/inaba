@@ -187,9 +187,9 @@ func (s *service) contribution() module.Contribution {
 const devicesInstructions = "To use an iOS Simulator or Android Emulator, call device_open, then act on the device only " +
 	"with the device_ tools (device_launch_app, device_snapshot, device_press, device_fill, device_type, device_scroll, " +
 	"device_swipe, device_button, device_alert, device_screenshot): the person watches it in the Device panel and can " +
-	"take it from you. Do not run agent-device, simctl, idb or adb to launch apps, tap, type, handle alerts or take " +
-	"screenshots on a device, whatever folder, session or flags you find for them. They stay fine for builds, installs " +
-	"and logs."
+	"take it from you. On an iOS Simulator or Android Emulator (AVD), do not run agent-device, simctl, idb or adb to " +
+	"launch apps, tap, type, handle alerts or take screenshots, whatever folder, session or flags you find for them. " +
+	"They stay fine for builds, installs and logs, and for a physical device."
 
 // update changes the state and tells its watchers; the caller holds s.mu.
 func (s *service) update(change func(*inabav1.DeviceState)) {

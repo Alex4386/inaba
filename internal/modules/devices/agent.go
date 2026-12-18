@@ -286,7 +286,7 @@ func quickStart(d *inabav1.Device) string {
 	return strings.Join([]string{
 		fmt.Sprintf("The user is watching %s (%s) in the Device panel.", d.Name, d.Version),
 		"Act on it only with the device_ tools: device_launch_app before anything else, then device_snapshot for the refs (@e3) to act on, device_press, device_fill, device_type, device_scroll, device_swipe, device_button and device_alert. Prefer refs over points. Look with device_screenshot.",
-		"Do not drive it with agent-device, simctl, idb or adb: those go around the Device panel and the user's hold on it. They stay fine for builds, installs and logs.",
+		"Do not drive this simulator or emulator with agent-device, simctl, idb or adb: those go around the Device panel and the user's hold on it. They stay fine for builds, installs and logs.",
 		"The user can take the device from you: a tool that answers \"The user has taken the device\" did nothing. Call it again to keep waiting, or tell the user you are waiting.",
 		note,
 	}, "\n")
