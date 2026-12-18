@@ -26,7 +26,8 @@ import { Alert, AlertDescription } from "@/components/reui/alert";
 import { UpdateBanner } from "@/components/update-banner";
 import { AutomationsView } from "./modules/automations/AutomationsView";
 import { HostTerminalPage, TerminalTree } from "./components/terminals";
-import { HOST_TERMINAL_TAB, NEW_THREAD_TAB } from "@/lib/tabs";
+import { HOST_TERMINAL_TAB, NEW_THREAD_TAB, PAGE_TAB } from "@/lib/tabs";
+import { ProjectSchema } from "@/gen/inaba/v1/host_pb";
 import { AdminNav, AdminPage, type AdminSection } from "@/components/admin-dialog";
 import { SettingsDialog, type SettingsSection } from "@/components/settings-dialog";
 import { ProjectTree } from "@/components/project-tree";
@@ -538,6 +539,14 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
     setPicked(project);
     navigate(`/hosts/${shownHost}/projects/${project.id}`);
   };
+  // The app's pages that open as tabs while a thread shows, by tab: page-projects, page-project.{id}, page-automations.
+  const pageUrl = (tab: string) => {
+    const page = tab.slice(PAGE_TAB.length);
+    if (page.startsWith("project.")) return paths.projectThreads(shownHost, page.slice("project.".length));
+    return `/hosts/${shownHost}/${page}`;
+  };
+  const openPage = (tab: string) => (threadId ? setTabAsk((a) => ({ id: tab, n: (a?.n ?? 0) + 1 })) : navigate(pageUrl(tab)));
+  const projectPage = (p: { id: string }) => openPage(`${PAGE_TAB}project.${p.id}`);
   // While a thread shows, its new thread opens as a tab of its dock (ThreadView sends a browser that does not drive to
   // the page instead).
   const openProject = (project: Project) => {
@@ -562,6 +571,31 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   // Who else is on this host, and where; this tab says where it is as it goes. A tab's own window is not on the
   // thread for presence: it neither counts as someone there nor takes the seat.
   const present = usePresence(host?.id, onTab ? undefined : threadId, draftId, onTerminal?.terminal);
+
+  // A page drawn as a tab of the thread's dock, as it is drawn on its own below.
+  const pageTab = (tab: string) => {
+    if (!link) return null;
+    const page = tab.slice(PAGE_TAB.length);
+    if (page === "projects")
+      return <ProjectsPage link={link} onOpen={projectPage} onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("add") : undefined} onNewThread={openProject} onProjectSettings={projectSettings} canManage={canOn(host, Permission.MANAGE_PROJECTS)} />;
+    if (page.startsWith("project."))
+      return (
+        <ProjectThreadsPage
+          link={link}
+          projectId={page.slice("project.".length)}
+          onProjects={() => openPage(`${PAGE_TAB}projects`)}
+          onOpen={openThread}
+          onNewThread={openProject}
+          onProjectSettings={projectSettings}
+          onThreadSettings={threadSettings}
+          canManage={canOn(host, Permission.MANAGE_PROJECTS)}
+        />
+      );
+    if (page === "automations" && modulesOn.has("automations")) return <AutomationsView link={link} onOpenThread={openThread} />;
+    return null;
+  };
+  const pageNames: Record<string, string> = { [`${PAGE_TAB}projects`]: t("project.projects"), [`${PAGE_TAB}automations`]: t("auto.title") };
+  for (const p of (link && cached(link.hostId, "projects", ProjectSchema)) || []) pageNames[`${PAGE_TAB}project.${p.id}`] = p.name;
 
   if (onTab)
     return (
@@ -622,8 +656,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
               onOpenTab={threadId ? (id) => setTabAsk((a) => ({ id, n: (a?.n ?? 0) + 1 })) : undefined}
               onNewThread={openProject}
               onAddProject={() => setPalette("add")}
-              onAllProjects={() => navigate(`/hosts/${shownHost}/projects`)}
-              onProjectThreads={(p) => navigate(paths.projectThreads(shownHost, p.id))}
+              onAllProjects={() => openPage(`${PAGE_TAB}projects`)}
+              onProjectThreads={projectPage}
               onProjectSettings={projectSettings}
               canManage={canOn(host, Permission.MANAGE_PROJECTS)}
             />}</SidebarContent>
@@ -637,7 +671,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             onSettings={() => setSettings("profile")}
             onAutomations={
               canOn(host, Permission.AUTOMATIONS) && link && modulesOn.has("automations")
-                ? () => navigate(`/hosts/${shownHost}/automations`)
+                ? () => openPage(`${PAGE_TAB}automations`)
                 : undefined
             } onAdmin={user.admin ? () => navigate("/admin/overview") : undefined} onSignOut={() => {
               // Calls refused once the session is gone are this sign-out's own doing, not news to show.
@@ -680,7 +714,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         ) : link && onProjects ? (
           <ProjectsPage
             link={link}
-            onOpen={(p) => navigate(paths.projectThreads(shownHost, p.id))}
+            onOpen={projectPage}
             onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("add") : undefined}
             onNewThread={openProject}
             onProjectSettings={projectSettings}
@@ -693,7 +727,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             key={onProjectThreads.project}
             link={link}
             projectId={onProjectThreads.project}
-            onProjects={() => navigate(`/hosts/${shownHost}/projects`)}
+            onProjects={() => openPage(`${PAGE_TAB}projects`)}
             onOpen={openThread}
             onNewThread={openProject}
             onProjectSettings={projectSettings}
@@ -717,7 +751,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             />
           </>
         ) : link && threadId ? (
-          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(paths.projectThreads(shownHost, p.id))} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} openTab={tabAsk} onTerminal={(id) => navigate(paths.terminal(shownHost, id))} onNewThread={(id) => navigate(`/hosts/${shownHost}/projects/${id}`)} />
+          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={projectPage} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} openTab={tabAsk} onTerminal={(id) => navigate(paths.terminal(shownHost, id))} onNewThread={(id) => navigate(`/hosts/${shownHost}/projects/${id}`)} renderPage={pageTab} pageNames={pageNames} onPage={(tab) => navigate(pageUrl(tab))} />
         ) : (
           <>
             <Head title={pageTitle(host?.name)} />
@@ -778,7 +812,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         onNewThread={openProject}
         onSettings={() => setSettings("profile")}
         terminals={!!link && canOn(host, Permission.THREADS_ANYWHERE) && modulesOn.has("terminal")}
-        onOpenTerminal={(id) => navigate(paths.terminal(shownHost, id))}
+        onOpenTerminal={(id) => (threadId ? setTabAsk((a) => ({ id: HOST_TERMINAL_TAB + id, n: (a?.n ?? 0) + 1 })) : navigate(paths.terminal(shownHost, id)))}
       />
       <SettingsDialog
         section={settings}

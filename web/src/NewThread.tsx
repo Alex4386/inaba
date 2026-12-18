@@ -8,7 +8,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { Head, pageTitle } from "@/lib/head";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { HostLink } from "./api";
 import {
@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Picker } from "@/components/picker";
 import { OptionsBar } from "@/components/options-bar";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, PageTitle } from "@/components/page-header";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -63,17 +63,13 @@ export function NewThreadView({
   host,
   project,
   onCreated,
-  inTab = false,
 }: {
   link: HostLink;
   host?: Host;
   project: Project;
   onCreated: (threadId: string) => void;
-  /** Shown as a tab of a thread's dock: the page's title and the sidebar's button are the page's, not its. */
-  inTab?: boolean;
 }) {
   const { t, locale } = useI18n();
-  const Header = inTab ? TabHeader : PageHeader;
   const people = usePeople();
   // The list last read from the host first, so the composer is there at once on a slow link.
   const [providers, setProviders] = useState<Provider[]>(() => cached(link.hostId, "providers", ProviderSchema) ?? []);
@@ -207,14 +203,16 @@ export function NewThreadView({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      {!inTab && <Head title={pageTitle(t("thread.new"), project.name)} project={project} />}
-      <Header>
-        <ProjectIcon project={project} />
-        <span className="text-muted-foreground truncate text-sm">
-          {project.name}
-        </span>
-        <span className="text-muted-foreground">/</span>
-        <h1 className="truncate text-sm font-medium">{t("thread.new")}</h1>
+      <Head title={pageTitle(t("thread.new"), project.name)} project={project} />
+      <PageHeader>
+        <PageTitle>
+          <ProjectIcon project={project} />
+          <span className="text-muted-foreground truncate text-sm">
+            {project.name}
+          </span>
+          <span className="text-muted-foreground">/</span>
+          <h1 className="truncate text-sm font-medium">{t("thread.new")}</h1>
+        </PageTitle>
         {/* The same toggle a thread has, for the card saying where a thread here would run. */}
         <PeopleStack
           className="ml-auto"
@@ -247,7 +245,7 @@ export function NewThreadView({
         >
           <InfoIcon />
         </Button>
-      </Header>
+      </PageHeader>
       {importing && provider && (
         <ImportSessionDialog
           link={link}
@@ -450,5 +448,3 @@ export function NewThreadView({
     </div>
   );
 }
-
-const TabHeader = ({ children }: { children: ReactNode }) => <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">{children}</header>;

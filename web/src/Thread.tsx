@@ -26,6 +26,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   SquarePenIcon,
+  LayoutListIcon,
   EllipsisVerticalIcon,
   EyeOffIcon,
   CircleAlertIcon,
@@ -96,8 +97,9 @@ import type { TerminalShare } from "@/gen/inaba/v1/host_pb";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
 
 import { WhereCard } from "@/components/where-card";
-import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, localOf, newTabId, ownerOf, shellIdOf, type Surface, surfaceOf, surfaces, HOST_TERMINAL_TAB, NEW_THREAD_TAB, THREAD_TAB, type TabId } from "@/lib/tabs";
+import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, localOf, newTabId, ownerOf, shellIdOf, type Surface, surfaceOf, surfaces, HOST_TERMINAL_TAB, NEW_THREAD_TAB, PAGE_TAB, THREAD_TAB, type TabId } from "@/lib/tabs";
 import { NewThreadView } from "./NewThread";
+import { InTab } from "@/lib/in-tab";
 import { CONVERSATION, foldPopouts, type Layout, MAIN_GROUP, type Popouts, popoutsOf, readLayout, withMain } from "@/lib/dock";
 import { CLIENT, heldByOther, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import type { Host } from "./gen/inaba/v1/server_pb";
@@ -156,6 +158,9 @@ export function ThreadView({
   openTab,
   onTerminal,
   onNewThread,
+  renderPage,
+  pageNames,
+  onPage,
 }: {
   link: HostLink;
   /** The host the thread runs on, for the info card. */
@@ -182,6 +187,12 @@ export function ThreadView({
   onTerminal?: (id: string) => void;
   /** Shows a project's new thread on its own page, likewise. */
   onNewThread?: (projectId: string) => void;
+  /** One of the app's pages as a tab, page-{name}: what it draws, given a way to close its tab. */
+  renderPage?: (tab: TabId, close: () => void) => ReactNode;
+  /** The pages' tabs' names. */
+  pageNames?: Record<TabId, string>;
+  /** Shows a page on its own, for a sidebar's ask this browser may not lay out. */
+  onPage?: (tab: TabId) => void;
 }) {
   const { t } = useI18n();
   const { people, clients, seat, take, release, give, refresh: askSeat } = usePresent();
@@ -337,7 +348,7 @@ export function ThreadView({
   // already, else in the active group.
   const openThreadTab = (id: string, into?: string) => {
     const api = dock.current;
-    const tab = id === threadId ? CONVERSATION : isHostTerminalTab(id) || isNewThreadTab(id) ? id : THREAD_TAB + id;
+    const tab = id === threadId ? CONVERSATION : isHostTerminalTab(id) || isNewThreadTab(id) || isPageTab(id) ? id : THREAD_TAB + id;
     if (!api) return;
     if (hidden.includes(tab)) return unhide(tab);
     if (show(tab)) return;
@@ -354,6 +365,7 @@ export function ThreadView({
     if (now$.current.driving) openThreadTab(openTab.id);
     else if (isHostTerminalTab(openTab.id)) onTerminal?.(openTab.id.slice(HOST_TERMINAL_TAB.length));
     else if (isNewThreadTab(openTab.id)) onNewThread?.(openTab.id.slice(NEW_THREAD_TAB.length));
+    else if (isPageTab(openTab.id)) onPage?.(openTab.id);
     else onOpen(openTab.id);
   }, [openTab?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   // A turn's changes show in the changes panel beside the conversation, opening it if the driver may.
@@ -774,7 +786,7 @@ export function ThreadView({
   const offered: Record<Surface, boolean> = { changes: Boolean(git?.repository), files: modules.has("files"), browser: modules.has("browser"), devices: modules.has("devices"), desktop: modules.has("desktop"), shell: modules.has("shell") };
   // Whether a tab's pane is drawn: not a surface whose module was turned off, nor one a newer client named. The
   // changes pane says itself whether its thread has a repository, as another thread's may not.
-  const drawn = (tab: TabId) => isThreadTab(tab) || isHostTerminalTab(tab) || isNewThreadTab(tab) || surfaceOf(tab) === "changes" || modules.has(surfaceOf(tab));
+  const drawn = (tab: TabId) => isThreadTab(tab) || isHostTerminalTab(tab) || isNewThreadTab(tab) || (isPageTab(tab) && !!renderPage) || surfaceOf(tab) === "changes" || modules.has(surfaceOf(tab));
   // A tab's surface as its own thread has it, the one viewed or another: read as that thread, with that thread's seat.
   const surfacePane = (tab: TabId, o: Owner) => {
     const own = o.id === threadId;
@@ -871,18 +883,25 @@ export function ThreadView({
         />
       );
     }
+    if (isPageTab(tab)) {
+      const page = renderPage?.(tab, () => closeTab(tab));
+      return page && <InTab.Provider value>{page}</InTab.Provider>;
+    }
     if (isHostTerminalTab(tab))
       return (
-        <HostTerminalTab
-          link={link}
-          id={tab.slice(HOST_TERMINAL_TAB.length)}
-          stealth={stealth}
-          onClosed={() => closeTab(tab)}
-          onTitle={(title) => setTitleOf((n) => (n[tab] === title ? n : { ...n, [tab]: title }))}
-        />
+        <InTab.Provider value>
+          <HostTerminalTab
+            link={link}
+            id={tab.slice(HOST_TERMINAL_TAB.length)}
+            stealth={stealth}
+            onClosed={() => closeTab(tab)}
+            onTitle={(title) => setTitleOf((n) => (n[tab] === title ? n : { ...n, [tab]: title }))}
+          />
+        </InTab.Provider>
       );
     if (isNewThreadTab(tab))
       return (
+        <InTab.Provider value>
         <NewThreadTab
           link={link}
           host={host}
@@ -898,6 +917,7 @@ export function ThreadView({
             closeTab(tab);
           }}
         />
+        </InTab.Provider>
       );
     const owner = ownerOf(tab, threadId);
     if (owner === threadId) return surfacePane(tab, { id: threadId, thread, driving, git, loadGit, projectName });
@@ -1110,6 +1130,7 @@ export function ThreadView({
     bulkOf,
     openThread: openThreadTab,
     listThreads: () => link.threads.listThreads({}).then((r) => newest(r.threads).filter((x) => !x.labels.archived)),
+    pageNames: pageNames ?? {},
     // The host's projects for a new thread, this thread's first.
     listProjects: () =>
       link.projects.listProjects({}).then((r) => {
@@ -1320,6 +1341,7 @@ function messagesOf(events: Event[]): Extract<Item, { type: "user" }>[] {
 const isThreadTab = (tab: TabId) => tab.startsWith(THREAD_TAB);
 const isHostTerminalTab = (tab: TabId) => tab.startsWith(HOST_TERMINAL_TAB);
 const isNewThreadTab = (tab: TabId) => tab.startsWith(NEW_THREAD_TAB);
+const isPageTab = (tab: TabId) => tab.startsWith(PAGE_TAB);
 
 /** A project's new thread as a tab: the project read from the host, then the page that starts it. */
 function NewThreadTab({ link, host, projectId, onProject, onCreated }: { link: HostLink; host?: Host; projectId: string; onProject: (p: Project) => void; onCreated: (id: string) => void }) {
@@ -1331,7 +1353,7 @@ function NewThreadTab({ link, host, projectId, onProject, onCreated }: { link: H
     if (project) onProject(project);
   }, [project?.name]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!project) return <Spinner className="text-muted-foreground m-auto" />;
-  return <NewThreadView link={link} host={host} project={project} onCreated={onCreated} inTab />;
+  return <NewThreadView link={link} host={host} project={project} onCreated={onCreated} />;
 }
 // The file tree's first step: the project's name, with the worktree's own folder after it when the thread has one;
 // a thread outside any project, its folder's name.
@@ -1409,6 +1431,8 @@ type DockCtx = {
   openThread: (id: string, group: string) => void;
   /** The host's threads, for the + after the tabs. */
   listThreads: () => Promise<Thread[]>;
+  /** The app's pages' tabs' names. */
+  pageNames: Record<TabId, string>;
   /** The host's projects, for a new thread from the + after the tabs: the viewed thread's first. */
   listProjects: () => Promise<Project[]>;
   /** Opens a surface of a thread in a group, and which a thread offers. */
@@ -1465,7 +1489,7 @@ function DockTab({ api }: IDockviewPanelHeaderProps) {
   const inWindow = api.location.type === "popout";
   // The thread it is of, by name, for a tab that is not a conversation.
   const viewed = dock.threads[0]?.id ?? "";
-  const owner = tab === CONVERSATION || isThreadTab(tab) || isHostTerminalTab(tab) || isNewThreadTab(tab) ? undefined : dock.threads.find((x) => x.id === ownerOf(tab, viewed))?.name;
+  const owner = tab === CONVERSATION || isThreadTab(tab) || isHostTerminalTab(tab) || isNewThreadTab(tab) || isPageTab(tab) ? undefined : dock.threads.find((x) => x.id === ownerOf(tab, viewed))?.name;
   return (
     <div
       className="relative flex h-full items-center gap-1.5 px-3 text-sm"
@@ -1533,11 +1557,11 @@ function DockTab({ api }: IDockviewPanelHeaderProps) {
 function TabLabel({ tab }: { tab: TabId }) {
   const { t } = useI18n();
   const dock = useDock();
-  const Icon = isThreadTab(tab) || tab === CONVERSATION ? BotIcon : isHostTerminalTab(tab) ? SquareTerminalIcon : isNewThreadTab(tab) ? SquarePenIcon : (sideTabIcon[surfaceOf(tab)] ?? FileIcon);
+  const Icon = isThreadTab(tab) || tab === CONVERSATION ? BotIcon : isHostTerminalTab(tab) ? SquareTerminalIcon : isNewThreadTab(tab) ? SquarePenIcon : isPageTab(tab) ? LayoutListIcon : (sideTabIcon[surfaceOf(tab)] ?? FileIcon);
   const state = tab === CONVERSATION ? dock.state : undefined;
-  const name = tab === CONVERSATION ? dock.name : (dock.fileOf[tab] ?? dock.titleOf[tab]);
+  const name = tab === CONVERSATION ? dock.name : (dock.fileOf[tab] ?? dock.titleOf[tab] ?? dock.pageNames[tab]);
   // A thread's tab is named once its thread is read.
-  if (!name && (isThreadTab(tab) || isHostTerminalTab(tab) || isNewThreadTab(tab))) return <Icon className="size-4 shrink-0" />;
+  if (!name && (isThreadTab(tab) || isHostTerminalTab(tab) || isNewThreadTab(tab) || isPageTab(tab))) return <Icon className="size-4 shrink-0" />;
   // A surface this build does not know (from a newer client's layout) shows its id.
   const title: MessageKey | undefined = sideTabTitle[surfaceOf(tab)];
   return (

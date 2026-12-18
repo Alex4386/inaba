@@ -18,7 +18,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, PageTitle } from "@/components/page-header";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -106,8 +106,10 @@ export function AutomationsView({ link, onOpenThread }: { link: HostLink; onOpen
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader>
-        <ZapIcon className="text-muted-foreground size-4" />
-        <h1 className="text-sm font-medium">{t("auto.title")}</h1>
+        <PageTitle>
+          <ZapIcon className="text-muted-foreground size-4" />
+          <h1 className="text-sm font-medium">{t("auto.title")}</h1>
+        </PageTitle>
         <Button className="ml-auto" size="sm" onClick={() => setEditing(create(AutomationSchema, { enabled: true }))}>
           <PlusIcon data-icon="inline-start" />
           {t("auto.new")}

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useInTab } from "@/lib/in-tab";
 import { projectColor, projectInitial } from "@/components/project-tree";
 import type { Project } from "@/gen/inaba/v1/host_pb";
 
@@ -22,16 +23,19 @@ export function projectFavicon(project: Project): { href: string; blob?: Blob } 
  * the calling view is; leaving puts back the app's. One view a time calls it: the page's own.
  */
 export function useHead(title: string, project?: Project) {
+  // A page in a tab of a thread's dock leaves the browser tab to the thread.
+  const inTab = useInTab();
   useEffect(() => {
+    if (inTab) return;
     document.title = title;
     return () => {
       document.title = appName;
     };
-  }, [title]);
+  }, [title, inTab]);
   const icon = project && (project.icon || `${project.id}\n${project.name}`);
   useEffect(() => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!link || !project) return;
+    if (!link || !project || inTab) return;
     const before = { href: link.getAttribute("href") ?? "", type: link.type };
     const { href, blob } = projectFavicon(project);
     const url = blob ? URL.createObjectURL(blob) : href;
@@ -42,7 +46,7 @@ export function useHead(title: string, project?: Project) {
       link.type = before.type;
       if (blob) URL.revokeObjectURL(url);
     };
-  }, [icon]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [icon, inTab]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** useHead for a view that is not a component of its own. */

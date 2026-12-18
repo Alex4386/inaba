@@ -25,6 +25,8 @@ export const THREAD_TAB = "thread-";
 export const HOST_TERMINAL_TAB = "hostterm-";
 /** A new thread being started in a project, as a tab: newthread-{project id}. Not any thread's. */
 export const NEW_THREAD_TAB = "newthread-";
+/** One of the app's pages, as a tab: page-projects, page-project.{id}, page-automations. Not any thread's. */
+export const PAGE_TAB = "page-";
 /** What a tab shows: its surface, or thread for a thread's conversation. */
 export const surfaceOf = (tab: TabId) => tab.split("-")[0] as Surface;
 const atOf = (tab: TabId) => (tab.includes("@") ? tab.slice(tab.indexOf("@")) : "");

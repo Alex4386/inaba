@@ -17,7 +17,7 @@ import { useI18n } from "@/lib/i18n";
 import { poll } from "@/lib/poll";
 import { cn } from "@/lib/utils";
 import { type TerminalIO, TerminalView } from "@/Terminal";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, PageTitle } from "@/components/page-header";
 
 type Listing = { terminals?: HostTerminal[]; error: "off" | string; askedAt: number };
 type Shared = { now: Listing; subs: Set<() => void>; load: () => Promise<void>; stop?: () => void };
@@ -192,7 +192,6 @@ export function HostTerminalTab(props: { link: HostLink; id: string; onClosed: (
   );
 }
 const TAB_CLIENT = ".terminal";
-const TabHeader = ({ children }: { children: React.ReactNode }) => <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">{children}</header>;
 
 export function HostTerminalPage({ link, id, onClosed, stealth, onTitle }: { link: HostLink; id: string; onClosed: () => void; /** Never takes a free seat by itself. */ stealth?: boolean; /** In a tab, which takes the name, where a page titles the browser's tab. */ onTitle?: (title: string | undefined) => void }) {
   const { t } = useI18n();
@@ -238,8 +237,6 @@ export function HostTerminalPage({ link, id, onClosed, stealth, onTitle }: { lin
   const title = term ? terminalName(term, liveTitle || term.title) : liveTitle;
   useEffect(() => onTitle?.(title), [title]); // eslint-disable-line react-hooks/exhaustive-deps
   const { ask, dialog } = useClose(link, onClosed);
-  // A tab's bar has the sidebar's toggle already.
-  const Header = onTitle ? TabHeader : PageHeader;
   const io = useMemo<TerminalIO>(
     () => ({
       attach: (size, signal) => link.hostTerminals.attachHostTerminal({ id, ...size }, { signal }),
@@ -251,13 +248,15 @@ export function HostTerminalPage({ link, id, onClosed, stealth, onTitle }: { lin
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {/* Only the owner's own tabs share a terminal's seat, so it is always theirs to take. */}
-      {!onTitle && <Head title={pageTitle(title, t("terminals.title"))} />}
+      <Head title={pageTitle(title, t("terminals.title"))} />
       {seat && !driving && term && <WatchingBanner driver={driver} onTake={askToTake} />}
-      <Header>
-        <SquareTerminalIcon className="text-muted-foreground size-4 shrink-0" />
-        <h1 className="min-w-0 truncate text-sm font-medium" title={term?.cwd}>
-          {title}
-        </h1>
+      <PageHeader>
+        <PageTitle>
+          <SquareTerminalIcon className="text-muted-foreground size-4 shrink-0" />
+          <h1 className="min-w-0 truncate text-sm font-medium" title={term?.cwd}>
+            {title}
+          </h1>
+        </PageTitle>
         {term?.exited && (
           <Badge size="sm" variant="outline">
             {t("terminals.exited")}
@@ -271,7 +270,7 @@ export function HostTerminalPage({ link, id, onClosed, stealth, onTitle }: { lin
             </Button>
           )}
         </div>
-      </Header>
+      </PageHeader>
       {/* The terminal attaches by its id at once; the list only names it, and says when it is gone. */}
       {error === "off" || gone ? (
         <p className="text-muted-foreground p-6 text-sm">{error === "off" ? t("terminals.moduleOff") : t("terminals.notFound")}</p>

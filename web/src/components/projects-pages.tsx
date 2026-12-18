@@ -8,7 +8,7 @@ import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader, PageTitle } from "@/components/page-header";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type Project, type Thread, ThreadMode } from "@/gen/inaba/v1/host_pb";
@@ -114,7 +114,9 @@ export function ProjectsPage({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader>
-        <h1 className="text-sm font-medium">{t("project.projects")}</h1>
+        <PageTitle>
+          <h1 className="text-sm font-medium">{t("project.projects")}</h1>
+        </PageTitle>
         {onAddProject && (
           <Button size="sm" variant="outline" className="ml-auto" onClick={onAddProject}>
             <PlusIcon data-icon="inline-start" />
@@ -215,12 +217,14 @@ export function ProjectThreadsPage({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader>
-        <button type="button" className="text-muted-foreground hover:text-foreground text-sm" onClick={onProjects}>
-          {t("project.projects")}
-        </button>
-        <span className="text-muted-foreground">/</span>
-        {project && <ProjectIcon project={project} />}
-        <h1 className="truncate text-sm font-medium">{project?.name}</h1>
+        <PageTitle>
+          <button type="button" className="text-muted-foreground hover:text-foreground text-sm" onClick={onProjects}>
+            {t("project.projects")}
+          </button>
+          <span className="text-muted-foreground">/</span>
+          {project && <ProjectIcon project={project} />}
+          <h1 className="truncate text-sm font-medium">{project?.name}</h1>
+        </PageTitle>
         {project?.archived && <Archived />}
         {project && <SnoozedMark muted={snoozes.project(project.id)} />}
         {project && (
