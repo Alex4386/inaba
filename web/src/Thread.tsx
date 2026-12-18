@@ -127,6 +127,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { ownTabsOnly, reducedMotion } from "@/lib/settings";
+import { arrivals, newArrivals } from "@/lib/arrivals";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
 import { Progress } from "@/components/ui/progress";
@@ -2848,6 +2849,12 @@ function Chat({
     return out;
   }, [log.items, whole, first]);
   const blocks = useMemo(() => laidOut(log), [log]);
+  const seenRows = useRef(newArrivals());
+  const arrived = arrivals(
+    seenRows.current,
+    blocks.map((b) => b.key),
+    loaded,
+  );
   const compacting = log.items.some((it) => it.type === "compaction" && it.status === "in_progress");
   // A turn at work or asking, or the last one failed: said in the status pill. Background work has its own button there.
   const failed = threadFailed(thread);
@@ -2947,7 +2954,8 @@ function Chat({
                 <span className="sr-only">{t("chat.loading")}</span>
               </div>
             )}
-            {blocks.map((block) =>
+            {blocks.map((block) => {
+              const row =
               "work" in block ? (
                 <WorkLog key={block.key} turn={block.turn} work={block.work} loadAttachment={loadAttachment} />
               ) : (
@@ -2961,8 +2969,16 @@ function Chat({
                   onFork={fork}
                   loadAttachment={loadAttachment}
                 />
-              ),
-            )}
+              );
+              // What comes in at the foot while the thread is open slides in; the user's own message already did, as it was sent.
+              return arrived.has(block.key) && !("item" in block && block.item.type === "user") ? (
+                <div key={block.key} className="animate-in fade-in-0 slide-in-from-bottom-2 flex flex-col duration-200">
+                  {row}
+                </div>
+              ) : (
+                row
+              );
+            })}
             {[...sending, ...held].map((m) => (
               <SendingMessage key={m.key} text={m.text} attachments={m.attachments} sent={"sent" in m ? m.sent : undefined} />
             ))}
@@ -3590,7 +3606,7 @@ function SendingMessage({ text, attachments, sent }: { text: string; attachments
   // A bar for each file once the first goes up; the images the message carries itself are shown instead.
   const uploads = sent ? attachments.flatMap((a, i) => (sent[i] > 0 || !a.mimeType.startsWith("image/") ? [{ a, sent: sent[i] }] : [])) : [];
   return (
-    <div className="flex max-w-[85%] flex-col items-end gap-1 self-end" aria-busy="true">
+    <div className="animate-in fade-in-0 slide-in-from-bottom-2 flex max-w-[85%] flex-col items-end gap-1 self-end duration-200" aria-busy="true">
       {uploads.length > 0 && (
         <ul className="flex w-60 flex-col gap-1.5" aria-label={t("chat.uploading")}>
           {uploads.map(({ a, sent }) => (
