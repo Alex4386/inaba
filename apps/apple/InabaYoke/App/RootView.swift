@@ -392,12 +392,12 @@ struct RootView: View {
                         Section("Other Threads") { ForEach(others, id: \.id) { threadRow($0, shown) } }
                     }
                 }
+                #if !targetEnvironment(macCatalyst)
+                // The Mac has Settings… (⌘,) in its app menu; the iPad's menu bar is not always there to hold it.
+                Section { Button { settings = true } label: { SidebarLabel("Settings", systemImage: "gearshape") } }
+                #endif
             }
             .listStyle(.sidebar)
-            #if !targetEnvironment(macCatalyst)
-            // The Mac has Settings… (⌘,) in its app menu; the iPad's menu bar is not always there to hold it.
-            .safeAreaInset(edge: .bottom) { accountMenu.padding(.horizontal).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading) }
-            #endif
         } detail: {
             // The column's own stack, as the iPhone's split view has it: a NavigationStack of ours in it lost the bar's title
             // and items.
