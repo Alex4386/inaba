@@ -41,6 +41,8 @@ const describeTimeout = 10 * time.Second
 
 type service struct {
 	inabav1connect.UnimplementedDesktopServiceHandler
+	// The helper watches, which end with life: waited for by tests, so the next one's settings do not race them.
+	helpers sync.WaitGroup
 	events  module.Events
 	threads module.Threads
 	db      *gorm.DB

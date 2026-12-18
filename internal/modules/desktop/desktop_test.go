@@ -89,12 +89,16 @@ func newTest(t *testing.T, access bool) (*service, *fake) {
 	desk.Register(f)
 	t.Cleanup(func() { desk.Register(nil) })
 	life, end := context.WithCancel(context.Background())
-	t.Cleanup(end)
 	s := &service{life: life, end: end, settings: &inabav1.DesktopSettings{AgentAccess: access, AgentAutoAllow: true}, host: newScreen(life, end, nil)}
 	if err := s.startAgent(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(s.stopAgent)
+	// The helper watches end with life, and are gone before the next test changes what they read.
+	t.Cleanup(func() {
+		end()
+		s.helpers.Wait()
+	})
 	return s, f
 }
 

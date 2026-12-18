@@ -51,7 +51,7 @@ func (s *service) holdHelper(args []string) {
 	}
 	ctx, stop := context.WithCancel(s.life)
 	s.helper, s.helperArgs = stop, key
-	go s.followHelper(ctx, func() (io.ReadWriteCloser, error) { return dialHelper(args) })
+	s.helpers.Go(func() { s.followHelper(ctx, func() (io.ReadWriteCloser, error) { return dialHelper(args) }) })
 }
 
 // followHelper makes the helper the host's desktop whenever it is reached, and gives back the one it
