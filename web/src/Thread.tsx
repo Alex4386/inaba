@@ -604,6 +604,8 @@ export function ThreadView({
     const api = dock.current;
     if (!api) return;
     const laid = withMain(api.toJSON());
+    // A phone's one group filling the screen is its own: everyone else keeps the split.
+    delete (laid.grid as { maximizedNode?: unknown }).maximizedNode;
     // Only what lays a panel out: tabs are named here, from what they show, so the host keeps less.
     laid.panels = Object.fromEntries(Object.entries(laid.panels).map(([id, p]) => [id, { id, contentComponent: p.contentComponent }]));
     // A hidden tab the dock has again (another browser's layout, or added since) is no longer hidden.
@@ -998,6 +1000,15 @@ export function ThreadView({
     ownDone.current = true;
     if (pickedThread(threadId) && ownTabsOnly()) bulk.hideOthers();
   }, [placed, driving]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A phone has no room for a split: it shows the group in front alone, filling the screen, and the split again when wide.
+  useEffect(() => {
+    const api = dock.current;
+    if (!api) return;
+    const group = api.activeGroup;
+    const split = api.groups.filter((g) => g.api.location.type === "grid").length > 1;
+    if (isMobile && split && group?.api.location.type === "grid" && !group.api.isMaximized()) group.api.maximize();
+    else if ((!isMobile || !split) && api.hasMaximizedGroup()) api.exitMaximizedGroup();
+  }, [isMobile, dockRev]);
   // The header's branch button shows the changes, or hides the first changes tab when one is open.
   const changesTab = tabs.find((x) => surfaceOf(x) === "changes" && mine(x));
   const toggleChanges = () => {
