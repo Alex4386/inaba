@@ -70,50 +70,13 @@ struct DesktopPane: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .glass(in: .rect(cornerRadius: 12))
+                    .padding(.horizontal)
+                    .padding(.top, 4)
             }
-            if session.agentHas { agentBanner(state) }
-        }
-        .padding(.horizontal)
-        .padding(.top, 4)
-    }
-
-    private func agentBanner(_ state: Inaba_V1_DesktopState) -> some View {
-        let acting = state.hasAgentPointer ? state.agentPointer : nil
-        let words = acting.flatMap(Self.actWords)
-        return HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Label("An agent is using it", systemImage: "sparkles")
-                if let acting, let words {
-                    // What it is doing now, read out as each act arrives.
-                    Label {
-                        Text(verbatim: acting.held && acting.action != "hold_key" && acting.action != "left_mouse_down"
-                            ? "\(words) · \(String(localized: "Holding the button"))" : words)
-                            .lineLimit(1)
-                    } icon: {
-                        Image(systemName: Self.actIcons[acting.action] ?? "cursorarrow.click")
-                    }
-                    .foregroundStyle(.tint)
-                    .accessibilityAddTraits(.updatesFrequently)
-                }
-            }
-            .font(.footnote)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if driving {
-                Button {
-                    session.setControl(.user)
-                } label: {
-                    HStack(spacing: 6) {
-                        if session.handing { ProgressView().controlSize(.mini) }
-                        Text("Take Control")
-                    }
-                }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small)
-                .disabled(session.handing)
+            if session.agentHas {
+                AgentBanner(title: "The agent is using this desktop", handing: session.handing, take: driving ? { session.setControl(.user) } : nil)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .glass(in: .rect(cornerRadius: 12))
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -163,45 +126,6 @@ struct DesktopPane: View {
 
     /// A Mac has no touch screen to use as a trackpad.
     private var touchScreen: Bool { !ProcessInfo.processInfo.isMacCatalystApp && !ProcessInfo.processInfo.isiOSAppOnMac }
-
-    /// What the agent is doing, in words, from its pointer's action and detail; nil for an action this app does not know.
-    static func actWords(_ p: Inaba_V1_DesktopPointer) -> String? {
-        let a = DesktopInputs.Act(p)
-        let direction = switch a.direction {
-        case "up": String(localized: "up")
-        case "down": String(localized: "down")
-        case "left": String(localized: "left")
-        case "right": String(localized: "right")
-        default: a.direction
-        }
-        return switch p.action {
-        case "screenshot": String(localized: "Taking a screenshot")
-        case "zoom": String(localized: "Zooming in")
-        case "left_click": String(localized: "Left click")
-        case "right_click": String(localized: "Right click")
-        case "middle_click": String(localized: "Middle click")
-        case "double_click": String(localized: "Double click")
-        case "triple_click": String(localized: "Triple click")
-        case "left_click_drag": String(localized: "Dragging")
-        case "mouse_move": String(localized: "Moving the pointer")
-        case "left_mouse_down": String(localized: "Pressing the button")
-        case "left_mouse_up": String(localized: "Releasing the button")
-        case "cursor_position": String(localized: "Reading the pointer")
-        case "scroll": String(localized: "Scrolling \(direction) \(a.amount)")
-        case "type": String(localized: "Typing \(a.count) characters")
-        case "key": String(localized: "Pressing \(a.keys)")
-        case "hold_key": String(localized: "Holding \(a.keys) for \(a.seconds)s")
-        case "wait": String(localized: "Waiting \(a.seconds)s")
-        default: nil
-        }
-    }
-
-    /// As the web's ACT_ICONS, in SF Symbols.
-    static let actIcons: [String: String] = [
-        "screenshot": "camera", "zoom": "plus.magnifyingglass", "left_click_drag": "arrow.up.and.down.and.arrow.left.and.right",
-        "mouse_move": "cursorarrow.motionlines", "cursor_position": "scope", "scroll": "computermouse", "type": "keyboard",
-        "key": "keyboard", "hold_key": "keyboard", "wait": "hourglass",
-    ]
 }
 
 /// One look at a thread's desktop: its state, the display shown and its picture, the module's settings, and what goes to it.
@@ -399,11 +323,14 @@ private final class DesktopScreenView: UIView {
     private var fingers: Set<UITouch> = []
     /// The gestures of a finger used as a touch: a trackpad's fingers are read from the touches themselves.
     private var touchGestures: [UIGestureRecognizer] = []
+    /// Holds a trackpad's fingers from the sheet's drag to dismiss.
+    private let claim = UIPanGestureRecognizer()
     var trackpad = false {
         didSet {
             guard trackpad != oldValue else { return }
             let types: [UITouch.TouchType] = trackpad ? [.indirectPointer, .pencil] : [.direct, .indirect, .pencil, .indirectPointer]
             for g in touchGestures { g.allowedTouchTypes = types.map { NSNumber(value: $0.rawValue) } }
+            claim.isEnabled = trackpad
             fingers = []
         }
     }
@@ -481,6 +408,14 @@ private final class DesktopScreenView: UIView {
         addGestureRecognizer(wheel)
         addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered)))
         touchGestures = [tap, hold, drag, twoFingers]
+        // As a trackpad the fingers are read from the touches, so nothing else claimed them, and a drag down was the
+        // sheet's: this takes them, letting the touches through.
+        claim.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        claim.maximumNumberOfTouches = 3
+        claim.cancelsTouchesInView = false
+        claim.delaysTouchesEnded = false
+        claim.isEnabled = false
+        addGestureRecognizer(claim)
     }
 
     required init?(coder: NSCoder) { fatalError() }

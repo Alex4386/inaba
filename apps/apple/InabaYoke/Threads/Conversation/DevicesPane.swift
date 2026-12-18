@@ -231,7 +231,9 @@ private struct DeviceScreenPane: View {
         DeviceScreen(stream: stream, platform: platform, touch: touchAt, touchSeq: model.agentSession?.touch.seq, using: using)
             .overlay { statusOverlay }
             .ignoresSafeArea(.keyboard)
-            .safeAreaInset(edge: .top) { if agentHas { agentBanner } }
+            .safeAreaInset(edge: .top) {
+                if agentHas { AgentBanner(title: "The agent is using this device", handing: model.busy, take: driving ? { model.setControl(.user) } : nil) }
+            }
             .toolbar { toolbar }
             // Behind yoke's other apps the stream, the costly part, stops, as the web's does with its tab hidden.
             .task(id: Run(n: run, active: scenePhase == .active)) {
@@ -280,24 +282,6 @@ private struct DeviceScreenPane: View {
             .glass(in: .rect(cornerRadius: 16))
             .padding()
         }
-    }
-
-    private var agentBanner: some View {
-        HStack {
-            Label("The agent is using it", systemImage: "sparkles")
-                .font(.footnote)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if driving {
-                Button("Take Control") { model.setControl(.user) }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small)
-                    .disabled(model.busy)
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .glass(in: .rect(cornerRadius: 12))
-        .padding(.horizontal)
-        .padding(.top, 4)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {

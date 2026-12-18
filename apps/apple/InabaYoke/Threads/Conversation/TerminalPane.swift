@@ -12,7 +12,7 @@ struct TerminalPane: View {
     /// Someone else drives: the screen follows, and nothing typed or sized goes to the process.
     var watching = false
     let onExit: () -> Void
-    /// Shared with a thread's agent, a banner over it says who has it, with what this gives one who may take it back.
+    /// Shared with a thread's agent and the agent has it, a banner over it says so, with Take Control for one who may.
     var shareActions: ((Inaba_V1_TerminalShare) -> TerminalShareActions?)? = nil
     /// Hears the share as the stream says it: whether it is shared, and who has it; nil for a host from before sharing.
     var onShare: ((Inaba_V1_TerminalShare?) -> Void)? = nil
@@ -41,7 +41,9 @@ struct TerminalPane: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(dark ? TerminalSession.background : .white))
         .safeAreaInset(edge: .top) {
-            if let share = session?.share { TerminalShareBanner(share: share, actions: shareActions?(share)) }
+            if let share = session?.share, TerminalShareMode(share) == .agent {
+                AgentBanner(title: "The agent is using this terminal", take: shareActions?(share)?.hold)
+            }
         }
         .onChange(of: session?.share) { _, now in onShare?(now) }
         .task {
@@ -385,9 +387,9 @@ struct ShellSheet: View {
                                 } else {
                                     let actions = sharing.actions(share)
                                     if share.holder == .person {
-                                        Button("Give Back", systemImage: "sparkles", action: actions.giveBack)
+                                        Button("Give Control Back", systemImage: "sparkles", action: actions.giveBack)
                                     } else {
-                                        Button("Take Back", systemImage: "hand.raised", action: actions.hold)
+                                        Button("Take Control", systemImage: "hand.raised", action: actions.hold)
                                     }
                                     Button("Stop Sharing", systemImage: "xmark", action: actions.stop)
                                 }

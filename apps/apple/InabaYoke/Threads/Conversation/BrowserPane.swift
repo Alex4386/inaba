@@ -59,12 +59,17 @@ struct BrowserPane: View {
             .onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 }
             // Under the keyboard rather than shrunk above it: a smaller picture would ask the page for a smaller window.
             .ignoresSafeArea(.keyboard)
-            // Top to bottom, under the close button and the bottom bar both, as Safari's page is under its bars.
-            .ignoresSafeArea(edges: .vertical)
+            // Under the bottom bar, as Safari's page is; not under the close button at the top, which a page there
+            // would leave a corner of it no tap reaches.
+            .ignoresSafeArea(edges: .bottom)
             .toolbar { toolbar }
             .toolbar(typing ? .hidden : .automatic, for: .bottomBar)
             .safeAreaInset(edge: .bottom) { if typing { addressBar } }
-            .safeAreaInset(edge: .top) { if driving && session.agentHas { agentBanner } }
+            .safeAreaInset(edge: .top) {
+                if session.agentHas {
+                    AgentBanner(title: "The agent is using this browser", handing: session.handing, take: driving ? { session.hand(to: .user) } : nil)
+                }
+            }
             .toolbarTitleDisplayMode(.inline)
         .onChange(of: driving) { _, now in session.driving = now }
         .onChange(of: tab, initial: true) { _, tab in
@@ -178,33 +183,6 @@ struct BrowserPane: View {
             let next = i + (drag.translation.width < 0 ? 1 : -1)
             if session.pages.indices.contains(next) { session.select(session.pages[next].id) }
         })
-    }
-
-    /// The agent has the browser: said over the page, as the thread's own seat is, with the way to take it back.
-    private var agentBanner: some View {
-        HStack {
-            HStack {
-                Image(systemName: "sparkles")
-                Text("The agent is using this browser")
-            }
-            .font(.footnote)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                session.hand(to: .user)
-            } label: {
-                HStack(spacing: 6) {
-                    if session.handing { ProgressView().controlSize(.mini) }
-                    Text("Take Control")
-                }
-            }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small)
-            .disabled(session.handing)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .glass(in: .rect(cornerRadius: 12))
-        .padding(.horizontal)
-        .padding(.top, 4)
     }
 
     /// Typing an address, as Safari: the field alone over the keyboard, all of it selected to type over, and a button
