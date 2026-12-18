@@ -1087,6 +1087,7 @@ export const ko: Record<MessageKey, string> = {
   "tabs.closePane": "이 패널 닫기",
   "tabs.panes": "패널",
   "tabs.hideAll": "탭 모두 숨기기",
+  "tabs.thisThread": "이 스레드",
   "tabs.threads": "스레드",
   "tabs.closeThread": "이 스레드의 탭 닫기",
   "tabs.hideOtherThreads": "다른 스레드의 탭 숨기기",

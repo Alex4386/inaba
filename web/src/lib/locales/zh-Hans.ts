@@ -1083,6 +1083,7 @@ export const zhHans: Record<MessageKey, string> = {
   "tabs.closePane": "关闭此窗格",
   "tabs.panes": "窗格",
   "tabs.hideAll": "隐藏所有标签页",
+  "tabs.thisThread": "此对话",
   "tabs.threads": "对话",
   "tabs.closeThread": "关闭此对话的标签页",
   "tabs.hideOtherThreads": "隐藏其他对话的标签页",

@@ -1768,8 +1768,17 @@ function DockAdd({ group }: IDockviewHeaderActionsProps) {
   // Picking a project for a new thread, once its projects are read.
   const [projects, setProjects] = useState<Project[]>();
   if (dock.locked || group.api.location.type === "popout") return null;
-  const listed = query ? threads : threads?.slice(0, 8);
+  // Untyped, the viewed thread first under its own heading, then the latest others.
+  const here = query ? undefined : threads?.find((x) => x.id === dock.threads[0]?.id);
+  const listed = query ? threads : threads?.filter((x) => x !== here).slice(0, 8);
   const done = () => setOpen(false);
+  const row = (th: Thread) => (
+    <CommandItem key={th.id} value={`${threadName(th)} ${th.id}`} onSelect={() => setPicked(th)}>
+      <BotIcon />
+      <span className="truncate">{threadName(th)}</span>
+      <ChevronRightIcon className="text-muted-foreground ml-auto" />
+    </CommandItem>
+  );
   return (
     <div className="flex h-full items-center px-1">
       <Popover
@@ -1847,15 +1856,13 @@ function DockAdd({ group }: IDockviewHeaderActionsProps) {
               ) : (
                 <>
                   <CommandEmpty>{t("search.none")}</CommandEmpty>
-                  <CommandGroup>
-                    {listed?.map((th) => (
-                      <CommandItem key={th.id} value={`${threadName(th)} ${th.id}`} onSelect={() => setPicked(th)}>
-                        <BotIcon />
-                        <span className="truncate">{threadName(th)}</span>
-                        <ChevronRightIcon className="text-muted-foreground ml-auto" />
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
+                  {here && (
+                    <>
+                      <CommandGroup heading={t("tabs.thisThread")}>{row(here)}</CommandGroup>
+                      <CommandSeparator />
+                    </>
+                  )}
+                  <CommandGroup heading={here ? t("tabs.threads") : undefined}>{listed?.map(row)}</CommandGroup>
                   <CommandSeparator />
                   <CommandGroup forceMount>
                     <CommandItem value="new-thread" forceMount onSelect={() => dock.listProjects().then(setProjects, showError)}>
