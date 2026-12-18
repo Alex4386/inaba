@@ -1075,7 +1075,7 @@ export const zhHans: Record<MessageKey, string> = {
   "tabs.closeThis": "关闭所有标签页",
   "tabs.threads": "对话",
   "tabs.closeThread": "关闭此对话的标签页",
-  "tabs.closeOtherThreads": "关闭其他对话的标签页",
+  "tabs.hideOtherThreads": "隐藏其他对话的标签页",
   "thread.busyHelp": "请等待本轮次结束，或将其停止",
   "thread.switchTitle": "在终端中打开此对话？",
   "thread.switchDescription": "智能体将以同一对话重新启动。仅存在于当前进程中的状态（例如本次会话中启动的 MCP 服务器）将会丢失。切换回来之前，聊天功能不可用。",

@@ -1075,7 +1075,7 @@ export const zhHant: Record<MessageKey, string> = {
   "tabs.closeThis": "關閉所有分頁",
   "tabs.threads": "對話",
   "tabs.closeThread": "關閉此對話的標籤頁",
-  "tabs.closeOtherThreads": "關閉其他對話的標籤頁",
+  "tabs.hideOtherThreads": "隱藏其他對話的分頁",
   "thread.busyHelp": "請等待輪次結束，或將其停止",
   "thread.switchTitle": "要在終端機中開啟這個對話嗎？",
   "thread.switchDescription": "代理程式會以同一段對話重新啟動。只存在於目前處理程序中的狀態（例如此工作階段中啟動的 MCP 伺服器）將會遺失。切換回來之前，聊天功能將無法使用。",

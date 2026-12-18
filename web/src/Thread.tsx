@@ -948,11 +948,16 @@ export function ThreadView({
   }));
   // A thread's bulk actions: every other thread's tabs out of the dock, or its own, or its own closed.
   const ofThread = (id: string) => (x: TabId) => ownerOf(x, threadId) === id;
+  // Tabs taken out of the view in bulk: the viewed thread's closed, ending what they show, and other threads' only
+  // hidden, as their terminals and pages are those threads' own.
+  const dropTabs = (list: TabId[]) => {
+    hideTabs(list.filter((x) => !ofThread(threadId)(x)));
+    closeTabs(list.filter(ofThread(threadId)));
+  };
   const bulkOf = (id: string) => ({
     hideOthers: () => hideTabs([...shown].filter((x) => !ofThread(id)(x))),
     hideOwn: () => hideTabs(shown.filter(ofThread(id))),
-    closeOwn: () => closeTabs(all.filter(ofThread(id))),
-    closeOthers: () => closeTabs(all.filter((x) => !ofThread(id)(x))),
+    closeOwn: () => dropTabs(all.filter(ofThread(id))),
   });
   const bulk = bulkOf(threadId);
   // The top left tab bar's first place is the sidebar's toggle, as the conversation's header no longer has it.
@@ -1150,6 +1155,7 @@ export function ThreadView({
     available: driving ? available : [],
     open: openSurface,
     close: closeTabs,
+    drop: dropTabs,
     // Not on a phone, which opens a tab for a window anyway.
     popOut: isMobile ? undefined : popOut,
   };
@@ -1426,7 +1432,7 @@ type DockCtx = {
   threads: TabThread[];
   /** Puts a tab in the dock, or hides it, what it shows kept. */
   toggle: (tab: TabId, on: boolean) => void;
-  bulkOf: (thread: string) => { hideOthers: () => void; hideOwn: () => void; closeOwn: () => void; closeOthers: () => void };
+  bulkOf: (thread: string) => { hideOthers: () => void; hideOwn: () => void; closeOwn: () => void };
   /** Opens a thread's conversation as a tab, in a group. */
   openThread: (id: string, group: string) => void;
   /** The host's threads, for the + after the tabs. */
@@ -1450,6 +1456,8 @@ type DockCtx = {
   /** Opens a surface in a group, by its id. */
   open: (group: string, surface: Surface) => void;
   close: (tabs: TabId[]) => void;
+  /** Takes tabs out in bulk: the viewed thread's closed, other threads' hidden, never ending another thread's terminal or page. */
+  drop: (tabs: TabId[]) => void;
   popOut?: (tab: TabId) => void;
 };
 const DockContext = createContext<DockCtx | undefined>(undefined);
@@ -1609,8 +1617,8 @@ function TabMenuItems({ tab, group, out, hidden = false, list, after }: { tab: T
             <DropdownMenuItem variant="destructive" onClick={() => dock.bulkOf(ownerOf(tab, dock.threads[0]?.id ?? "")).closeOwn()}>
               {t("tabs.closeThread")}
             </DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" disabled={dock.threads.length < 2} onClick={() => dock.bulkOf(ownerOf(tab, dock.threads[0]?.id ?? "")).closeOthers()}>
-              {t("tabs.closeOtherThreads")}
+            <DropdownMenuItem disabled={dock.threads.length < 2} onClick={() => dock.bulkOf(ownerOf(tab, dock.threads[0]?.id ?? "")).hideOthers()}>
+              {t("tabs.hideOtherThreads")}
             </DropdownMenuItem>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
@@ -1619,11 +1627,11 @@ function TabMenuItems({ tab, group, out, hidden = false, list, after }: { tab: T
         <XIcon />
         {t("palette.close")}
       </DropdownMenuItem>
-      <DropdownMenuItem variant="destructive" disabled={list.length < 2} onClick={() => dock.close(list.filter((x) => x !== tab))}>
+      <DropdownMenuItem variant="destructive" disabled={list.length < 2} onClick={() => dock.drop(list.filter((x) => x !== tab))}>
         <ListXIcon />
         {t("dock.closeOthers")}
       </DropdownMenuItem>
-      <DropdownMenuItem variant="destructive" disabled={list.at(-1) === tab} onClick={() => dock.close(list.slice(list.indexOf(tab) + 1))}>
+      <DropdownMenuItem variant="destructive" disabled={list.at(-1) === tab} onClick={() => dock.drop(list.slice(list.indexOf(tab) + 1))}>
         {after === "tabs.closeBelow" ? <ArrowDownToLineIcon /> : <ArrowRightToLineIcon />}
         {t(after)}
       </DropdownMenuItem>

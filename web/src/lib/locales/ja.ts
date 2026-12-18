@@ -1075,7 +1075,7 @@ export const ja: Record<MessageKey, string> = {
   "tabs.closeThis": "タブをすべて閉じる",
   "tabs.threads": "スレッド",
   "tabs.closeThread": "このスレッドのタブを閉じる",
-  "tabs.closeOtherThreads": "ほかのスレッドのタブを閉じる",
+  "tabs.hideOtherThreads": "ほかのスレッドのタブを隠す",
   "thread.busyHelp": "ターンが終わるのを待つか、停止してください",
   "thread.switchTitle": "このスレッドをターミナルで開きますか？",
   "thread.switchDescription": "エージェントは同じ会話で再起動します。このセッション中に起動した MCP サーバなど、現在のプロセスだけが持つ状態は失われます。チャットに戻るまでチャット機能は使えません。",
