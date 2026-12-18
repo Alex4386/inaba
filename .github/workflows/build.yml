@@ -152,8 +152,8 @@ jobs:
   app:
     name: inaba.app
     needs: web
-    # Icon Composer's .icon crashed actool on macos-15 with Xcode 26; the macOS 26 image compiles it.
-    runs-on: macos-26
+    # The icons are saved by Xcode 27's Icon Composer, whose .icon Xcode 26's actool crashes on.
+    runs-on: xcode-27
     env:
       VERSION: ${{ inputs.version }}
       NAME: inaba-app_${{ inputs.label }}_darwin_universal
@@ -166,10 +166,10 @@ jobs:
         with:
           name: web
           path: internal/webui/dist
-      # Liquid Glass needs the macOS 26 SDK: the newest Xcode 26 the runner has, not its default.
       - name: xcode
         run: |
-          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          # The newest released Xcode 27: the apps themselves (not the aliases, one of which is a release candidate's).
+          xcode=$(find /Applications -maxdepth 1 -type d -name 'Xcode_27*.app' ! -name '*Candidate*' ! -name '*beta*' | sort -V | tail -1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
       # The Developer ID into a keychain of this run's own, which make-app.sh signs with.

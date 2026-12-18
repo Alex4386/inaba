@@ -107,7 +107,8 @@ jobs:
   testflight:
     name: yoke to TestFlight
     if: github.ref_type == 'tag'
-    runs-on: macos-26
+    # The icons are saved by Xcode 27's Icon Composer, whose .icon Xcode 26's actool crashes on.
+    runs-on: xcode-27
     # A signing step waiting on a prompt nobody answers would hold the runner for six hours.
     timeout-minutes: 60
     steps:
@@ -117,7 +118,8 @@ jobs:
           go-version-file: go.mod
       - name: xcode
         run: |
-          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          # The newest released Xcode 27: the apps themselves (not the aliases, one of which is a release candidate's).
+          xcode=$(find /Applications -maxdepth 1 -type d -name 'Xcode_27*.app' ! -name '*Candidate*' ! -name '*beta*' | sort -V | tail -1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
       # libinaba's yoke subset, which yoke and its notification extension link.
