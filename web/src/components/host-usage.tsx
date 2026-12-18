@@ -1,17 +1,18 @@
 // A host's usage: what its agents spent over a range, day by day, by provider, project and
 // thread, and the limit windows agents report. The host sums it from its own events.
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { ActivityIcon, BotIcon, CoinsIcon, MessagesSquareIcon } from "lucide-react";
+import { ActivityIcon, BotIcon, CoinsIcon, MessagesSquareIcon, ServerIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { onHost } from "@/api";
+import { hosts as hostsApi, onHost } from "@/api";
 import { DataTable, Stat, StatGrid } from "@/components/data-table";
 import { Meter, type Part, SplitBar } from "@/components/metrics";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProjectService, UsageService, type UsageSummary, type UsageSummary_Group, type UsageTotals } from "@/gen/inaba/v1/host_pb";
+import type { Host } from "@/gen/inaba/v1/server_pb";
 import { useI18n } from "@/lib/i18n";
-import { otherTone, seriesTones, type Tone } from "@/lib/usage";
+import { otherTone, seriesTones, type Tone, usageAcross } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 
 const ranges = [7, 30, 90] as const;
@@ -281,5 +282,85 @@ function DayChart({ summary, measure, format, tones, byCost, name }: { summary: 
         </div>
       )}
     </section>
+  );
+}
+
+/** For the account: every host it uses, summed, over 7, 30 or 90 days, with each host's share. A host counts everyone's turns on it. */
+export function UsageAcrossHosts() {
+  const { t, locale } = useI18n();
+  const [days, setDays] = useState<(typeof ranges)[number]>(30);
+  const [list, setList] = useState<Host[]>();
+  const [read, setRead] = useState<{ hostId: string; summary: UsageSummary }[]>();
+  const [failed, setFailed] = useState<string[]>([]);
+  useEffect(() => {
+    hostsApi.listHosts({}).then((r) => setList(r.hosts), () => setList([]));
+  }, []);
+  useEffect(() => {
+    if (!list) return;
+    let live = true;
+    setRead(undefined);
+    const from = timestampFromDate(new Date(Date.now() - days * 86_400_000));
+    const online = list.filter((h) => h.online);
+    Promise.allSettled(online.map((h) => onHost(h.id, UsageService).getUsageSummary({ from }))).then((all) => {
+      if (!live) return;
+      setRead(all.flatMap((r, i) => (r.status === "fulfilled" ? [{ hostId: online[i].id, summary: r.value }] : [])));
+      setFailed(all.flatMap((r, i) => (r.status === "rejected" ? [online[i].name] : [])));
+    });
+    return () => {
+      live = false;
+    };
+  }, [list, days]);
+
+  const u = useMemo(() => (read ? usageAcross(read) : undefined), [read]);
+  const byCost = Boolean(u?.currency);
+  const money = useMemo(() => (u?.currency ? new Intl.NumberFormat(locale, { style: "currency", currency: u.currency }) : undefined), [locale, u?.currency]);
+  const compact = useMemo(() => new Intl.NumberFormat(locale, { notation: "compact" }), [locale]);
+  const measure = (x?: UsageTotals) => (x ? (byCost ? x.cost : Number(x.totalTokens)) : 0);
+  const format = (v: number) => (money ? money.format(v) : t("usage.tokenCount", { count: compact.format(v) }));
+  const hostName = (id: string) => list?.find((h) => h.id === id)?.name ?? id;
+  const providerName = (id: string) => id || t("usage.noProvider");
+  const hostTones = useMemo(() => seriesTones(u?.hosts.map((h) => h.id) ?? []), [u]);
+  const providerTones = useMemo(() => seriesTones(u?.providers.map((p) => p.id) ?? []), [u]);
+  const parts = (groups: UsageSummary_Group[], tones: Map<string, Tone>, name: (id: string) => string): Part[] => {
+    const shown = groups.filter((g) => !tones.get(g.id)?.other).map((g) => ({ label: name(g.id), value: measure(g.totals), tone: tones.get(g.id)?.bg ?? otherTone.bg }));
+    const rest = groups.filter((g) => tones.get(g.id)?.other).reduce((n, g) => n + measure(g.totals), 0);
+    return rest > 0 ? [...shown, { label: t("usage.other"), value: rest, tone: otherTone.bg }] : shown;
+  };
+  const offline = list?.filter((h) => !h.online).map((h) => h.name) ?? [];
+  const totals = u?.totals;
+
+  return (
+    <div className="@container grid gap-5">
+      <p className="text-muted-foreground text-sm">{t("usage.acrossHelp")}</p>
+      <Tabs value={String(days)} onValueChange={(v) => setDays(Number(v) as (typeof ranges)[number])}>
+        <TabsList aria-label={t("usage.range")}>
+          {ranges.map((r) => (
+            <TabsTrigger key={r} value={String(r)} className="px-2 text-xs">
+              {t("usage.days", { count: String(r) })}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <StatGrid className="grid-cols-2 @3xl:grid-cols-4">
+        <Stat label={t(byCost ? "usage.totalCost" : "usage.totalTokens")} value={totals ? format(measure(totals)) : "—"} icon={CoinsIcon} />
+        <Stat label={t("usage.turns")} value={totals ? totals.turns.toLocaleString(locale) : "—"} icon={MessagesSquareIcon} />
+        <Stat label={t("usage.threads")} value={totals ? totals.threads.toLocaleString(locale) : "—"} icon={ActivityIcon} />
+        <Stat label={t("usage.hosts")} value={read ? read.length.toLocaleString(locale) : "—"} icon={ServerIcon} />
+      </StatGrid>
+      {(offline.length > 0 || failed.length > 0) && <p className="text-muted-foreground text-sm">{t("usage.notCounted", { hosts: [...offline, ...failed].join(", ") })}</p>}
+      {u && <DayChart summary={u.byDay} measure={measure} format={format} tones={hostTones} byCost={byCost} name={hostName} />}
+      {u && measure(totals) > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="bg-card flex flex-col gap-3 rounded-lg border p-4">
+            <h3 className="text-sm font-medium">{t("usage.byHost")}</h3>
+            <SplitBar parts={parts(u.hosts, hostTones, hostName)} format={format} />
+          </section>
+          <section className="bg-card flex flex-col gap-3 rounded-lg border p-4">
+            <h3 className="text-sm font-medium">{t("usage.byProvider")}</h3>
+            <SplitBar parts={parts(u.providers, providerTones, providerName)} format={format} />
+          </section>
+        </div>
+      )}
+    </div>
   );
 }

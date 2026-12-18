@@ -1,5 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { BellIcon, InfoIcon, KeyboardIcon, KeyRoundIcon, PaletteIcon, SendIcon, SlidersHorizontalIcon, Trash2Icon, UserRoundIcon } from "lucide-react";
+import { BellIcon, ChartColumnIcon, InfoIcon, KeyboardIcon, KeyRoundIcon, PaletteIcon, SendIcon, SlidersHorizontalIcon, Trash2Icon, UserRoundIcon } from "lucide-react";
+import { UsageAcrossHosts } from "@/components/host-usage";
 import { toast } from "sonner";
 import { CodeFontPicker, UiFontPicker } from "@/components/font-picker";
 import { AboutPanel } from "@/components/about-panel";
@@ -27,7 +28,7 @@ import { disablePush, enablePush, pushSupport, usePushDevices } from "@/lib/push
 import { setAgentLanguage, setChatMap, setNotify, setOwnTabs, setTerminalFontSize, setTerminalTheme, type TerminalTheme, terminalFontSizes, themeOptions, useAgentLanguage, useChatMap, useNotify, useTerminalFontSize, useTerminalTheme, useOwnTabs } from "@/lib/settings";
 
 // Hosts, and what each one offers, are set in each host's own settings, from the host switcher.
-export type SettingsSection = "profile" | "general" | "notifications" | "appearance" | "tabs" | "keyboard" | "tokens" | "about";
+export type SettingsSection = "profile" | "usage" | "general" | "notifications" | "appearance" | "tabs" | "keyboard" | "tokens" | "about";
 
 export function SettingsDialog({
   section,
@@ -61,6 +62,7 @@ export function SettingsDialog({
 
   const sections: [SettingsSection, MessageKey, ReactNode][] = [
     ["profile", "profile.title", <UserRoundIcon />],
+    ["usage", "usage.title", <ChartColumnIcon />],
     ["general", "settings.general", <SlidersHorizontalIcon />],
     ["notifications", "notify.title", <BellIcon />],
     ["appearance", "settings.appearance", <PaletteIcon />],
@@ -180,6 +182,7 @@ export function SettingsDialog({
           {current === "tokens" && <ApiTokensPanel />}
           {current === "about" && <AboutPanel version={version} />}
           {current === "profile" && <ProfilePanel user={user} onUser={onUser} />}
+          {current === "usage" && <UsageAcrossHosts />}
         </>
       )}
     </SectionDialog>
