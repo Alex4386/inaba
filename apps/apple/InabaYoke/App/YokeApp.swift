@@ -31,10 +31,13 @@ struct YokeApp: App {
             YokeCommands()
             InspectorCommands()
         }
-        // A thread in a window of its own, opened from its menu on iPad and the Mac (ThreadWindow).
+        // A thread in a window of its own, opened from its menu on iPad and the Mac: a window as the main one is, its
+        // sidebar and all, on that thread.
         WindowGroup(id: "thread", for: ThreadLink.self) { $link in
-            if let bound = Binding($link), session.inaba != nil {
-                ThreadWindow(link: bound).environment(session).environment(Pusher.shared)
+            if let link, session.inaba != nil {
+                RootView(start: link).environment(session).environment(Pusher.shared)
+                    // Links opened in the app go to the main window.
+                    .handlesExternalEvents(preferring: [], allowing: [])
             }
         }
         // A thread's panel in a window of its own, opened from its toolbar on iPad and the Mac (PaneWindow).

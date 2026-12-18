@@ -45,29 +45,27 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
   `/ui` on is cut, so a whole page address works. Plain http only on the local network.
 - **Layout**: hosts, then a host's threads, then a thread. A stack on a phone, and in an iPad window too
   narrow for a sidebar (`RootView.stacked`: Split View, Slide Over), which gets the iPhone's tabs whole. Otherwise, on
-  iPad and the Mac, one `TabView` in `.sidebarAdaptable` style (`RootView.wideTabs`), not a split view: the hosts are a
-  menu at the sidebar's head (`HostPicker` in `Hosts/HostsList.swift`), then the Recent, Projects (the
-  host's whole `ThreadsList`: terminals, sorting, settings, archived projects) and Search tabs, then each
-  project of the picked host as a `TabSection` of its threads, every thread a tab (its `+` and All Threads
-  as section actions; threads of no project under Other Threads). A thread picked in any list is its tab
-  picked (`threadID` is the selection); one the sidebar does not list (archived, still being read) is
-  pushed over the tab it was picked in, as UIKit refuses to select a hidden tab; the open thread stays in the
-  sidebar once archived, until another is picked. The tabs not in front are kept alive, so only the screen in
-  front puts up the rename and end dialogs (`dialogs`/`inFront`), and while `ThreadsList` is not in front
-  `RootView` gives the menu bar New Thread, Search and the Host menu, which bring the Projects tab up and
-  hand it the command (`HostCommand`). Only Recent and Search are in the tab bar the sidebar folds into
-  (Projects and the project sections are `defaultVisibility(.hidden, for: .tabBar)`); threads can be dragged
-  there, and the arrangement is kept in `sidebarTabs`. Android keeps three columns on wide screens. Each platform dresses it its own way
+  iPad and the Mac, a `NavigationSplitView` of two columns (`RootView.wideTabs`), as Mail and Notes are, so the
+  sidebar's toggle hides it whole (a `.sidebarAdaptable` `TabView`, tried before, only folds it into a tab bar at
+  the top, and has no way to hide it): the hosts are a menu at the sidebar's head (`HostPicker` in
+  `Hosts/HostsList.swift`), then Recent, Projects (the host's whole `ThreadsList`: terminals, sorting, settings,
+  archived projects) and Search, then each project of the picked host as a section of its threads, with New
+  Thread and All Threads at its foot (threads of no project under Other Threads). A row picked is the
+  selection (`RootTab`, `threadID`); the detail column is that screen, in the column's own stack (a
+  `NavigationStack` of ours in it loses the bar's title and items). Only the screen in front puts up the rename
+  and end dialogs (`dialogs`/`inFront`), and while `ThreadsList` is not in front `RootView` gives the menu bar
+  New Thread, Search and the Host menu, which bring Projects up and hand it the command (`HostCommand`).
+  `windowCommand` holds its closures until their shape changes: new ones on every body made a focused-value
+  feedback loop that hung the app. Android keeps three columns on wide screens. Each platform dresses it its own way
   (Apple's HIG, Material 3).
 - **A thread's own window** (iPad, Mac): Open in New Window in a thread's menu (`ThreadMenu`, so its rows,
-  its sidebar tab, its More menu and the Mac's Thread menu) opens `WindowGroup(id: "thread", for: ThreadLink)`
-  (`App/ThreadWindow.swift`): the whole thread, no sidebar, titled with it. Unlike a panel's window
-  (`PaneWindow`, which only watches) it drives: it has its own presence client id (`@SceneStorage("client")`),
-  its own `HostWorkspace` and heartbeat, as each main window has, so two windows on two threads each drive,
-  and the same thread in two windows has one driver and one watcher, as two web tabs. ⌥⌘O opens the thread in
-  front so. Its title is set on the `UIWindowScene` (SwiftUI does not make the navigation title the scene's);
-  it re-reads its host every few seconds and closes once the host is not the account's; links opened in the
-  app skip it (`handlesExternalEvents(preferring: [], allowing: [])`) for the main window.
+  its sidebar row, its More menu and the Mac's Thread menu) opens `WindowGroup(id: "thread", for: ThreadLink)`
+  : a `RootView(start:)` as the main window is, its sidebar and all, opened on that thread. Each window is a
+  presence client of its own (`@SceneStorage("client")`) with its own `HostWorkspace` and heartbeat, so two
+  windows on two threads each drive, and the same thread in two windows has one driver and one watcher, as two
+  web tabs. ⌥⌘O opens the thread in front so. Every window's `UIWindowScene` title is the thread on screen
+  (SwiftUI does not make the navigation title the scene's); links opened in the app skip a thread's window
+  (`handlesExternalEvents(preferring: [], allowing: [])`) for the main window.
 - **Recent**: every online host's threads in one list, as the watch's first page, in place of a host's
   threads. The grouping and order are `RecentThreads` in InabaKit's `Workspace.swift`, used by the watch
   and the iPhone, and its Kotlin twin in Android's `thread/ThreadMeta.kt`, tested in both

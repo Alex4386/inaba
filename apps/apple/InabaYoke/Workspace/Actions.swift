@@ -88,7 +88,7 @@ struct ThreadMenu: View {
 
     var body: some View {
         // The whole thread in a window of its own, beside this one, where windows can be had (iPad, the Mac): it drives
-        // as this window does, each window being its own client (ThreadWindow).
+        // as this window does, each window being its own client with its own sidebar (RootView).
         if supportsMultipleWindows {
             Button("Open in New Window", systemImage: "macwindow.badge.plus") {
                 openWindow(id: "thread", value: ThreadLink(host: workspace.hostID, thread: thread.id))

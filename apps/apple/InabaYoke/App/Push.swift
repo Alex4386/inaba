@@ -396,7 +396,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 /// in that window's environment, as it is an ObservableObject.
 final class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
     @Published var opened: ThreadLink?
-    /// The window's scene, whose title a thread's own window sets (ThreadWindow).
+    /// The window's scene, whose title RootView sets to the thread on screen.
     weak var windowScene: UIWindowScene?
     /// A notification tapped before any window was there to take it.
     @MainActor static var pending: ThreadLink?
@@ -419,7 +419,7 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
 }
 
 /// A thread a notification is about, from its web UI address: …/hosts/{host}/threads/{thread}; and what a thread's
-/// window of its own is restored to (ThreadWindow).
+/// window of its own opens on.
 struct ThreadLink: Codable, Hashable {
     var host: String
     var thread: String
