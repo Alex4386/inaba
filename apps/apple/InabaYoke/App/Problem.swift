@@ -109,8 +109,26 @@ extension View {
     /// which has no menu bar. Its tab bar draws each tab's screens by themselves, and a closure, never the same
     /// twice, given from two of them had each draw the other again without end: entering a host hung the app.
     // shortcut: an iPhone with a keyboard loses these commands' keys (⇧⌘N, ⌘K, ⌘F); values that compare equal would bring them back.
+    /// The split view of iPad and the Mac drew the host's list again at each change too: the value given is held while
+    /// what it offers is the same (WindowCommand), so a closure made again is not a change.
     @ViewBuilder func windowCommand<T>(_ key: WritableKeyPath<FocusedValues, T?>, _ value: T?) -> some View {
-        if UIDevice.current.userInterfaceIdiom == .phone { self } else { focusedSceneValue(key, value) }
+        if UIDevice.current.userInterfaceIdiom == .phone { self } else { modifier(WindowCommand(key: key, value: value)) }
+    }
+}
+
+/// A command's value as first given, kept until what it offers changes: whether there is one, and for the Host menu
+/// which of its items. Its closures act on the view's state, which they reach however old they are.
+private struct WindowCommand<T>: ViewModifier {
+    let key: WritableKeyPath<FocusedValues, T?>
+    let value: T?
+    @State private var held: (shape: [Bool], value: T?)?
+
+    private var shape: [Bool] { (value as? HostCommands)?.shape ?? [value != nil] }
+
+    func body(content: Content) -> some View {
+        content
+            .focusedSceneValue(key, held?.shape == shape ? held?.value : value)
+            .onChange(of: shape, initial: true) { held = (shape, value) }
     }
 }
 
@@ -120,6 +138,9 @@ struct HostCommands {
     let allProjects: () -> Void
     var newTerminal: (() -> Void)?
     var settings: (() -> Void)?
+
+    /// Which of its items there are.
+    var shape: [Bool] { [true, addProject != nil, newTerminal != nil, settings != nil] }
 }
 
 /// The iPad's keyboard commands and the Mac's menus, for the window in front; on the Mac, Settings… (⌘,) is the only way into Settings.
