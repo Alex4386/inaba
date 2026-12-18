@@ -1080,7 +1080,6 @@ export const en = {
   "tabs.hideOthers": "Other threads",
   "tabs.hideThis": "This thread",
   "tabs.closeThis": "Close all tabs",
-  "tabs.paneActions": "Pane actions",
   "tabs.closePane": "Close this pane",
   "tabs.hideAll": "Hide all tabs",
   "tabs.threads": "Threads",

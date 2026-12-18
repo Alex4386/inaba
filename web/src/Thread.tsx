@@ -27,7 +27,6 @@ import {
   ChevronRightIcon,
   SquarePenIcon,
   LayoutListIcon,
-  PanelsTopLeftIcon,
   EllipsisVerticalIcon,
   EyeOffIcon,
   CircleAlertIcon,
@@ -1978,32 +1977,27 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
                 {item.label}
               </DropdownMenuItem>
             ))}
-          {/* This group's own: emptied, it goes. Closing ends the viewed thread's tabs and only hides other threads' (drop). */}
+          {/* This group's own, under the tab's: emptied, it goes. Closing ends the viewed thread's tabs and only hides other threads' (drop). */}
           {!dock.locked && (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <PanelsTopLeftIcon />
-                {t("tabs.paneActions")}
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-auto whitespace-nowrap">
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
+            <>
+              {(thread || !(front && isThreadless(front)) || (front && dock.menuOf(front).length > 0)) && <DropdownMenuSeparator />}
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <XIcon />
+                  {t("tabs.closePane")}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-auto whitespace-nowrap">
+                  <DropdownMenuItem onClick={() => dock.hide(group.panels.map((p) => p.id))}>
+                    <EyeOffIcon />
+                    {t("tabs.hideAll")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onClick={() => dock.drop(group.panels.map((p) => p.id))}>
                     <XIcon />
-                    {t("tabs.closePane")}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-auto whitespace-nowrap">
-                    <DropdownMenuItem onClick={() => dock.hide(group.panels.map((p) => p.id))}>
-                      <EyeOffIcon />
-                      {t("tabs.hideAll")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onClick={() => dock.drop(group.panels.map((p) => p.id))}>
-                      <XIcon />
-                      {t("tabs.closeThis")}
-                    </DropdownMenuItem>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+                    {t("tabs.closeThis")}
+                  </DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>

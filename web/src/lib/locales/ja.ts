@@ -1078,7 +1078,6 @@ export const ja: Record<MessageKey, string> = {
   "tabs.hideOthers": "ほかのスレッド",
   "tabs.hideThis": "このスレッド",
   "tabs.closeThis": "タブをすべて閉じる",
-  "tabs.paneActions": "ペインの操作",
   "tabs.closePane": "このペインを閉じる",
   "tabs.hideAll": "タブをすべて隠す",
   "tabs.threads": "スレッド",
