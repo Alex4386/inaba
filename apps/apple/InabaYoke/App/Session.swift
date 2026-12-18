@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import InabaAPI
 import UIKit
 
@@ -59,6 +60,8 @@ final class Session {
         // started before the unlock, whose defaults can read empty: that cleared a good sign-in after a restart.
         let marker = URL.applicationSupportDirectory.appending(path: "launched")
         let launched = UserDefaults.standard.bool(forKey: "launched") || FileManager.default.fileExists(atPath: marker.path)
+        Logger(subsystem: "me.alex4386.inaba.yoke", category: "session").notice(
+            "restore: launched \(launched, privacy: .public), started locked \(self.startedLocked, privacy: .public), server kept \(!self.lastServer.isEmpty, privacy: .public)")
         if !launched && !startedLocked {
             if Keychain.removeAll() { said(String(localized: "Inaba Yoke was installed again, or its settings were lost, so its sign-in was cleared.")) }
         }

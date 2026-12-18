@@ -1,15 +1,20 @@
 import Foundation
+import OSLog
 import Security
 
 /// The API token, per server, in the Keychain: this device only, readable once it has been unlocked. Inaba Yoke's,
 /// and its Apple Watch app's, which keeps the one the iPhone hands it.
 public enum Keychain {
     private static let service = "me.alex4386.inaba.yoke"
+    private static let log = Logger(subsystem: "me.alex4386.inaba.yoke", category: "keychain")
 
     public static func token(for server: String) -> String? {
         var out: AnyObject?
         let q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: server, kSecReturnData: true]
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        // Said in the device's log, so a sign-in found gone tells a token deleted from one the Keychain would not read.
+        log.notice("token read: \(status, privacy: .public)")
+        guard status == errSecSuccess, let data = out as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
@@ -25,13 +30,15 @@ public enum Keychain {
     /// True when there was one to clear.
     @discardableResult
     public static func removeAll() -> Bool {
-        SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary) == errSecSuccess
+        log.notice("all tokens removed")
+        return SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary) == errSecSuccess
     }
 
     /// Keeps the token (nil forgets it); false when the Keychain would not take it.
     @discardableResult
     public static func setToken(_ token: String?, for server: String) -> Bool {
         let q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: server]
+        log.notice("token \(token == nil ? "removed" : "set", privacy: .public)")
         SecItemDelete(q as CFDictionary)
         guard let token else { return true }
         var add = q
