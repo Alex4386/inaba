@@ -184,7 +184,8 @@ private struct Track: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            stop("paperplane.fill", at: false)
+            // The message the turn began with.
+            stop("text.bubble.fill", at: false)
             leg(1)
             stop(turn.middle, at: !turn.ended)
             if let agents = turn.state?.agents, !turn.ended, agents.total <= 8 {
