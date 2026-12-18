@@ -534,6 +534,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   const home = (h = shownHost) => navigate(h ? `/hosts/${h}` : "/");
   // A thread already open as a tab of the thread shown is brought to the front there, not opened over it.
   const focusTab = useRef<(id: string) => boolean>(undefined);
+  // A host terminal as a thread is opened: a tab beside, or under Only This Thread's Tabs its page in place of the thread.
+  const openTerminal = (id: string) => focusTab.current?.(HOST_TERMINAL_TAB + id) || (threadId && !ownTabsOnly() ? setTabAsk((a) => ({ id: HOST_TERMINAL_TAB + id, n: (a?.n ?? 0) + 1 })) : navigate(paths.terminal(shownHost, id)));
   const openThread = (id: string) => focusTab.current?.(id) || (pickThread(id), navigate(paths.thread(shownHost, id)));
   const threadSettings = (id: string) => navigate(`${paths.thread(shownHost, id)}?settings`);
   const projectSettings = host && mayManage(host) ? (p: Project) => setHostSettings({ host, section: "projects", project: p.id }) : undefined;
@@ -647,7 +649,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         <SidebarContent>
           {link && canOn(host, Permission.THREADS_ANYWHERE) && modulesOn.has("terminal") && (
             // Not the host's id alone, which the project tree beside it is keyed by: two children with one key are not told apart, and each host change left another of these behind.
-            <TerminalTree key={`terminals:${activeId}`} link={link} selected={onTerminal?.terminal} onOpen={(id) => (threadId ? setTabAsk((a) => ({ id: HOST_TERMINAL_TAB + id, n: (a?.n ?? 0) + 1 })) : navigate(paths.terminal(shownHost, id)))} />
+            <TerminalTree key={`terminals:${activeId}`} link={link} selected={onTerminal?.terminal} onOpen={openTerminal} />
           )}
           {link && <ProjectTree
               key={activeId}
@@ -814,7 +816,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         onNewThread={openProject}
         onSettings={() => setSettings("profile")}
         terminals={!!link && canOn(host, Permission.THREADS_ANYWHERE) && modulesOn.has("terminal")}
-        onOpenTerminal={(id) => (threadId ? setTabAsk((a) => ({ id: HOST_TERMINAL_TAB + id, n: (a?.n ?? 0) + 1 })) : navigate(paths.terminal(shownHost, id)))}
+        onOpenTerminal={openTerminal}
       />
       <SettingsDialog
         section={settings}

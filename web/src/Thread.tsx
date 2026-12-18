@@ -189,7 +189,7 @@ export function ThreadView({
   /** A thread the sidebar opens in a new tab while this one shows, a host terminal as hostterm-{id} or a project's new
    * thread as newthread-{project id}, asked anew each time n changes. */
   openTab?: { id: string; n: number };
-  /** Set to bring a thread already open as a tab here to the front, false when it is not: the sidebar asks it first. */
+  /** Set to bring a thread, or a host terminal (its tab id), already open as a tab here to the front, false when it is not: the sidebar asks it first. */
   focusTab?: { current?: (id: string) => boolean };
   /** Shows a host terminal on its own page, for a sidebar's ask this browser may not lay out. */
   onTerminal?: (id: string) => void;
@@ -379,7 +379,7 @@ export function ThreadView({
     reveal();
   };
   const focusing = useRef<(id: string) => boolean>(undefined);
-  focusing.current = (id) => now$.current.driving && show(id === threadId ? CONVERSATION : THREAD_TAB + id);
+  focusing.current = (id) => now$.current.driving && show(id === threadId ? CONVERSATION : isHostTerminalTab(id) ? id : THREAD_TAB + id);
   if (focusTab) focusTab.current = focusing.current;
   // Gone, it brings nothing to the front; the next thread's, set while this one unmounts, is kept.
   useEffect(() => () => void (focusTab && focusTab.current === focusing.current && (focusTab.current = undefined)), []); // eslint-disable-line react-hooks/exhaustive-deps
