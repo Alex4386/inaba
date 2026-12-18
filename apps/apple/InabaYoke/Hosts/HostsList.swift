@@ -200,8 +200,9 @@ struct HostPicker: View {
             if let selected {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: selected.name).font(.headline)
-                        HostsList.subtitle(selected).font(.caption).foregroundStyle(.secondary)
+                        // Black as the sidebar's rows are, not a button's blue.
+                        Text(verbatim: selected.name).font(.headline).foregroundStyle(Color.primary)
+                        HostsList.subtitle(selected).font(.caption).foregroundStyle(Color.secondary)
                     }
                 } icon: {
                     HostIcon(host: selected)

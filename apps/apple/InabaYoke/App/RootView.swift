@@ -487,7 +487,7 @@ struct RootView: View {
 
     /// Settings, where the account, notifications, about and an administrator's administration all are: one tap.
     private var accountMenu: some View {
-        Button("Settings", systemImage: "person.crop.circle") { settings = true }
+        Button { settings = true } label: { SidebarLabel("Settings", systemImage: "person.crop.circle") }
     }
 
     /// A code or token waiting in a sheet.
@@ -624,5 +624,18 @@ private extension View {
         } else {
             self
         }
+    }
+}
+
+/// A sidebar button's label as its rows have theirs: the title black, the symbol tinted.
+private struct SidebarLabel: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    init(_ title: LocalizedStringKey, systemImage: String) {
+        self.title = title
+        self.systemImage = systemImage
+    }
+    var body: some View {
+        Label { Text(title).foregroundStyle(Color.primary) } icon: { Image(systemName: systemImage) }
     }
 }
