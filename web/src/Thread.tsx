@@ -1057,7 +1057,8 @@ export function ThreadView({
   // The thread's actions, in its tab bar's … (and, on a phone, its header's): where it is, its changes, the docks and
   // the info card, then the thread's own menu.
   // The thread's view of itself, at the top of the …: its changes, a restart and the info card.
-  const viewMenu = (
+  // None when it has nothing: the … then starts at Thread, with no line above it.
+  const viewMenu = (git?.repository || (terminal && exited && !switching)) && (
     <DropdownMenuGroup>
             {git?.repository && (
               <DropdownMenuCheckboxItem checked={Boolean(changesTab)} disabled={!driving} onCheckedChange={toggleChanges}>
@@ -1886,8 +1887,12 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
         <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
           {thread && (
             <>
-              {dock.view}
-              <DropdownMenuSeparator />
+              {dock.view && (
+                <>
+                  {dock.view}
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <BotIcon />
@@ -1897,7 +1902,6 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
               </DropdownMenuSub>
             </>
           )}
-          {thread && <DropdownMenuSeparator />}
           {!(front && isThreadless(front)) && (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
@@ -1982,7 +1986,8 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
             <>
               {(thread || !(front && isThreadless(front)) || (front && dock.menuOf(front).length > 0)) && <DropdownMenuSeparator />}
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
+                {/* Red as a closing item is (variant destructive), its submenu holding the closing itself. */}
+                <DropdownMenuSubTrigger data-variant="destructive" className="text-destructive focus:bg-destructive/10 focus:text-destructive data-popup-open:bg-destructive/10 data-popup-open:text-destructive dark:focus:bg-destructive/20 dark:data-popup-open:bg-destructive/20 *:[svg]:text-destructive">
                   <XIcon />
                   {t("tabs.closePane")}
                 </DropdownMenuSubTrigger>
