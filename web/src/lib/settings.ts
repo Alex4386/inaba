@@ -289,6 +289,14 @@ if (typeof document !== "undefined") applyTheme();
 const ownTabs = localPref("inaba.ownTabs");
 export const setOwnTabs = (on: boolean) => ownTabs.set(on ? "on" : "off");
 export const ownTabsOnly = () => ownTabs.get() !== "off";
+// The thread just picked to open, as a click does, not one shown again by a reload: only that hides the others' tabs.
+let picked: string | undefined;
+export const pickThread = (id: string) => void (picked = id);
+export const pickedThread = (id: string) => {
+  const was = picked === id;
+  if (was) picked = undefined;
+  return was;
+};
 export const useOwnTabs = () => useSyncExternalStore(ownTabs.subscribe, ownTabsOnly);
 
 // Motion cut down to none: turned on here, or asked for by the system (prefers-reduced-motion), either one. The CSS

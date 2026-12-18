@@ -128,7 +128,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
-import { ownTabsOnly, reducedMotion } from "@/lib/settings";
+import { ownTabsOnly, pickedThread, reducedMotion } from "@/lib/settings";
 import { arrivals, newArrivals } from "@/lib/arrivals";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
@@ -996,7 +996,7 @@ export function ThreadView({
   useEffect(() => {
     if (ownDone.current || !placed || !driving || onlyTab) return;
     ownDone.current = true;
-    if (ownTabsOnly()) bulk.hideOthers();
+    if (pickedThread(threadId) && ownTabsOnly()) bulk.hideOthers();
   }, [placed, driving]); // eslint-disable-line react-hooks/exhaustive-deps
   // The header's branch button shows the changes, or hides the first changes tab when one is open.
   const changesTab = tabs.find((x) => surfaceOf(x) === "changes" && mine(x));

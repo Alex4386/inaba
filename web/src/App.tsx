@@ -46,7 +46,7 @@ import { poll } from "@/lib/poll";
 import { disablePush, syncPush, withdrawNotifications } from "@/lib/push";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { type Locale, localeNames, useI18n } from "@/lib/i18n";
-import { themeOptions } from "@/lib/settings";
+import { pickThread, themeOptions } from "@/lib/settings";
 import { minPassword } from "@/lib/utils";
 import { useTheme } from "next-themes";
 import { Picker } from "@/components/picker";
@@ -534,7 +534,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   const home = (h = shownHost) => navigate(h ? `/hosts/${h}` : "/");
   // A thread already open as a tab of the thread shown is brought to the front there, not opened over it.
   const focusTab = useRef<(id: string) => boolean>(undefined);
-  const openThread = (id: string) => focusTab.current?.(id) || navigate(paths.thread(shownHost, id));
+  const openThread = (id: string) => focusTab.current?.(id) || (pickThread(id), navigate(paths.thread(shownHost, id)));
   const threadSettings = (id: string) => navigate(`${paths.thread(shownHost, id)}?settings`);
   const projectSettings = host && mayManage(host) ? (p: Project) => setHostSettings({ host, section: "projects", project: p.id }) : undefined;
   const startIn = (project: Project) => {
