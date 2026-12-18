@@ -1,6 +1,52 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%lld turns": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld turn"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld turns"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldターン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "턴 %lld개"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 轮"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 輪"
+          }
+        }
+      }
+    },
     "Allow Desktop Use Automatically": {
       "localizations": {
         "ja": {
@@ -25,6 +71,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "自動允許使用桌面"
+          }
+        }
+      }
+    },
+    "Every host you use, added up. A host counts everyone's turns on it, not only yours.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使っているすべてのホストの合計です。各ホストには自分の分だけでなく、そのホストの全員のターンが含まれます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "쓰고 있는 호스트를 모두 합친 사용량입니다. 호스트마다 내 것만이 아니라 그 호스트의 모든 사람이 쓴 턴이 들어갑니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你使用的所有主机的合计。每台主机计入其上所有人的轮次，而不仅是你的。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你使用的所有主機的合計。每台主機計入其上所有人的輪次，而不只是你的。"
+          }
+        }
+      }
+    },
+    "Not counted, as they are offline or could not say: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフラインまたは応答がなく含まれていないホスト: %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오프라인이거나 응답하지 않아 빠진 호스트: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "因离线或无响应而未计入：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "因離線或無回應而未計入：%@"
           }
         }
       }

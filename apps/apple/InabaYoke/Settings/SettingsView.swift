@@ -3,7 +3,7 @@ import InabaUI
 import SwiftUI
 
 /// The signed-in person's own settings, in one place: who they are and on which server, security, tokens, sessions,
-/// notifications, language, signing out, about yoke and the server (versions, source, license, privacy policy,
+/// usage across its hosts, notifications, language, signing out, about yoke and the server (versions, source, license, privacy policy,
 /// support), and for an administrator, the server's administration.
 struct SettingsView: View {
     private static let repository = URL(string: "https://github.com/Alex4386/inaba")!
@@ -55,6 +55,9 @@ struct SettingsView: View {
                         Text("Change the password, two-step sign-in and passkeys on the server's website, under Settings > Profile.")
                     }
                 }
+            }
+            Section {
+                NavigationLink { UsageAcrossHostsView() } label: { Label("Usage", systemImage: "chart.bar") }
             }
             Section("Notifications") {
                 NavigationLink { DevicesView() } label: { Label("Devices", systemImage: "iphone.gen3") }
