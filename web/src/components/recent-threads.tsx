@@ -1,5 +1,6 @@
+import { WorkingIcon } from "@/components/active-icons";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { BotIcon, LoaderCircleIcon, SquareTerminalIcon } from "lucide-react";
+import { BotIcon, SquareTerminalIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { HostLink } from "@/api";
 import { newest, ProjectIcon, threadName, threadState, threadWorking, timeAgo } from "@/components/project-tree";
@@ -30,11 +31,11 @@ export function RecentThreads({ link, onOpen, projectId, className }: { link: Ho
         {recent.map((th) => {
           // Within one project, its name on every line says nothing.
           const project = projectId === undefined ? projects.find((p) => p.id === th.projectId) : undefined;
-          const Icon = threadWorking(th) ? LoaderCircleIcon : th.mode === ThreadMode.TERMINAL ? SquareTerminalIcon : BotIcon;
+          const Icon = threadWorking(th) ? WorkingIcon : th.mode === ThreadMode.TERMINAL ? SquareTerminalIcon : BotIcon;
           return (
             <li key={th.id}>
               <button type="button" className="hover:bg-muted flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left" onClick={() => onOpen(th.id)}>
-                <Icon className={threadWorking(th) ? "text-muted-foreground size-4 shrink-0 animate-spin" : "text-muted-foreground size-4 shrink-0"} />
+                <Icon className="text-muted-foreground size-4 shrink-0" />
                 <span className="grid min-w-0 flex-1">
                   <span className="truncate text-sm">{threadName(th)}</span>
                   <span className="text-muted-foreground truncate text-xs">

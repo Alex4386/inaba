@@ -478,3 +478,40 @@
 .compacting-up {
   animation: compacting-up 1.2s ease-in-out infinite;
 }
+
+/* The agent at work (WorkingIcon): eyes glancing and blinking, antenna nodding. */
+@keyframes working-eyes {
+  0%, 100% { transform: translateX(0) scaleY(1); }
+  25% { transform: translateX(-1.5px) scaleY(1); }
+  50% { transform: translateX(1.5px) scaleY(1); }
+  70% { transform: translateX(0) scaleY(1); }
+  76% { transform: translateX(0) scaleY(0.1); }
+  82% { transform: translateX(0) scaleY(1); }
+}
+@keyframes working-antenna {
+  50% { transform: rotate(-12deg); }
+}
+.working-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: working-eyes 2.4s ease-in-out infinite;
+}
+.working-antenna {
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+  animation: working-antenna 1.2s ease-in-out infinite;
+}
+
+/* Background work (BackgroundIcon): the link flowing into the second box, which beats as it arrives. */
+@keyframes background-flow {
+  to { stroke-dashoffset: -9; }
+}
+@keyframes background-box {
+  50% { opacity: 0.45; }
+}
+.background-flow {
+  animation: background-flow 0.9s linear infinite;
+}
+.background-box {
+  animation: background-box 1.8s ease-in-out infinite;
+}

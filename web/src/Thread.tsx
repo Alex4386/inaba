@@ -55,6 +55,7 @@ import {
   InfoIcon,
   TriangleAlertIcon,
 } from "lucide-react";
+import { BackgroundIcon, WorkingIcon } from "@/components/active-icons";
 import { CompactingIcon } from "@/components/compacting-icon";
 import { pageTitle, useHead } from "@/lib/head";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
@@ -1611,7 +1612,7 @@ function TabLabel({ tab }: { tab: TabId }) {
   const title: MessageKey | undefined = sideTabTitle[surfaceOf(tab)];
   return (
     <>
-      {state === "working" ? <Spinner className="text-muted-foreground size-4 shrink-0" /> : state === "failed" ? <CircleAlertIcon className="text-destructive size-4 shrink-0" /> : <Icon className="size-4 shrink-0" />}
+      {state === "working" ? <WorkingIcon className="text-muted-foreground" /> : state === "failed" ? <CircleAlertIcon className="text-destructive size-4 shrink-0" /> : <Icon className="size-4 shrink-0" />}
       {name ? (
         <span className="max-w-40 truncate" title={name}>
           {dock.fileOf[tab] ? name.split("/").at(-1) : name}
@@ -3060,7 +3061,7 @@ function Chat({
           <div className="animate-in fade-in-0 slide-in-from-bottom-1 bg-background/90 absolute bottom-full left-4 z-10 flex duration-150 max-w-[calc(100%-2rem)] min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur" role="status">
             {stateShown && (
               <span className={cn("flex h-6 min-w-0 items-center gap-1 px-2 text-xs", failed ? "text-destructive" : "text-muted-foreground")}>
-                {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <Spinner aria-hidden className="shrink-0" />}
+                {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <WorkingIcon aria-hidden className="size-3.5" />}
                 <span className="truncate">{t(failed ? "thread.failed" : asking ? "thread.asks" : "thread.working")}</span>
               </span>
             )}
@@ -3084,7 +3085,7 @@ function Chat({
             )}
             {background.length > 0 && onBackground && (
               <Button type="button" variant="ghost" size="xs" className="text-muted-foreground shrink-0 rounded-full" onClick={onBackground}>
-                <Spinner aria-hidden />
+                <BackgroundIcon aria-hidden />
                 {runningSummary(background, t)}
               </Button>
             )}
@@ -3147,7 +3148,7 @@ const agentRunning = (a: WorkflowAgentItem) => !a.done && !a.stopped;
 function AgentIcon({ agent, className }: { agent: WorkflowAgentItem; className: string }) {
   if (agent.done) return <CheckIcon className={cn("text-success", className)} />;
   if (agent.stopped) return <CircleStopIcon className={cn(agent.error ? "text-destructive" : "text-muted-foreground", className)} />;
-  return <Spinner className={className} />;
+  return <WorkingIcon className={className} />;
 }
 
 // laidOut() makes a new work list each render; the same steps in it need no new render.
@@ -3162,11 +3163,11 @@ const WorkLog = memo(
       // Open while the agent works, so its steps show as they happen; folded once it has answered.
       <details className="group/work border-border/60 border-b pb-2" open={running}>
         <summary className="text-muted-foreground flex cursor-pointer list-none items-center gap-1.5 text-sm tabular-nums [&::-webkit-details-marker]:hidden">
-          {running && <Spinner />}
+          {running && <WorkingIcon />}
           {running ? t("chat.working") : turn.endedAt !== undefined && t("chat.workedFor", { duration })}
           {background > 0 && (
             <span className="flex items-center gap-1 text-xs">
-              <Spinner className="size-3" />
+              <BackgroundIcon className="size-3" />
               {t("chat.backgroundRunning", { count: String(background) })}
             </span>
           )}
@@ -3329,7 +3330,7 @@ function RunningAgents({
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="p-1.5">
       <CollapsibleTrigger className="hover:bg-muted flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left">
-        {tasks.length ? <Spinner className="size-4 shrink-0" /> : <CheckIcon className="text-success size-4 shrink-0" />}
+        {tasks.length ? <BackgroundIcon /> : <CheckIcon className="text-success size-4 shrink-0" />}
         <span className="flex-1">{t("chat.backgroundRunning", { count: String(tasks.length) })}</span>
         <ChevronDownIcon className={cn("text-muted-foreground size-3.5 shrink-0 transition-transform", open && "rotate-180")} />
       </CollapsibleTrigger>
@@ -3420,7 +3421,7 @@ function WorkflowAgents({ toolCallId, agents }: { toolCallId: string; agents: Wo
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="mt-1 mb-2 rounded-md border">
       <CollapsibleTrigger className="hover:bg-muted/50 flex w-full items-center gap-2 px-3 py-2 text-left text-xs">
-        {running > 0 ? <Spinner className="size-3.5" /> : stopped > 0 ? <CircleStopIcon className="text-muted-foreground size-3.5" /> : <CheckIcon className="text-success size-3.5" />}
+        {running > 0 ? <BackgroundIcon className="size-3.5" /> : stopped > 0 ? <CircleStopIcon className="text-muted-foreground size-3.5" /> : <CheckIcon className="text-success size-3.5" />}
         <span className="text-foreground font-medium">{t(agents.every((a) => a.command) ? "chat.backgroundCommandCount" : "chat.workflowAgentCount", { count: String(agents.length) })}</span>
         <span className="min-w-0 flex-1 truncate">
           {running > 0

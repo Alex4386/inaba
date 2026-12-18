@@ -1,8 +1,8 @@
+import { WorkingIcon } from "@/components/active-icons";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
   BanIcon,
-  BotIcon,
   CircleHelpIcon,
   CodeXmlIcon,
   CopyIcon,
@@ -548,7 +548,7 @@ export function BrowserPanel({
       {/* Who has the browser, and the way to take it from the agent or give it back. */}
       {control !== BrowserControl.UNSPECIFIED && (
         <div role="status" className="bg-muted/60 flex h-9 shrink-0 items-center gap-2 border-b px-3 text-xs">
-          {agentHas ? <BotIcon className="text-primary size-3.5 shrink-0 animate-pulse" /> : <HandIcon className="size-3.5 shrink-0" />}
+          {agentHas ? <WorkingIcon className="text-primary size-3.5" /> : <HandIcon className="size-3.5 shrink-0" />}
           <span className="min-w-0 flex-1 truncate">{t(agentHas ? "browser.agentUsing" : "browser.youHaveControl")}</span>
           {driving && (
             <Button size="xs" variant={agentHas ? "default" : "outline"} disabled={handing} onClick={() => hand(agentHas ? BrowserControl.USER : BrowserControl.UNSPECIFIED)}>

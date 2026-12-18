@@ -1,5 +1,5 @@
+import { WorkingIcon } from "@/components/active-icons";
 import {
-  BotIcon,
   CameraIcon,
   CoffeeIcon,
   CrosshairIcon,
@@ -400,7 +400,7 @@ export function DesktopPanel({ link, threadId, driving = true }: { link: HostLin
       </header>
       {/* Who has the desktop, and the way to take it or give it back, as the browser says it. */}
       <div role="status" className="bg-muted/60 flex h-9 shrink-0 items-center gap-2 border-b px-3 text-xs">
-        {agent ? <BotIcon className="text-primary size-3.5 shrink-0 animate-pulse" /> : <HandIcon className="size-3.5 shrink-0" />}
+        {agent ? <WorkingIcon className="text-primary size-3.5" /> : <HandIcon className="size-3.5 shrink-0" />}
         <span className="min-w-0 flex-1 truncate">{t(agent ? "desktop.agentUsing" : mine ? "desktop.youHaveControl" : "desktop.free")}</span>
         {driving && (
           <Button size="xs" variant={mine ? "outline" : "default"} onClick={() => void setControl(mine ? DesktopControl.UNSPECIFIED : DesktopControl.USER)}>
