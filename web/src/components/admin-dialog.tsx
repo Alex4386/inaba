@@ -66,7 +66,6 @@ export function AdminPage({
   item,
   tab,
   me,
-  hosts,
   onOpenHost,
   onHostSettings,
   onAddHost,
@@ -79,7 +78,6 @@ export function AdminPage({
   /** The tab shown on that account's or host's page. */
   tab?: string;
   me: string;
-  hosts: Host[];
   /** Goes into a host, anyone's. */
   onOpenHost: (host: Host) => void;
   /** Opens a host's settings, anyone's. */
@@ -129,7 +127,7 @@ export function AdminPage({
           ) : section === "mcp" ? (
             <McpEndpointPanel />
           ) : (
-            <HousekeepingPanel hosts={hosts} />
+            <HousekeepingPanel />
           )}</div>
       </div>
     </div>

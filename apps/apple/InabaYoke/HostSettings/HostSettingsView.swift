@@ -1,7 +1,7 @@
 import InabaAPI
 import SwiftUI
 
-/// One host's settings: about, usage, sharing, agents, modules, automations, archiving quiet threads, going on after a
+/// One host's settings: about, usage, sharing, agents, modules, automations, housekeeping, archiving quiet threads, going on after a
 /// usage limit, and removing it.
 /// Pushed in a stack, or shown in SheetStack; onChanged tells the hosts list its name or look changed.
 struct HostSettingsView: View {
@@ -57,6 +57,9 @@ struct HostSettingsView: View {
                 NavigationLink { ProvidersView(host: host) } label: { Label("Providers", systemImage: "cpu") }
                 NavigationLink { ModulesView(host: host) } label: { Label("Modules", systemImage: "puzzlepiece.extension") }
                 NavigationLink { AutomationsView(host: host, onOpenThread: onOpenThread) } label: { Label("Automations", systemImage: "clock.arrow.2.circlepath") }
+                if host.online, host.may(.housekeeping) {
+                    NavigationLink { HostHousekeepingView(host: host) } label: { Label("Housekeeping", systemImage: "trash.slash") }
+                }
             } footer: {
                 if !host.online { Text("\(host.name) is offline. Its settings show once it is back.") }
             }

@@ -703,7 +703,6 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             onAddHost={() => setAddingHost(true)}
             onItem={(section, id, tab) => navigate(["/admin", section, id, tab].filter(Boolean).join("/"))}
             me={user.id}
-            hosts={hostList ?? []}
             onOpenHost={(h) => {
               setVisited(h);
               navigate(`/hosts/${h.id}`);

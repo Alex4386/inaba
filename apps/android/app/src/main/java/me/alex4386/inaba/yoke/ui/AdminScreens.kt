@@ -1,7 +1,6 @@
 package me.alex4386.inaba.yoke.ui
 
 import androidx.compose.runtime.retain.retain
-import kotlinx.coroutines.CancellationException
 import me.alex4386.inaba.yoke.Problem
 import android.net.Uri
 import android.text.format.DateUtils
@@ -97,6 +96,7 @@ import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.thread.AccountSort
+import me.alex4386.inaba.yoke.thread.HostWorkspace
 import me.alex4386.inaba.yoke.thread.MIN_PASSWORD
 import me.alex4386.inaba.yoke.thread.MeterLevel
 import me.alex4386.inaba.yoke.thread.ThreadLog
@@ -111,7 +111,7 @@ import me.alex4386.inaba.yoke.thread.validPassword
 
 // The server's administration, for administrators: one row at the foot of Settings, its pages behind it. Inaba Yoke's
 // AdministrationView (SettingsView.swift) and Admin/AdminOverviewView.swift, AccountsView.swift, AccountDetailView.swift
-// and HousekeepingView.swift; every host of the server is in AdminHostsScreen.kt. Sheets and pushed views there; routes
+// and HousekeepingView.swift (its host part is HostHousekeepingScreen, from a host's settings); every host of the server is in AdminHostsScreen.kt. Sheets and pushed views there; routes
 // under settings/admin here, a form taking its list's place as a project's settings pages do.
 
 /** Where administration's screens lead: every route under settings/admin is written here and in YokeUI's NavHost. */
@@ -830,113 +830,106 @@ internal fun AccessRow(
 /** What Housekeeping asks before it deletes what cannot be made again. */
 private enum class HouseAsk { WORKTREES, SNAPSHOTS }
 
-/** What the server and each host keep that may be cleared: databases, expired sign-ins, worktrees and snapshots (HousekeepingView). */
+/** What the server keeps that may be cleared: its database and expired sign-ins (HousekeepingView); each host's is in its own settings. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun HousekeepingScreen(inaba: Inaba, to: AdminRoutes) {
     val scope = rememberCoroutineScope()
     var server by remember { mutableStateOf<Server.ServerHousekeeping?>(null) }
-    var hosts by remember { mutableStateOf<List<Server.Host>>(emptyList()) }
-    var hostId by rememberSaveable { mutableStateOf("") }
+    // Which action is at work, by a name of its own; one at a time.
+    var busy by remember { mutableStateOf("") }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val failed = { why: String -> problem = why }
+    val load: suspend () -> Unit = {
+        attempt(failed) { server = inaba.admin.getServerHousekeeping(Server.GetServerHousekeepingRequest.getDefaultInstance()).getOrThrow() }
+    }
+    val cleanServer = { compact: Boolean ->
+        val id = if (compact) "server-compact" else "server-expired"
+        scope.launch {
+            busy = id
+            val request = Server.CleanUpServerRequest.newBuilder().setCompactDatabase(compact).setExpiredTokens(!compact).build()
+            attempt(failed) { server = inaba.admin.cleanUpServer(request).getOrThrow() }
+            busy = ""
+        }
+        Unit
+    }
+    LaunchedEffect(Unit) { load() }
+    AdminScreen(stringResource(R.string.housekeeping), to::back, true, null, load = load) {
+        item { Header(stringResource(R.string.server)) }
+        item {
+            val s = server
+            Group(if (s == null) listOf(houseSpinner) else listOf<SheetRow>(
+                { ValueRow(stringResource(R.string.database), it) { Plain(bytes(s.databaseBytes)) } },
+                { HouseAction(R.string.compact_database, "server-compact", busy, it, false, true) { cleanServer(true) } },
+                { ValueRow(stringResource(R.string.expired_tokens), it) { Plain(count(s.expiredTokens)) } },
+                { ValueRow(stringResource(R.string.active_sign_ins), it) { Plain(count(s.activeSignIns)) } },
+                { HouseAction(R.string.delete_expired, "server-expired", busy, it, false, s.expiredTokens > 0) { cleanServer(false) } },
+            ))
+        }
+    }
+    problem?.let { ProblemDialog(stringResource(R.string.something_went_wrong), it) { problem = null } }
+}
+
+/** One of Housekeeping's actions: red when it deletes, a spinner while it runs, and none while another does. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun HouseAction(label: Int, id: String, busy: String, shapes: ListItemShapes, danger: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val on = enabled && busy.isEmpty()
+    SegmentedListItem(
+        onClick = onClick, shapes = shapes, enabled = on,
+        trailingContent = if (busy == id) ({ CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }) else null,
+    ) { if (danger && on) Text(stringResource(label), color = MaterialTheme.colorScheme.error) else Text(stringResource(label)) }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val houseSpinner: SheetRow = { shapes -> SegmentedListItem(shapes = shapes) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LoadingIndicator() } } }
+
+/**
+ * What one host keeps that may be cleared: its database, worktrees and snapshots (HousekeepingView's host part), from
+ * its settings, for whoever the server grants housekeeping on it; the host checks that on each call.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun HostHousekeepingScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
+    val scope = rememberCoroutineScope()
+    val hostId = vm.hostId
     var kept by remember { mutableStateOf<Host.Housekeeping?>(null) }
+    var unread by remember { mutableStateOf<String?>(null) }
     // Which action is at work, by a name of its own; one at a time.
     var busy by remember { mutableStateOf("") }
     var asking by remember { mutableStateOf<HouseAsk?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     val failed = { why: String -> problem = why }
-    suspend fun loadHost() {
-        val id = hostId
-        if (id.isEmpty()) {
-            kept = null
-            return
-        }
-        val read = runCatching { inaba.housekeeping(id).getHousekeeping(Host.GetHousekeepingRequest.getDefaultInstance()).getOrThrow() }
-        // Another host picked since: this answer is not about the one shown.
-        if (id != hostId) return
-        kept = read.getOrNull()
-        read.exceptionOrNull()?.let { if (it is CancellationException) throw it else failed(Problem.describe(it)) }
-    }
     val load: suspend () -> Unit = {
-        attempt(failed) { server = inaba.admin.getServerHousekeeping(Server.GetServerHousekeepingRequest.getDefaultInstance()).getOrThrow() }
-        attempt({}) {
-            hosts = inaba.hosts.listHosts(EVERY_HOST).getOrThrow().hostsList.filter { it.online }.sortedBy { it.name.lowercase() }
-            // Picking a host reads it, through the effect on hostId.
-            if (hosts.none { it.id == hostId }) hostId = hosts.firstOrNull()?.id.orEmpty()
+        attempt({ unread = it }) {
+            kept = inaba.housekeeping(hostId).getHousekeeping(Host.GetHousekeepingRequest.getDefaultInstance()).getOrThrow()
+            unread = null
         }
     }
-    val run = { id: String, work: suspend () -> Unit ->
+    val cleanHost = { id: String, change: Host.CleanUpRequest.Builder.() -> Unit ->
         scope.launch {
             busy = id
-            work()
+            attempt(failed) {
+                val r = inaba.housekeeping(hostId).cleanUp(Host.CleanUpRequest.newBuilder().apply(change).build()).getOrThrow()
+                kept = r.housekeeping
+                if (r.keptCount > 0) notice = r.keptList.joinToString("\n")
+            }
             busy = ""
         }
         Unit
     }
-    val cleanServer = { compact: Boolean ->
-        run(if (compact) "server-compact" else "server-expired") {
-            val request = Server.CleanUpServerRequest.newBuilder().setCompactDatabase(compact).setExpiredTokens(!compact).build()
-            attempt(failed) { server = inaba.admin.cleanUpServer(request).getOrThrow() }
-        }
-    }
-    val cleanHost = { id: String, change: Host.CleanUpRequest.Builder.() -> Unit ->
-        // The host it was asked of, should another be picked before it runs or answers.
-        val asked = hostId
-        run(id) {
-            attempt(failed) {
-                val r = inaba.housekeeping(asked).cleanUp(Host.CleanUpRequest.newBuilder().apply(change).build()).getOrThrow()
-                if (asked == hostId) kept = r.housekeeping
-                if (r.keptCount > 0) notice = r.keptList.joinToString("\n")
-            }
-        }
-    }
-    LaunchedEffect(Unit) { load() }
-    LaunchedEffect(hostId) {
-        kept = null
-        loadHost()
-    }
-    val leftover = kept?.worktreesList.orEmpty().filter { it.threadId.isEmpty() }
-    val action: @Composable (Int, String, ListItemShapes, Boolean, Boolean, () -> Unit) -> Unit = { label, id, shapes, danger, enabled, onClick ->
-        val on = enabled && busy.isEmpty()
-        SegmentedListItem(
-            onClick = onClick, shapes = shapes, enabled = on,
-            trailingContent = if (busy == id) ({ CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }) else null,
-        ) { if (danger && on) Text(stringResource(label), color = MaterialTheme.colorScheme.error) else Text(stringResource(label)) }
-    }
-    val spinner: SheetRow = { shapes -> SegmentedListItem(shapes = shapes) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LoadingIndicator() } } }
-    AdminScreen(
-        stringResource(R.string.housekeeping), to::back, true, null,
-        load = {
-            load()
-            loadHost()
-        },
-    ) {
-        item { Header(stringResource(R.string.server)) }
+    LaunchedEffect(hostId) { load() }
+    val k = kept
+    val leftover = k?.worktreesList.orEmpty().filter { it.threadId.isEmpty() }
+    AdminScreen(stringResource(R.string.housekeeping), to::back, k != null, unread, load = load) {
+        if (k == null) return@AdminScreen
         item {
-            val s = server
-            Group(if (s == null) listOf(spinner) else listOf<SheetRow>(
-                { ValueRow(stringResource(R.string.database), it) { Plain(bytes(s.databaseBytes)) } },
-                { action(R.string.compact_database, "server-compact", it, false, true) { cleanServer(true) } },
-                { ValueRow(stringResource(R.string.expired_tokens), it) { Plain(count(s.expiredTokens)) } },
-                { ValueRow(stringResource(R.string.active_sign_ins), it) { Plain(count(s.activeSignIns)) } },
-                { action(R.string.delete_expired, "server-expired", it, false, s.expiredTokens > 0) { cleanServer(false) } },
+            Group(listOf<SheetRow>(
+                { ValueRow(stringResource(R.string.database), it) { Plain(bytes(k.databaseBytes)) } },
+                { HouseAction(R.string.compact_database, "host-compact", busy, it, false, true) { cleanHost("host-compact") { setCompactDatabase(true) } } },
             ))
         }
-        item { Header(stringResource(R.string.host)) }
-        val k = kept
-        item {
-            Group(buildList<SheetRow> {
-                add { PickerRow(stringResource(R.string.host), hostId, hosts.map { h -> Pick(h.id, h.name) }, it, enabled = hosts.isNotEmpty() && busy.isEmpty()) { picked -> hostId = picked } }
-                if (k != null) {
-                    add { ValueRow(stringResource(R.string.database), it) { Plain(bytes(k.databaseBytes)) } }
-                    add { action(R.string.compact_database, "host-compact", it, false, true) { cleanHost("host-compact") { setCompactDatabase(true) } } }
-                } else if (hostId.isNotEmpty()) {
-                    add(spinner)
-                }
-            })
-        }
-        if (hosts.isEmpty()) item { Footer(stringResource(R.string.no_host_online)) }
-        if (k == null) return@AdminScreen
         item { Header(stringResource(R.string.worktrees)) }
         item {
             Group(buildList<SheetRow> {
@@ -957,7 +950,7 @@ internal fun HousekeepingScreen(inaba: Inaba, to: AdminRoutes) {
                         ) { Text(w.threadTitle.ifEmpty { w.path }, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                 }
-                add { action(R.string.remove_leftover_worktrees, "worktrees", it, true, leftover.isNotEmpty()) { asking = HouseAsk.WORKTREES } }
+                add { HouseAction(R.string.remove_leftover_worktrees, "worktrees", busy, it, true, leftover.isNotEmpty()) { asking = HouseAsk.WORKTREES } }
             })
         }
         item { Footer(stringResource(R.string.worktrees_detail)) }
@@ -971,7 +964,7 @@ internal fun HousekeepingScreen(inaba: Inaba, to: AdminRoutes) {
                         }
                     }
                 }
-                add { action(R.string.remove_leftover_snapshots, "snapshots", it, true, k.snapshotsList.any { s -> s.leftoverRefs > 0 }) { asking = HouseAsk.SNAPSHOTS } }
+                add { HouseAction(R.string.remove_leftover_snapshots, "snapshots", busy, it, true, k.snapshotsList.any { s -> s.leftoverRefs > 0 }) { asking = HouseAsk.SNAPSHOTS } }
             })
         }
     }

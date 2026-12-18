@@ -1289,7 +1289,6 @@
     <string name="expired_tokens">Expired Sign-Ins and Tokens</string>
     <string name="active_sign_ins">Active Browser Sign-Ins</string>
     <string name="delete_expired">Delete Expired</string>
-    <string name="no_host_online">No host is online.</string>
     <string name="leftover">Leftover</string>
     <string name="uncommitted_changes_plain">Uncommitted changes</string>
     <string name="remove_leftover_worktrees">Remove Leftover Worktrees</string>

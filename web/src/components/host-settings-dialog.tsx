@@ -1,19 +1,20 @@
-import { BotIcon, ChartColumnIcon, FolderIcon, InfoIcon, PuzzleIcon, UsersIcon } from "lucide-react";
+import { BotIcon, BrushCleaningIcon, ChartColumnIcon, FolderIcon, InfoIcon, PuzzleIcon, UsersIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { moduleSettings } from "@/modules/settings";
 import { HostAbout } from "@/components/host-about";
 import { HostSharing } from "@/components/host-sharing";
 import { HostUsage } from "@/components/host-usage";
+import { HostHousekeeping } from "@/components/housekeeping-panel";
 import { ModulesPanel } from "@/components/modules-panel";
 import { ProjectSettings } from "@/components/project-settings";
 import { ProvidersPanel } from "@/components/providers-panel";
 import { SectionDialog } from "@/components/section-dialog";
 import type { Module } from "@/gen/inaba/v1/host_pb";
-import type { Host } from "@/gen/inaba/v1/server_pb";
+import { type Host, Permission } from "@/gen/inaba/v1/server_pb";
 import { useI18n } from "@/lib/i18n";
 import { Role } from "@/lib/roles";
 
-export type HostSection = "about" | "usage" | "sharing" | "projects" | "providers" | "modules";
+export type HostSection = "about" | "usage" | "sharing" | "projects" | "providers" | "modules" | "housekeeping";
 
 /** One host's own settings: the agents it offers, its modules, and the MCP servers it gives them. */
 export function HostSettingsDialog({
@@ -73,6 +74,8 @@ export function HostSettingsDialog({
         ["projects", t("projectSettings.title"), <FolderIcon />],
         ["providers", t("providers.title"), <BotIcon />],
         ["modules", t("modules.title"), <PuzzleIcon />],
+        // Its owner, managers and members hold it; on a shared host, accounts an administrator allowed.
+        ...(host?.grants.includes(Permission.HOUSEKEEPING) ? ([["housekeeping", t("housekeeping.title"), <BrushCleaningIcon />]] as [HostSection, string, ReactNode][]) : []),
       ]}
       section={host ? section : undefined}
       onSection={(s) => {
@@ -100,6 +103,8 @@ export function HostSettingsDialog({
           <HostUsage key={host.id} hostId={host.id} onOpenThread={onOpenThread} />
         ) : current === "projects" ? (
           <ProjectSettings key={host.id} hostId={host.id} open={project} onOpen={setProject} onName={setProjectName} />
+        ) : current === "housekeeping" ? (
+          <HostHousekeeping key={host.id} hostId={host.id} />
         ) : current === "providers" ? (
           <ProvidersPanel key={host.id} hostId={host.id} />
         ) : Settings ? (

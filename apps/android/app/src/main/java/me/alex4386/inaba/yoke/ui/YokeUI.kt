@@ -282,6 +282,7 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         host("hostsettings/{host}/mcp") { _, vm, to, _ -> HostMcpScreen(signedIn, vm, to) }
         host("hostsettings/{host}/instructions") { _, vm, to, _ -> HostInstructionsScreen(signedIn, vm, to) }
         host("hostsettings/{host}/automations") { _, vm, to, _ -> HostAutomationsScreen(app.store, signedIn, vm, to) }
+        host("hostsettings/{host}/housekeeping") { _, vm, to, _ -> HostHousekeepingScreen(signedIn, vm, to) }
         host("thread/{host}/{thread}") { hostId, vm, to, entry ->
             val threadId = entry.arguments?.getString("thread") ?: return@host
             // A box, so the thread's changes lie over its conversation.

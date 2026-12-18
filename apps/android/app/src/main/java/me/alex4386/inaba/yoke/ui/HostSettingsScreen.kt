@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.People
@@ -133,7 +134,7 @@ internal fun SettingsList(padding: PaddingValues, content: LazyListScope.() -> U
 }
 
 /**
- * One host's settings: about, usage, sharing, agents, modules, automations, archiving quiet threads, and removing it
+ * One host's settings: about, usage, sharing, agents, modules, automations, housekeeping, archiving quiet threads, and removing it
  * (HostSettingsView). openAt is the page to open on: "update" from the update alert.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -223,11 +224,15 @@ internal fun HostSettingsScreen(inaba: Inaba, vm: HostWorkspace, openAt: String?
                     }
                 })
                 gap()
-                group(listOf<SheetRow>(
-                    { shapes -> ActionRow(stringResource(R.string.providers), Icons.Outlined.Memory, shapes, more = true, enabled = host.online) { to.hostSetting("providers") } },
-                    { shapes -> ActionRow(stringResource(R.string.modules), Icons.Outlined.Extension, shapes, more = true, enabled = host.online) { to.hostSetting("modules") } },
-                    { shapes -> ActionRow(stringResource(R.string.automations), Icons.Outlined.Update, shapes, more = true, enabled = host.online) { to.hostSetting("automations") } },
-                ))
+                group(buildList<SheetRow> {
+                    add { shapes -> ActionRow(stringResource(R.string.providers), Icons.Outlined.Memory, shapes, more = true, enabled = host.online) { to.hostSetting("providers") } }
+                    add { shapes -> ActionRow(stringResource(R.string.modules), Icons.Outlined.Extension, shapes, more = true, enabled = host.online) { to.hostSetting("modules") } }
+                    add { shapes -> ActionRow(stringResource(R.string.automations), Icons.Outlined.Update, shapes, more = true, enabled = host.online) { to.hostSetting("automations") } }
+                    // Its owner, managers and members, as the server grants it, not only the server's administrators.
+                    if (host.may(Server.Permission.PERMISSION_HOUSEKEEPING)) {
+                        add { shapes -> ActionRow(stringResource(R.string.housekeeping), Icons.Outlined.CleaningServices, shapes, more = true, enabled = host.online) { to.hostSetting("housekeeping") } }
+                    }
+                })
                 if (!host.online) item { Footer(stringResource(R.string.host_offline_settings, host.name)) }
                 val days = archiveDays
                 if (host.online && days != null) {

@@ -1269,7 +1269,6 @@
     <string name="expired_tokens">만료된 로그인 및 토큰</string>
     <string name="active_sign_ins">활성 브라우저 로그인</string>
     <string name="delete_expired">만료된 항목 삭제</string>
-    <string name="no_host_online">온라인인 호스트가 없습니다.</string>
     <string name="leftover">남은 항목</string>
     <string name="uncommitted_changes_plain">커밋하지 않은 변경 사항</string>
     <string name="remove_leftover_worktrees">남은 워크트리 삭제</string>

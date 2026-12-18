@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { admin, housekeepingOf } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
-import { Picker } from "@/components/picker";
 import { bytes } from "@/components/metrics";
 import { Badge } from "@/components/reui/badge";
 import { Card, Row } from "@/components/section-dialog";
@@ -12,19 +11,18 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import type { Housekeeping } from "@/gen/inaba/v1/host_pb";
-import type { Host, ServerHousekeeping } from "@/gen/inaba/v1/server_pb";
+import type { ServerHousekeeping } from "@/gen/inaba/v1/server_pb";
 import { errorText, showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { shortPath } from "@/lib/utils";
 
-/** For administrators: what the server and each host keep on disk, and clearing what is no longer needed. */
-export function HousekeepingPanel({ hosts }: { hosts: Host[] }) {
+/** For administrators: what the server keeps on disk, and clearing what is no longer needed. Each host's is in its settings (HostHousekeeping). */
+export function HousekeepingPanel() {
   const { t } = useI18n();
   return (
     <div className="grid gap-6">
       <p className="text-muted-foreground text-sm">{t("housekeeping.description")}</p>
       <ServerSection />
-      <HostSection hosts={hosts} />
     </div>
   );
 }
@@ -67,13 +65,10 @@ function ServerSection() {
   );
 }
 
-function HostSection({ hosts }: { hosts: Host[] }) {
+/** What one host keeps on disk, in its settings for whoever may look after it (its housekeeping grant), and clearing what is no longer needed. */
+export function HostHousekeeping({ hostId }: { hostId: string }) {
   const { t } = useI18n();
-  const online = hosts.filter((h) => h.online);
-  // The one picked, or the first online once the list is in: it can arrive after this first draws.
-  const [picked, setHostId] = useState("");
-  const hostId = picked || online[0]?.id || "";
-  const client = useMemo(() => (hostId ? housekeepingOf(hostId) : undefined), [hostId]);
+  const client = useMemo(() => housekeepingOf(hostId), [hostId]);
   const [state, setState] = useState<Housekeeping>();
   const [error, setError] = useState("");
   // What is being cleaned; the confirm dialogs show their own spinner.
@@ -83,7 +78,7 @@ function HostSection({ hosts }: { hosts: Host[] }) {
 
   const load = useCallback(() => {
     setError("");
-    client?.getHousekeeping({}).then(setState, (e) => (setState(undefined), setError(errorText(e))));
+    client.getHousekeeping({}).then(setState, (e) => (setState(undefined), setError(errorText(e))));
   }, [client]);
   useEffect(() => {
     setState(undefined);
@@ -91,7 +86,6 @@ function HostSection({ hosts }: { hosts: Host[] }) {
   }, [load]);
 
   const clean = (req: { leftoverWorktrees?: boolean; discardChanges?: boolean; leftoverSnapshots?: boolean; compactDatabase?: boolean }) => {
-    if (!client) return;
     setBusy(req.compactDatabase ? "compact" : "other");
     return client
       .cleanUp(req)
@@ -111,15 +105,12 @@ function HostSection({ hosts }: { hosts: Host[] }) {
   return (
     <section className="grid gap-2">
       <div className="flex items-center gap-2">
-        <h3 className="text-sm font-medium">{t("housekeeping.host")}</h3>
-        {online.length > 0 && <Picker size="sm" label={t("housekeeping.host")} value={hostId} onChange={setHostId} options={online.map((h) => ({ value: h.id, label: h.name }))} />}
-        <Button className="ml-auto" size="icon-sm" variant="ghost" aria-label={t("git.refresh")} title={t("git.refresh")} disabled={!client} onClick={load}>
+        <p className="text-muted-foreground text-sm">{t("housekeeping.hostDescription")}</p>
+        <Button className="ml-auto" size="icon-sm" variant="ghost" aria-label={t("git.refresh")} title={t("git.refresh")} onClick={load}>
           <RefreshCwIcon />
         </Button>
       </div>
-      {online.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("housekeeping.noHosts")}</p>
-      ) : error ? (
+      {error ? (
         <p className="text-destructive text-sm">{error}</p>
       ) : !state ? (
         <Spinner />

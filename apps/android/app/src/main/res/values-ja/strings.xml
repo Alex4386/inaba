@@ -1269,7 +1269,6 @@
     <string name="expired_tokens">期限切れのサインインとトークン</string>
     <string name="active_sign_ins">有効なブラウザのサインイン</string>
     <string name="delete_expired">期限切れのものを削除</string>
-    <string name="no_host_online">オンラインのホストがありません。</string>
     <string name="leftover">残存</string>
     <string name="uncommitted_changes_plain">未コミットの変更</string>
     <string name="remove_leftover_worktrees">残っているワークツリーを削除</string>
