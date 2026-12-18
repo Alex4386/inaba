@@ -19,21 +19,7 @@ struct TurnActivity: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ThreadActivity.self) { context in
-            let turn = Turn(context.state)
-            HStack(alignment: .center, spacing: 12) {
-                Control(turn: turn, attributes: context.attributes, size: 46)
-                // The thread, its host and where the turn is, down the side: over the timer, where the turn is took the
-                // width the thread's name needed, and a stack of them showed a few letters of each.
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: turn.title(context.attributes)).font(.headline).lineLimit(2).truncationMode(.tail)
-                    Text(verbatim: turn.hostName(context.attributes)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                    turn.words.font(.caption.weight(.medium)).lineLimit(1).contentTransition(.opacity)
-                }
-                Spacer(minLength: 8)
-                Clock(turn: turn, size: 30, words: false)
-            }
-            .padding()
-            .widgetURL(context.attributes.url)
+            LockScreen(context: context)
         } dynamicIsland: { context in
             let turn = Turn(context.state)
             return DynamicIsland {
@@ -50,7 +36,7 @@ struct TurnActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     // The thread over its host, each on lines of its own: side by side a long title pushed the host out
-                    // of sight. No second mark here: the one at the start says it is inaba's, and where the turn is.
+                    // of sight. No second mark here: the one at the start says where the turn is.
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: turn.title(context.attributes)).font(.subheadline.weight(.semibold)).lineLimit(2).truncationMode(.tail)
                         Text(verbatim: turn.hostName(context.attributes)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -79,6 +65,53 @@ struct TurnActivity: Widget {
             }
             .widgetURL(context.attributes.url)
         }
+        // The small one too: the Apple Watch's Smart Stack, and CarPlay.
+        .supplementalActivityFamilies([.small])
+    }
+}
+
+/// The Lock Screen's, or the small one in the Apple Watch's Smart Stack (and CarPlay): the mark, the thread and where
+/// the turn is, and its timer; no Stop on the watch, where a tap opens the thread on the phone.
+private struct LockScreen: View {
+    let context: ActivityViewContext<ThreadActivity>
+    @Environment(\.activityFamily) private var family
+
+    var body: some View {
+        let turn = Turn(context.state)
+        Group {
+            if family == .small {
+                HStack(alignment: .center, spacing: 8) {
+                    Mark(turn: turn, size: 26)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: turn.title(context.attributes)).font(.caption.weight(.semibold)).lineLimit(2)
+                        turn.words.font(.caption2).lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    if turn.timed, let since = turn.since {
+                        Text(timerInterval: since...Date.distantFuture, countsDown: false)
+                            .font(.caption.weight(.medium)).monospacedDigit()
+                            .multilineTextAlignment(.trailing).frame(maxWidth: 52, alignment: .trailing)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+            } else {
+                HStack(alignment: .center, spacing: 12) {
+                    Control(turn: turn, attributes: context.attributes, size: 46)
+                    // The thread, its host and where the turn is, down the side: over the timer, where the turn is took the
+                    // width the thread's name needed, and a stack of them showed a few letters of each.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: turn.title(context.attributes)).font(.headline).lineLimit(2).truncationMode(.tail)
+                        Text(verbatim: turn.hostName(context.attributes)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        turn.words.font(.caption.weight(.medium)).lineLimit(1).contentTransition(.opacity)
+                    }
+                    Spacer(minLength: 8)
+                    Clock(turn: turn, size: 30, words: false)
+                }
+                .padding()
+            }
+        }
+        .widgetURL(context.attributes.url)
     }
 }
 
@@ -107,45 +140,29 @@ private struct Control: View {
     }
 }
 
-/// The mark, saying where the turn is at a glance: its background agents as a ring filling as they finish, or a badge
-/// at its corner, as the notifications' pictures have, for one that needs the person, failed or is done.
+/// Where the turn is at a glance, as its own symbol: the agent at work, waiting, a question for the person, done or
+/// failed; while background agents run, at work in a ring that fills as they finish.
 private struct Mark: View {
     let turn: Turn
     let size: CGFloat
 
     var body: some View {
+        let (name, color) = turn.mark
+        let glyph = Image(systemName: name).foregroundStyle(color).contentTransition(.symbolEffect(.replace))
         if let agents = turn.state?.agents {
             ZStack {
-                Circle().stroke(.tint.opacity(0.25), lineWidth: size * 0.09)
+                Circle().stroke(color.opacity(0.25), lineWidth: size * 0.09)
                 Circle().trim(from: 0, to: CGFloat(agents.finished) / CGFloat(agents.total))
-                    .stroke(.tint, style: StrokeStyle(lineWidth: size * 0.09, lineCap: .round))
+                    .stroke(color, style: StrokeStyle(lineWidth: size * 0.09, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Ears().frame(width: size * 0.56, height: size * 0.56).foregroundStyle(.tint)
+                glyph.font(.system(size: size * 0.4, weight: .semibold))
             }
             .frame(width: size, height: size)
             .accessibilityElement()
             .accessibilityLabel(Text("Running background agents (\(agents.finished)/\(agents.total))"))
         } else {
-            Ears().frame(width: size * 0.84, height: size * 0.84).foregroundStyle(.tint)
+            glyph.font(.system(size: size * 0.7, weight: .semibold))
                 .frame(width: size, height: size)
-                .overlay(alignment: .bottomTrailing) { badge }
-        }
-    }
-
-    @ViewBuilder private var badge: some View {
-        let glyph: (String, Color)? = switch turn.state?.phase {
-        case .needsYou: ("questionmark", .blue)
-        case .failed: ("exclamationmark", .red)
-        case .done: ("checkmark", .green)
-        default: nil
-        }
-        if let (name, color) = glyph {
-            Image(systemName: name)
-                .font(.system(size: size * 0.24, weight: .heavy))
-                .foregroundStyle(.white)
-                .frame(width: size * 0.46, height: size * 0.46)
-                .background(color, in: .circle)
-                .overlay(Circle().stroke(.black, lineWidth: size * 0.04))
                 .accessibilityHidden(true)
         }
     }
@@ -240,6 +257,17 @@ private struct Turn {
         }
     }
 
+    /// The mark's symbol and colour for where the turn is.
+    var mark: (String, Color) {
+        switch state?.phase {
+        case .needsYou: ("questionmark.bubble.fill", .blue)
+        case .failed: ("exclamationmark.triangle.fill", .red)
+        case .done: ("checkmark.circle.fill", .green)
+        case .waiting: ("hourglass", .orange)
+        case .working, nil: ("sparkles", .purple)
+        }
+    }
+
     /// The threads list's glyph for it (ThreadGlyph), where there is no timer to show.
     @ViewBuilder var symbol: some View {
         switch state?.phase {
@@ -249,24 +277,5 @@ private struct Turn {
         // A ProgressView in a widget does not turn: an empty ring. Three dots say it goes on.
         case .working, .waiting, nil: Image(systemName: "ellipsis").foregroundStyle(.secondary).accessibilityLabel(Text("Working…"))
         }
-    }
-}
-
-/// inaba's mark (web/src/components/logo.tsx), filled as the app's icon draws it: two ears and a head, in its
-/// 24-unit box, with the banner's face cut out of it.
-private struct Ears: Shape {
-    func path(in rect: CGRect) -> Path {
-        let oval = { (cx: CGFloat, cy: CGFloat, rx: CGFloat, ry: CGFloat, angle: CGFloat) in
-            Path(ellipseIn: CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2))
-                .applying(CGAffineTransform(translationX: cx, y: cy).rotated(by: angle * .pi / 180))
-        }
-        let rabbit = oval(8.7, 6.8, 2.6, 5.3, -10).union(oval(15.3, 6.8, 2.6, 5.3, 10)).union(oval(12, 16.6, 7.6, 5.4, 0))
-        var nose = Path()
-        nose.addLines([CGPoint(x: 11.4, y: 18.4), CGPoint(x: 12.6, y: 18.4), CGPoint(x: 12, y: 19.1)])
-        nose.closeSubpath()
-        let face = oval(9.4, 16.4, 0.6, 0.85, 0).union(oval(14.6, 16.4, 0.6, 0.85, 0))
-            .union(nose.strokedPath(StrokeStyle(lineWidth: 0.6, lineJoin: .round)).union(nose))
-        let s = min(rect.width, rect.height) / 24
-        return rabbit.subtracting(face).applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: s, y: s))
     }
 }
