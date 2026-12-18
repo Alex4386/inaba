@@ -1918,10 +1918,6 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
                           </DropdownMenuItem>
                         </>
                       )}
-                      <DropdownMenuItem variant="destructive" disabled={dock.threads.length < 2} onClick={bulk.closeOthers}>
-                        <ListXIcon />
-                        {t("tabs.closeOtherThreads")}
-                      </DropdownMenuItem>
                     </>
                   )}
                 </>
