@@ -325,6 +325,12 @@ private final class DesktopScreenView: UIView {
     private var touchGestures: [UIGestureRecognizer] = []
     /// Holds a trackpad's fingers from the sheet's drag to dismiss.
     private let claim = UIPanGestureRecognizer()
+    /// Pinched closer: how much larger than fitted the picture is drawn, and how far its middle is from the view's.
+    /// Only this app's view of it; the desktop is not told.
+    private let pinch = UIPinchGestureRecognizer()
+    private var zoom: CGFloat = 1
+    private var pan = CGPoint.zero
+    private var pinchedAt: CGPoint?
     var trackpad = false {
         didSet {
             guard trackpad != oldValue else { return }
@@ -416,6 +422,12 @@ private final class DesktopScreenView: UIView {
         claim.delaysTouchesEnded = false
         claim.isEnabled = false
         addGestureRecognizer(claim)
+        // Two fingers apart or together zoom this view, and moved while pinching, move about it; moved together
+        // without pinching, they still scroll the desktop.
+        pinch.addTarget(self, action: #selector(pinched))
+        pinch.cancelsTouchesInView = false
+        pinch.delegate = self
+        addGestureRecognizer(pinch)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -438,9 +450,9 @@ private final class DesktopScreenView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // Fitted and in the middle, as the web's.
+        // Fitted and in the middle, as the web's, then as pinched.
         if let size = picture.image?.size, size.width > 0, size.height > 0 {
-            picture.frame = AVMakeRect(aspectRatio: size, insideRect: bounds)
+            picture.frame = zoomed(AVMakeRect(aspectRatio: size, insideRect: bounds))
         }
         drawRemote()
         drawPointer()
@@ -586,8 +598,45 @@ private final class DesktopScreenView: UIView {
         }
     }
 
+    /// The fitted frame made zoom times larger about the pan, kept over the view: no gap on a side it overflows,
+    /// in the middle on one it does not.
+    private func zoomed(_ fit: CGRect) -> CGRect {
+        let w = fit.width * zoom, h = fit.height * zoom
+        func place(_ mid: CGFloat, _ size: CGFloat, _ span: CGFloat, _ shift: CGFloat) -> CGFloat {
+            size <= span ? (span - size) / 2 : min(0, max(span - size, mid - size / 2 + shift))
+        }
+        let r = CGRect(x: place(fit.midX, w, bounds.width, pan.x), y: place(fit.midY, h, bounds.height, pan.y), width: w, height: h)
+        // What the clamp took off the pan is dropped, so moving back the other way starts at once.
+        pan = CGPoint(x: r.midX - fit.midX, y: r.midY - fit.midY)
+        return r
+    }
+
+    @objc private func pinched(_ g: UIPinchGestureRecognizer) {
+        let at = g.location(in: self)
+        switch g.state {
+        case .began:
+            pinchedAt = at
+            // A trackpad's fingers stop being one now, so the pointer does not jump when they part.
+            if trackpad, !fingers.isEmpty { feed(.cancel, fingers); fingers = [] }
+        case .changed:
+            guard let last = pinchedAt else { return }
+            let to = min(max(zoom * g.scale, 1), 6), by = to / zoom
+            g.scale = 1
+            let f = picture.frame
+            // The point under the fingers stays under them, and follows them as they move.
+            let origin = CGPoint(x: at.x - (last.x - f.minX) * by, y: at.y - (last.y - f.minY) * by)
+            zoom = to
+            let fit = AVMakeRect(aspectRatio: f.size, insideRect: bounds)
+            pan = CGPoint(x: origin.x + f.width * by / 2 - fit.midX, y: origin.y + f.height * by / 2 - fit.midY)
+            pinchedAt = at
+            if zoom < 1.02 { (zoom, pan) = (1, .zero) }
+            setNeedsLayout()
+        default: pinchedAt = nil
+        }
+    }
+
     @objc private func scrolled(_ g: UIPanGestureRecognizer) {
-        guard g.state == .began || g.state == .changed, session.acts, picture.image != nil else { return }
+        guard g.state == .began || g.state == .changed, session.acts, picture.image != nil, pinchedAt == nil else { return }
         let moved = g.translation(in: self)
         g.setTranslation(.zero, in: self)
         if g.state == .began { wheel = Trackpad() }
@@ -601,14 +650,14 @@ private final class DesktopScreenView: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
         let direct = touches.filter { $0.type == .direct }
-        guard trackpad, !direct.isEmpty, !fingers.isEmpty || acts() else { return }
+        guard trackpad, pinchedAt == nil, !direct.isEmpty, !fingers.isEmpty || acts() else { return }
         fingers.formUnion(direct)
         feed(.down, direct)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesMoved(touches, with: event)
-        guard trackpad, !fingers.isDisjoint(with: touches) else { return }
+        guard trackpad, pinchedAt == nil, !fingers.isDisjoint(with: touches) else { return }
         feed(.move, touches)
     }
 
@@ -699,6 +748,11 @@ private final class DesktopScreenView: UIView {
         session.send(.key(.with { ($0.key, $0.modifiers, $0.action) = (name, mods, .press) }))
         return true
     }
+}
+
+extension DesktopScreenView: UIGestureRecognizerDelegate {
+    /// A pinch alongside the two fingers' scroll and the trackpad's claim, which step aside while it lasts.
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
 extension DesktopScreenView: UIPointerInteractionDelegate {

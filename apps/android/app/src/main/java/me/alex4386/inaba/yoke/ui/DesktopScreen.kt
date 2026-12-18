@@ -63,11 +63,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
@@ -258,8 +261,16 @@ private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, cat
     val shapeImage = remember(shape) { shape?.asImageBitmap() }
     var mouse by remember { mutableStateOf(false) }
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    // Pinched closer: how much larger than fitted the picture is drawn, and how far its middle is moved. This view's
+    // alone; the desktop is not told.
+    var zoom by remember { mutableStateOf(Pinch()) }
+    val shown = { image: Bitmap?, room: IntSize -> fitted(image, room)?.let { zoom.on(it, room) } }
+    // Two fingers spreading or closing, and moving as they do: the picture follows them.
+    val pinch: suspend AwaitPointerEventScope.(List<PointerId>) -> Unit = { ids ->
+        pinching(ids) { by, from, to -> fitted(session.image, size)?.let { fit -> zoom = zoom.pinched(fit, size, by, from, to) } }
+    }
     val minimum = with(LocalDensity.current) { 16.dp.toPx() }
-    val shapeScale = shape?.let { s -> fitted(picture, viewSize)?.let { DesktopRules.pointerScale(maxOf(s.width, s.height), it.width / display.width, minimum) } }
+    val shapeScale = shape?.let { s -> shown(picture, viewSize)?.let { DesktopRules.pointerScale(maxOf(s.width, s.height), it.width / display.width, minimum) } }
     val hoverIcon = remember(remote?.css, shape, remote?.hotX, remote?.hotY, shapeScale) {
         val type = remote?.css?.let(DesktopRules::pointerType)
         when {
@@ -293,7 +304,7 @@ private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, cat
                         if (waitForUpOrCancellation() != null) haptic.performHapticFeedback(HapticFeedbackType.Reject)
                         return@awaitEachGesture
                     }
-                    val f = fitted(session.image, size) ?: return@awaitEachGesture
+                    val f = shown(session.image, size) ?: return@awaitEachGesture
                     val x = { p: Offset -> DesktopRules.pixel(p.x, f.left, f.width, display.width) }
                     val y = { p: Offset -> DesktopRules.pixel(p.y, f.top, f.height, display.height) }
                     if (trackpad && down.type == PointerType.Touch) {
@@ -306,9 +317,20 @@ private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, cat
                         }
                         feed("down", listOf(down.position), 1, down.uptimeMillis)
                         var fingers = 1
+                        var spread: Float? = null
                         while (true) {
                             val event = awaitPointerEvent()
                             val pressed = event.changes.filter { it.pressed }
+                            if (pressed.size == 2) {
+                                val now = (pressed[0].position - pressed[1].position).getDistance()
+                                val was = spread ?: now.also { spread = it }
+                                if (kotlin.math.abs(now - was) > viewConfiguration.touchSlop) {
+                                    // No longer the pointer's fingers: libinaba lets them go, so the pointer does not jump.
+                                    feed("cancel", pressed.map { it.position }, 0, event.changes.first().uptimeMillis)
+                                    pinch(pressed.map { it.id })
+                                    return@awaitEachGesture
+                                }
+                            } else spread = null
                             val kind = when {
                                 pressed.size > fingers -> "down"
                                 pressed.size < fingers -> "up"
@@ -353,9 +375,18 @@ private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, cat
                         // Two fingers scroll the way they go, as a touchpad does, in lines as libinaba counts them.
                         3 -> {
                             var centre: Offset? = null
+                            var spread: Float? = null
                             while (true) {
                                 val pressed = currentEvent.changes.filter { it.pressed }
                                 if (pressed.isEmpty()) break
+                                if (pressed.size == 2) {
+                                    val now = (pressed[0].position - pressed[1].position).getDistance()
+                                    val was = spread ?: now.also { spread = it }
+                                    if (kotlin.math.abs(now - was) > viewConfiguration.touchSlop) {
+                                        pinch(pressed.map { it.id })
+                                        break
+                                    }
+                                }
                                 val now = pressed.fold(Offset.Zero) { s, c -> s + c.position } / pressed.size.toFloat()
                                 centre?.let { was ->
                                     val d = (now - was) / density
@@ -386,7 +417,7 @@ private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, cat
                         val c = event.changes.firstOrNull() ?: continue
                         mouse = c.type == PointerType.Mouse && event.type != PointerEventType.Exit
                         if (!session.acts) continue
-                        val f = fitted(session.image, size) ?: continue
+                        val f = shown(session.image, size) ?: continue
                         val x = DesktopRules.pixel(c.position.x, f.left, f.width, display.width)
                         val y = DesktopRules.pixel(c.position.y, f.top, f.height, display.height)
                         if (event.type == PointerEventType.Scroll) {
@@ -399,7 +430,7 @@ private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, cat
                 }
             },
     ) {
-        val f = fitted(picture, IntSize(size.width.toInt(), size.height.toInt()))
+        val f = shown(picture, IntSize(size.width.toInt(), size.height.toInt()))
         if (image == null || f == null) return@Canvas
         drawImage(image, dstOffset = IntOffset(f.left.roundToInt(), f.top.roundToInt()), dstSize = IntSize(f.width.roundToInt(), f.height.roundToInt()))
         val drawn = remote != null && shapeImage != null && remote.visible && !(session.acts && mouse)
@@ -429,6 +460,49 @@ private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, cat
         if (pointer.held) drawCircle(tint, 12 * u, tip, style = Stroke(2 * u))
         // The desktop's own pointer, drawn above, is the agent's in its real shape; without it, an arrow stands for it.
         if (!drawn) agentArrow(tip, tint)
+    }
+}
+
+/** How the picture is pinched closer: k times larger than fitted, its middle moved by pan. */
+internal data class Pinch(val k: Float = 1f, val pan: Offset = Offset.Zero) {
+    /** The fitted frame made k times larger about the pan, kept over the room: no gap on a side it overflows, in the middle on one it does not. */
+    fun on(fit: Rect, room: IntSize): Rect {
+        val w = fit.width * k
+        val h = fit.height * k
+        fun place(mid: Float, size: Float, span: Int, shift: Float) = if (size <= span) (span - size) / 2 else (mid - size / 2 + shift).coerceIn(span - size, 0f)
+        return Rect(Offset(place(fit.center.x, w, room.width, pan.x), place(fit.center.y, h, room.height, pan.y)), Size(w, h))
+    }
+
+    /** Spread by `by` about where the fingers were, and moved to where they are: the point under them stays under them. */
+    fun pinched(fit: Rect, room: IntSize, by: Float, from: Offset, to: Offset): Pinch {
+        val now = on(fit, room)
+        val k2 = (k * by).coerceIn(1f, 6f)
+        if (k2 < 1.02f) return Pinch()
+        val s = k2 / k
+        val origin = to - (from - now.topLeft) * s
+        val moved = Pinch(k2, origin + Offset(now.width * s / 2, now.height * s / 2) - fit.center)
+        // What the clamp takes off the pan is dropped, so moving back the other way starts at once.
+        return Pinch(k2, moved.on(fit, room).center - fit.center)
+    }
+}
+
+/** Follows two fingers until either lifts, telling step how much they spread and where their middle went; then waits for all to lift. */
+private suspend fun AwaitPointerEventScope.pinching(ids: List<PointerId>, step: (by: Float, from: Offset, to: Offset) -> Unit) {
+    var last: Pair<Float, Offset>? = null
+    while (true) {
+        val event = currentEvent
+        val two = ids.mapNotNull { id -> event.changes.firstOrNull { it.id == id && it.pressed } }
+        event.changes.forEach { it.consume() }
+        if (two.size < 2) break
+        val spread = (two[0].position - two[1].position).getDistance()
+        val mid = (two[0].position + two[1].position) / 2f
+        last?.let { (s, m) -> if (s > 0) step(spread / s, m, mid) }
+        last = spread to mid
+        awaitPointerEvent()
+    }
+    while (currentEvent.changes.any { it.pressed }) {
+        currentEvent.changes.forEach { it.consume() }
+        awaitPointerEvent()
     }
 }
 
