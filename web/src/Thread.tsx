@@ -572,7 +572,6 @@ export function ThreadView({
     if (own) {
       own.header.hidden = false;
       own.locked = false;
-      // A phone shows the conversation apart from the dock.
       own.api.setVisible(true);
     }
   };
@@ -1527,10 +1526,9 @@ function Mount({ node, className }: { node: HTMLElement; className?: string }) {
   return <div ref={ref} className={className} />;
 }
 
-/** A panel of the dock: it only shows the node its tab, or the conversation, is drawn in. A phone shows the conversation apart. */
+/** A panel of the dock: it only shows the node its tab, or the conversation, is drawn in. */
 function DockSlot({ api }: IDockviewPanelProps) {
-  const { nodeOf, mobile } = useDock();
-  if (mobile && api.id === CONVERSATION) return null;
+  const { nodeOf } = useDock();
   return <Mount node={nodeOf(api.id)} className="h-full" />;
 }
 const dockParts = { [CONVERSATION]: DockSlot, pane: DockSlot };
