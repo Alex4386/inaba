@@ -277,8 +277,8 @@ private struct Turn {
     var middle: String {
         switch state?.phase {
         case .needsYou: "questionmark"
-        case .waiting: "hourglass"
-        default: "sparkles"
+        case .waiting: "clock"
+        default: "hourglass"
         }
     }
 
@@ -316,8 +316,9 @@ private struct Turn {
         case .needsYou: ("questionmark.bubble.fill", .blue)
         case .failed: ("exclamationmark.triangle.fill", .red)
         case .done: ("checkmark.circle.fill", .green)
-        case .waiting: ("hourglass", .orange)
-        case .working, nil: ("sparkles", Brand.tint)
+        case .waiting: ("clock", .orange)
+        // An hourglass for a turn at work: a Live Activity cannot turn a throbber (Apple DTS, forum thread 757696).
+        case .working, nil: ("hourglass", Brand.tint)
         }
     }
 
