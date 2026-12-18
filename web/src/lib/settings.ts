@@ -290,3 +290,16 @@ const ownTabs = localPref("inaba.ownTabs");
 export const setOwnTabs = (on: boolean) => ownTabs.set(on ? "on" : "off");
 export const ownTabsOnly = () => ownTabs.get() !== "off";
 export const useOwnTabs = () => useSyncExternalStore(ownTabs.subscribe, ownTabsOnly);
+
+// Motion cut down to none: turned on here, or asked for by the system (prefers-reduced-motion), either one. The CSS
+// (index.css) stops the animations and transitions; reducedMotion() tells a script's own scrolling.
+const reduceMotion = localPref("inaba.reduceMotion");
+const applyMotion = () => document.documentElement.toggleAttribute("data-reduce-motion", reduceMotion.get() === "on");
+export const setReduceMotion = (on: boolean) => {
+  reduceMotion.write(on ? "on" : null);
+  applyMotion();
+  reduceMotion.changed();
+};
+export const useReduceMotion = () => useSyncExternalStore(reduceMotion.subscribe, () => reduceMotion.get() === "on");
+export const reducedMotion = () => reduceMotion.get() === "on" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (typeof document !== "undefined") applyMotion();

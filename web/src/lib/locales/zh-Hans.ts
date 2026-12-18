@@ -901,6 +901,8 @@ export const zhHans: Record<MessageKey, string> = {
   "chatMap.label": "对话地图",
   "chatMap.title": "对话地图",
   "chatMap.help": "在对话左侧为你发送的每条消息显示一个刻度，方便在长对话中快速跳转。沿刻度拖动可快速浏览。",
+  "motion.title": "减弱动态效果",
+  "motion.help": "关闭菜单、面板和滚动的动画。系统开启减弱动态效果时也会关闭。",
   "chat.quote": "引用",
   "image.title": "图片",
   "image.open": "打开 {name}",

@@ -3,6 +3,7 @@
 import { create } from "@bufbuild/protobuf";
 import { type AgentGroup, type BackgroundTask, BackgroundTask_Kind, BackgroundTask_Stop, BackgroundTaskSchema, type WorkflowAgent } from "@/gen/inaba/v1/host_pb";
 import type { MessageKey, Translate } from "@/lib/i18n";
+import { reducedMotion } from "@/lib/settings";
 
 /** What stopping only the turn leaves of the background work: what keeps running, and that workflows end with it. */
 export function stopTurnHelp(tasks: BackgroundTask[], t: Translate) {
@@ -71,7 +72,7 @@ export function revealCall(scroller: HTMLElement, callId: string, seq: bigint, l
     if (!row) return false;
     const fold = row.closest("details");
     if (fold) fold.open = true;
-    row.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    row.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
     row.classList.add(...flash);
     setTimeout(() => row.classList.remove(...flash), 1500);
     return true;

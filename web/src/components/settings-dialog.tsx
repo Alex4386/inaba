@@ -25,7 +25,7 @@ import { ThemeEditor } from "@/components/theme-editor";
 import { type Locale, type MessageKey, localeNames, useI18n } from "@/lib/i18n";
 import { showError } from "@/lib/errors";
 import { disablePush, enablePush, pushSupport, usePushDevices } from "@/lib/push";
-import { setAgentLanguage, setChatMap, setNotify, setOwnTabs, setTerminalFontSize, setTerminalTheme, type TerminalTheme, terminalFontSizes, themeOptions, useAgentLanguage, useChatMap, useNotify, useTerminalFontSize, useTerminalTheme, useOwnTabs } from "@/lib/settings";
+import { setAgentLanguage, setChatMap, setNotify, setOwnTabs, setReduceMotion, setTerminalFontSize, setTerminalTheme, type TerminalTheme, terminalFontSizes, themeOptions, useAgentLanguage, useChatMap, useNotify, useTerminalFontSize, useTerminalTheme, useOwnTabs, useReduceMotion } from "@/lib/settings";
 
 // Hosts, and what each one offers, are set in each host's own settings, from the host switcher.
 export type SettingsSection = "profile" | "usage" | "general" | "notifications" | "appearance" | "tabs" | "keyboard" | "tokens" | "about";
@@ -60,6 +60,7 @@ export function SettingsDialog({
   const notify = useNotify();
   const chatMap = useChatMap();
   const ownTabs = useOwnTabs();
+  const reduceMotion = useReduceMotion();
   const terminalSize = useTerminalFontSize();
   const terminalColors = useTerminalTheme();
 
@@ -170,6 +171,9 @@ export function SettingsDialog({
               </Row>
               <Row title={t("chatMap.title")} description={t("chatMap.help")}>
                 <Switch checked={chatMap} onCheckedChange={setChatMap} aria-label={t("chatMap.title")} />
+              </Row>
+              <Row title={t("motion.title")} description={t("motion.help")}>
+                <Switch checked={reduceMotion} onCheckedChange={setReduceMotion} aria-label={t("motion.title")} />
               </Row>
               <ThemeEditor />
             </Card>

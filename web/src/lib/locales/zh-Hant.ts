@@ -901,6 +901,8 @@ export const zhHant: Record<MessageKey, string> = {
   "chatMap.label": "對話地圖",
   "chatMap.title": "對話地圖",
   "chatMap.help": "在對話左側為你傳送的每則訊息顯示一個刻度，方便在長對話中快速跳轉。沿著刻度拖曳可快速瀏覽。",
+  "motion.title": "減少動態效果",
+  "motion.help": "關閉選單、面板和捲動的動畫。系統開啟減少動態效果時也會關閉。",
   "chat.quote": "引用",
   "image.title": "圖片",
   "image.open": "開啟 {name}",

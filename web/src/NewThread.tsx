@@ -269,7 +269,7 @@ export function NewThreadView({
           cwd={project.cwd}
           git={git}
           // Under the header; in a tab, right under the tab bar, which has its buttons.
-          className={cn("absolute right-3 z-10", inTab ? "top-2" : "top-14")}
+          className={cn("animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-100 absolute right-3 z-10", inTab ? "top-2" : "top-14")}
         />
       )}
       <form

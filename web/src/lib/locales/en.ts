@@ -903,6 +903,8 @@ export const en = {
   "chatMap.label": "Conversation map",
   "chatMap.title": "Conversation map",
   "chatMap.help": "Ticks at the left of a thread, one per message you sent, to jump through a long conversation. Drag along them to scrub.",
+  "motion.title": "Reduce Motion",
+  "motion.help": "Turns off the animations of menus, panels and scrolling. On also while your system asks for it.",
   "chat.quote": "Quote",
   "image.title": "Image",
   "image.open": "Open {name}",

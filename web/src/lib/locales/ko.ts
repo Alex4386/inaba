@@ -905,6 +905,8 @@ export const ko: Record<MessageKey, string> = {
   "chatMap.label": "대화 지도",
   "chatMap.title": "대화 지도",
   "chatMap.help": "스레드 왼쪽에 보낸 메시지마다 눈금이 있어 긴 대화를 쉽게 오갈 수 있습니다. 눈금을 따라 드래그하면 빠르게 훑어볼 수 있습니다.",
+  "motion.title": "동작 줄이기",
+  "motion.help": "메뉴, 패널, 스크롤의 애니메이션을 끕니다. 시스템에서 동작 줄이기를 켜 두면 이 설정과 상관없이 꺼집니다.",
   "chat.quote": "인용",
   "image.title": "이미지",
   "image.open": "{name} 열기",

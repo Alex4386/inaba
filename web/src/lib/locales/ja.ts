@@ -901,6 +901,8 @@ export const ja: Record<MessageKey, string> = {
   "chatMap.label": "会話マップ",
   "chatMap.title": "会話マップ",
   "chatMap.help": "スレッドの左端に、送ったメッセージごとの目盛りを表示し、長い会話をすばやく行き来できます。目盛りに沿ってドラッグすると素早く移動できます。",
+  "motion.title": "視差効果を減らす",
+  "motion.help": "メニュー、パネル、スクロールのアニメーションをオフにします。システムで視差効果を減らす設定がオンのときもオフになります。",
   "chat.quote": "引用",
   "image.title": "画像",
   "image.open": "{name} を開く",

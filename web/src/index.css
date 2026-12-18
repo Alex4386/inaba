@@ -439,3 +439,24 @@
 .dockview-theme-inaba .dv-tabs-container::-webkit-scrollbar {
     display: none;
 }
+
+/* Motion cut down: asked for by the system, or turned on in Settings › Appearance. Spinners keep turning: they say work
+   is going on. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+:root[data-reduce-motion] *:not(.animate-spin),
+:root[data-reduce-motion] *::before,
+:root[data-reduce-motion] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

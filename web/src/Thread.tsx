@@ -126,7 +126,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
-import { ownTabsOnly } from "@/lib/settings";
+import { ownTabsOnly, reducedMotion } from "@/lib/settings";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
 import { Progress } from "@/components/ui/progress";
@@ -1191,7 +1191,7 @@ export function ThreadView({
             onChanges={git?.repository && driving ? () => openSurface(undefined, "changes") : undefined}
             branches={driving ? { list: branches.branches, switching: branches.switching, onSwitch: branches.checkout } : undefined}
             // Right under the tab bar, whose … opens it: the conversation has no header of its own.
-            className="absolute top-2 right-3 z-10"
+            className="animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-100 absolute top-2 right-3 z-10"
           >
             <WorkflowReader value={readWorkflowAgent}>
               <RunningAgents tasks={running} open={agentsOpen} onOpenChange={setAgentsOpen} workflows={agentGroups} onStop={driving ? stopTask : undefined} onGoTo={(b) => goTo.current?.(b.toolCallId, b.callSeq)} />
@@ -2975,8 +2975,8 @@ function Chat({
         <Button
           size="sm"
           variant="secondary"
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border shadow-sm"
-          onClick={() => bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" })}
+          className="animate-in fade-in-0 slide-in-from-bottom-2 absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border shadow-sm duration-150"
+          onClick={() => bottom.current?.scrollIntoView({ block: "end", behavior: reducedMotion() ? "auto" : "smooth" })}
         >
           <ArrowDownIcon />
           {t("chat.jumpLatest")}
@@ -3040,7 +3040,7 @@ function Chat({
             conversation, threadlog.Blocks), when it goes on by itself after a usage limit, and the background work, which
             opens the agents. */}
         {pill && (
-          <div className="bg-background/90 absolute bottom-full left-4 z-10 flex max-w-[calc(100%-2rem)] min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur" role="status">
+          <div className="animate-in fade-in-0 slide-in-from-bottom-1 bg-background/90 absolute bottom-full left-4 z-10 flex duration-150 max-w-[calc(100%-2rem)] min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur" role="status">
             {stateShown && (
               <span className={cn("flex h-6 min-w-0 items-center gap-1 px-2 text-xs", failed ? "text-destructive" : "text-muted-foreground")}>
                 {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <Spinner aria-hidden className="shrink-0" />}
