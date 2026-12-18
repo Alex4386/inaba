@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { ChevronRightIcon, CopyIcon, ImageIcon } from "lucide-react";
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onHost } from "@/api";
+import { AutoContinue } from "@/components/auto-continue";
 import { AutoResume } from "@/components/auto-resume";
 import { ConfirmDialog } from "@/components/dialogs";
 import { pictureOf } from "@/components/host-about";
@@ -118,6 +119,7 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
           </Card>
           <Card>
             <AutoResume hostId={hostId} level={{ projectId: project.id }} />
+            <AutoContinue hostId={hostId} level={{ projectId: project.id }} />
           </Card>
           <Card>
             <Row title={t("project.remove")} description={t("project.removeDescription")}>
@@ -380,6 +382,7 @@ export function ProjectSettings({ hostId, open, onOpen, onName }: { hostId: stri
       <ArchivePolicy hostId={hostId} />
       <Card>
         <AutoResume hostId={hostId} level={{}} />
+        <AutoContinue hostId={hostId} level={{}} />
       </Card>
       <CloneFolder hostId={hostId} />
       <p className="text-muted-foreground text-sm">{t("projectSettings.description")}</p>

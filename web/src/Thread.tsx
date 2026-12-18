@@ -2907,8 +2907,12 @@ function Chat({
   const resumeTime =
     resumeAt &&
     resumeAt.toLocaleString(locale, resumeAt.toDateString() === new Date().toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  // When the host sends the agent's first suggestion by itself (auto-continue), counted down each second.
+  const continueAt = thread.continueAt && timestampMs(thread.continueAt);
+  const now = useNow(!!continueAt);
+  const continueIn = continueAt ? formatDuration(Math.max(0, Math.ceil((continueAt - now) / 1000)), locale) : "";
   // Floating over the conversation's foot, so the conversation ends that much higher: its last line is never under it.
-  const pill = stateShown || !!resumeTime || compacting || (background.length > 0 && !!onBackground);
+  const pill = stateShown || !!resumeTime || !!continueAt || compacting || (background.length > 0 && !!onBackground);
   const scroller = useRef<HTMLDivElement>(null);
 
   return (
@@ -3114,6 +3118,23 @@ function Chat({
                   <Button type="button" variant="ghost" size="xs" className="shrink-0 rounded-full" onClick={() => run(link.threads.cancelResume({ threadId }))}>
                     {t("common.cancel")}
                   </Button>
+                )}
+              </span>
+            )}
+            {continueAt && (
+              <span className="text-muted-foreground flex h-6 min-w-0 items-center gap-1 pl-2 text-xs" title={thread.continueText}>
+                <ClockIcon className="size-3.5 shrink-0" />
+                <span className="truncate">{t("autoContinue.sendsIn", { duration: continueIn, text: thread.continueText })}</span>
+                {/* Sending or calling it off is the driver's, as the host holds both to the seat. */}
+                {!locked && (
+                  <>
+                    <Button type="button" variant="ghost" size="xs" className="shrink-0 rounded-full" onClick={() => run(link.threads.sendContinueNow({ threadId }))}>
+                      {t("autoContinue.sendNow")}
+                    </Button>
+                    <Button type="button" variant="ghost" size="xs" className="shrink-0 rounded-full" onClick={() => run(link.threads.cancelContinue({ threadId }))}>
+                      {t("common.cancel")}
+                    </Button>
+                  </>
                 )}
               </span>
             )}
