@@ -23,6 +23,8 @@ export function newTabId(surface: Surface, open: TabId[], owner?: string): TabId
 export const THREAD_TAB = "thread-";
 /** One of the host's own terminals, from the sidebar, as a tab: hostterm-{id}. Not any thread's. */
 export const HOST_TERMINAL_TAB = "hostterm-";
+/** A new thread being started in a project, as a tab: newthread-{project id}. Not any thread's. */
+export const NEW_THREAD_TAB = "newthread-";
 /** What a tab shows: its surface, or thread for a thread's conversation. */
 export const surfaceOf = (tab: TabId) => tab.split("-")[0] as Surface;
 const atOf = (tab: TabId) => (tab.includes("@") ? tab.slice(tab.indexOf("@")) : "");

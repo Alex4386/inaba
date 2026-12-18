@@ -26,7 +26,7 @@ import { Alert, AlertDescription } from "@/components/reui/alert";
 import { UpdateBanner } from "@/components/update-banner";
 import { AutomationsView } from "./modules/automations/AutomationsView";
 import { HostTerminalPage, TerminalTree } from "./components/terminals";
-import { HOST_TERMINAL_TAB } from "@/lib/tabs";
+import { HOST_TERMINAL_TAB, NEW_THREAD_TAB } from "@/lib/tabs";
 import { AdminNav, AdminPage, type AdminSection } from "@/components/admin-dialog";
 import { SettingsDialog, type SettingsSection } from "@/components/settings-dialog";
 import { ProjectTree } from "@/components/project-tree";
@@ -534,9 +534,16 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   const openThread = (id: string) => navigate(paths.thread(shownHost, id));
   const threadSettings = (id: string) => navigate(`${paths.thread(shownHost, id)}?settings`);
   const projectSettings = host && mayManage(host) ? (p: Project) => setHostSettings({ host, section: "projects", project: p.id }) : undefined;
-  const openProject = (project: Project) => {
+  const startIn = (project: Project) => {
     setPicked(project);
     navigate(`/hosts/${shownHost}/projects/${project.id}`);
+  };
+  // While a thread shows, its new thread opens as a tab of its dock (ThreadView sends a browser that does not drive to
+  // the page instead).
+  const openProject = (project: Project) => {
+    if (!threadId) return startIn(project);
+    setPicked(project);
+    setTabAsk((a) => ({ id: NEW_THREAD_TAB + project.id, n: (a?.n ?? 0) + 1 }));
   };
   // The host's optional parts that are on; what belongs to the others stays hidden.
   const [modulesOn, setModulesOn] = useState<Set<string>>(new Set());
@@ -710,7 +717,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             />
           </>
         ) : link && threadId ? (
-          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(paths.projectThreads(shownHost, p.id))} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} openTab={tabAsk} onTerminal={(id) => navigate(paths.terminal(shownHost, id))} />
+          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(paths.projectThreads(shownHost, p.id))} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} openTab={tabAsk} onTerminal={(id) => navigate(paths.terminal(shownHost, id))} onNewThread={(id) => navigate(`/hosts/${shownHost}/projects/${id}`)} />
         ) : (
           <>
             <Head title={pageTitle(host?.name)} />

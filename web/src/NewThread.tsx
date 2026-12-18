@@ -7,8 +7,8 @@ import {
   SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
-import { pageTitle, useHead } from "@/lib/head";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Head, pageTitle } from "@/lib/head";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { HostLink } from "./api";
 import {
@@ -63,14 +63,17 @@ export function NewThreadView({
   host,
   project,
   onCreated,
+  inTab = false,
 }: {
   link: HostLink;
   host?: Host;
   project: Project;
   onCreated: (threadId: string) => void;
+  /** Shown as a tab of a thread's dock: the page's title and the sidebar's button are the page's, not its. */
+  inTab?: boolean;
 }) {
   const { t, locale } = useI18n();
-  useHead(pageTitle(t("thread.new"), project.name), project);
+  const Header = inTab ? TabHeader : PageHeader;
   const people = usePeople();
   // The list last read from the host first, so the composer is there at once on a slow link.
   const [providers, setProviders] = useState<Provider[]>(() => cached(link.hostId, "providers", ProviderSchema) ?? []);
@@ -204,7 +207,8 @@ export function NewThreadView({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <PageHeader>
+      {!inTab && <Head title={pageTitle(t("thread.new"), project.name)} project={project} />}
+      <Header>
         <ProjectIcon project={project} />
         <span className="text-muted-foreground truncate text-sm">
           {project.name}
@@ -243,7 +247,7 @@ export function NewThreadView({
         >
           <InfoIcon />
         </Button>
-      </PageHeader>
+      </Header>
       {importing && provider && (
         <ImportSessionDialog
           link={link}
@@ -446,3 +450,5 @@ export function NewThreadView({
     </div>
   );
 }
+
+const TabHeader = ({ children }: { children: ReactNode }) => <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">{children}</header>;
