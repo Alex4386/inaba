@@ -348,7 +348,8 @@ func TestGrepFiles(t *testing.T) {
 		if _, err := s.GrepFiles(ctx, &inabav1.GrepFilesRequest{ThreadId: id, Query: "(?:needle)", Regex: true}); git && connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("git=%v regex git refuses: %v", git, err)
 		}
-		if got := grep(&inabav1.GrepFilesRequest{Query: "zebra"}); !slices.Equal(got, []string{"latin.txt:1:6 \"caf\uFFFD zebra\" 5-10"}) {
+		// Windows reads it in the system's code page (é in 1252, the CI's), else it is replaced.
+		if got := grep(&inabav1.GrepFilesRequest{Query: "zebra"}); !slices.Equal(got, []string{"latin.txt:1:6 \"caf\uFFFD zebra\" 5-10"}) && !(runtime.GOOS == "windows" && slices.Equal(got, []string{"latin.txt:1:6 \"café zebra\" 5-10"})) {
 			t.Errorf("git=%v not UTF-8: %q", git, got)
 		}
 		if got := grep(&inabav1.GrepFilesRequest{Query: "안녕", WholeWord: true}); !slices.Equal(got, []string{`k.txt:2:1 "안녕 세계" 0-2`}) {
