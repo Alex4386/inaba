@@ -13,6 +13,8 @@ struct BrowserPane: View {
     @State private var session: BrowserSession
     /// The window of a desktop, for pages that will not fit the panel, as the web's View as Desktop.
     @AppStorage("browserDesktop") private var desktop = false
+    /// The page stays under the keyboard, its window as tall as before, or is fitted above it (Settings).
+    @AppStorage("browserUnderKeyboard") private var underKeyboard = true
     @State private var area = CGSize.zero
     @FocusState private var editing: Bool
     /// The address all selected as it is tapped, as Safari's, to be typed over.
@@ -57,8 +59,8 @@ struct BrowserPane: View {
             // The size it is drawn at, under the bars: measured outside, it was the space between them, and the page
             // was asked for a window that much shorter.
             .onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 }
-            // Under the keyboard rather than shrunk above it: a smaller picture would ask the page for a smaller window.
-            .ignoresSafeArea(.keyboard)
+            // Under the keyboard by default: fitted above it, a smaller picture asks the page for a smaller window.
+            .ignoresSafeArea(underKeyboard ? .keyboard : [])
             // Under the bottom bar, as Safari's page is; not under the close button at the top, which a page there
             // would leave a corner of it no tap reaches.
             .ignoresSafeArea(edges: .bottom)

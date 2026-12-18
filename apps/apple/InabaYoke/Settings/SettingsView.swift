@@ -15,6 +15,7 @@ struct SettingsView: View {
     @AppStorage(AgentLanguageSetting.key) private var agentLanguage = "interface"
     @AppStorage(TerminalTheme.key) private var terminalTheme = TerminalTheme.global
     @AppStorage(Haptics.key) private var hapticFeedback = false
+    @AppStorage("browserUnderKeyboard") private var browserUnderKeyboard = true
     @State private var serverVersion = ""
 
     /// The server as it was typed: its port too, which tells two servers on one machine apart.
@@ -104,6 +105,15 @@ struct SettingsView: View {
                     Text("Dark").tag(TerminalTheme.dark)
                 } label: {
                     Label("Terminal Theme", systemImage: "apple.terminal")
+                }
+            }
+            if !ProcessInfo.processInfo.isMacCatalystApp {
+                Section {
+                    Toggle(isOn: $browserUnderKeyboard) { Label("Page Under Keyboard", systemImage: "keyboard") }
+                } header: {
+                    Text("Browser")
+                } footer: {
+                    Text("On, the keyboard covers the page's foot and the page keeps its size. Off, the page is fitted above the keyboard and is asked for a smaller window.")
                 }
             }
             // Only where the device can be felt: an iPhone, not an iPad or a Mac.

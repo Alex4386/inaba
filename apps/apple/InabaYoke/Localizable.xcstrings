@@ -131,6 +131,62 @@
         }
       }
     },
+    "On, the keyboard covers the page's foot and the page keeps its size. Off, the page is fitted above the keyboard and is asked for a smaller window.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにすると、キーボードがページの下部を覆い、ページのサイズは変わりません。オフにすると、ページはキーボードの上に収まり、より小さいウインドウサイズで表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "켜면 키보드가 페이지 아래쪽을 가리고 페이지 크기는 그대로입니다. 끄면 페이지를 키보드 위에 맞추고, 페이지에 더 작은 창 크기를 요청합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开后，键盘会遮住页面底部，页面大小不变。关闭后，页面会缩放到键盘上方，并以更小的窗口尺寸显示。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟後，鍵盤會遮住頁面底部，頁面大小不變。關閉後，頁面會縮放到鍵盤上方，並以較小的視窗尺寸顯示。"
+          }
+        }
+      }
+    },
+    "Page Under Keyboard": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーボードの下にページを表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키보드 아래에 페이지 표시"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在键盘下方显示页面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在鍵盤下方顯示頁面"
+          }
+        }
+      }
+    },
     "When off, an agent asks in its thread's chat each time it starts using the desktop, and uses it once someone there allows it.": {
       "localizations": {
         "ja": {
