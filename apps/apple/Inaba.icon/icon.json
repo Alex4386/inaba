@@ -10,6 +10,64 @@
   },
   "groups" : [
     {
+      "hidden" : false,
+      "layers" : [
+        {
+          "blend-mode-specializations" : [
+            {
+              "appearance" : "dark",
+              "value" : "normal"
+            }
+          ],
+          "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "display-p3:0.23000,0.16000,0.29000,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "extended-gray:1.00000,1.00000"
+              }
+            }
+          ],
+          "glass" : false,
+          "image-name" : "face.svg",
+          "name" : "face",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              -60
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "refractivity" : {
+        "depth" : 0,
+        "enabled" : false,
+        "strength" : 0.5
+      },
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "specular" : "inside",
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    },
+    {
+      "blend-mode-specializations" : [
+        {
+          "appearance" : "dark",
+          "value" : "normal"
+        }
+      ],
+      "hidden" : false,
       "layers" : [
         {
           "fill-specializations" : [
@@ -24,7 +82,20 @@
             {
               "appearance" : "dark",
               "value" : {
-                "solid" : "display-p3:1.00000,0.93000,0.97000,1.00000"
+                "linear-gradient" : [
+                  "display-p3:1.00000,0.42000,0.70000,1.00000",
+                  "display-p3:0.50000,0.30000,1.00000,1.00000"
+                ],
+                "orientation" : {
+                  "start" : {
+                    "x" : 0.5,
+                    "y" : 0
+                  },
+                  "stop" : {
+                    "x" : 0.5174400252525253,
+                    "y" : 1.5835524338942308
+                  }
+                }
               }
             }
           ],
@@ -40,21 +111,6 @@
           }
         },
         {
-          "fill" : {
-            "solid" : "display-p3:0.23000,0.16000,0.29000,1.00000"
-          },
-          "glass" : false,
-          "image-name" : "face.svg",
-          "name" : "face",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              0,
-              -60
-            ]
-          }
-        },
-        {
           "fill-specializations" : [
             {
               "value" : {
@@ -67,7 +123,20 @@
             {
               "appearance" : "dark",
               "value" : {
-                "solid" : "display-p3:1.00000,0.93000,0.97000,1.00000"
+                "linear-gradient" : [
+                  "display-p3:1.00000,0.42000,0.70000,1.00000",
+                  "display-p3:0.50000,0.30000,1.00000,1.00000"
+                ],
+                "orientation" : {
+                  "start" : {
+                    "x" : 0.500358737244898,
+                    "y" : -1.5654141865079365
+                  },
+                  "stop" : {
+                    "x" : 0.5,
+                    "y" : 1
+                  }
+                }
               }
             }
           ],
@@ -97,19 +166,6 @@
       "translucency" : {
         "enabled" : true,
         "value" : 0.4
-      }
-    },
-    {
-      "layers" : [
-
-      ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
-      },
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.5
       }
     }
   ],

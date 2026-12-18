@@ -13,9 +13,19 @@
     {
       "layers" : [
         {
-          "fill" : {
-            "solid" : "display-p3:0.61000,0.49000,0.80000,1.00000"
-          },
+          "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "display-p3:0.61000,0.49000,0.80000,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "srgb:0.47712,0.26739,0.82130,1.00000"
+              }
+            }
+          ],
           "glass" : false,
           "image-name" : "toes.svg",
           "name" : "toes"
@@ -33,12 +43,37 @@
             {
               "appearance" : "dark",
               "value" : {
-                "solid" : "display-p3:1.00000,0.93000,0.97000,1.00000"
+                "solid" : "srgb:0.71607,0.77688,1.00000,1.00000"
               }
             }
           ],
           "image-name" : "paws.svg",
           "name" : "paws"
+        },
+        {
+          "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "display-p3:0.23000,0.16000,0.29000,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "srgb:0.95406,1.00000,0.98276,1.00000"
+              }
+            }
+          ],
+          "glass" : false,
+          "image-name" : "face.svg",
+          "name" : "face",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              -170
+            ]
+          }
         }
       ],
       "refractivity" : {
@@ -62,31 +97,6 @@
           "fill-specializations" : [
             {
               "value" : {
-                "solid" : "display-p3:0.23000,0.16000,0.29000,1.00000"
-              }
-            },
-            {
-              "appearance" : "dark",
-              "value" : {
-                "solid" : "display-p3:0.23000,0.16000,0.29000,1.00000"
-              }
-            }
-          ],
-          "glass" : false,
-          "image-name" : "face.svg",
-          "name" : "face",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              0,
-              -170
-            ]
-          }
-        },
-        {
-          "fill-specializations" : [
-            {
-              "value" : {
                 "linear-gradient" : [
                   "display-p3:1.00000,0.93000,0.97000,1.00000",
                   "display-p3:0.90000,0.84000,1.00000,1.00000"
@@ -96,7 +106,20 @@
             {
               "appearance" : "dark",
               "value" : {
-                "solid" : "display-p3:1.00000,0.93000,0.97000,1.00000"
+                "linear-gradient" : [
+                  "display-p3:0.74000,0.44000,1.00000,1.00000",
+                  "srgb:0.43073,0.38985,1.00000,1.00000"
+                ],
+                "orientation" : {
+                  "start" : {
+                    "x" : 0.5,
+                    "y" : 0
+                  },
+                  "stop" : {
+                    "x" : 0.5152501578282829,
+                    "y" : 1.576904296875
+                  }
+                }
               }
             }
           ],
@@ -123,7 +146,20 @@
             {
               "appearance" : "dark",
               "value" : {
-                "solid" : "display-p3:1.00000,0.93000,0.97000,1.00000"
+                "linear-gradient" : [
+                  "display-p3:0.74000,0.44000,1.00000,1.00000",
+                  "srgb:0.43073,0.38985,1.00000,1.00000"
+                ],
+                "orientation" : {
+                  "start" : {
+                    "x" : 0.49589445153061223,
+                    "y" : -1.5894407242063493
+                  },
+                  "stop" : {
+                    "x" : 0.5,
+                    "y" : 1
+                  }
+                }
               }
             }
           ],
@@ -179,7 +215,7 @@
             {
               "appearance" : "dark",
               "value" : {
-                "solid" : "display-p3:1.00000,0.95000,1.00000,1.00000"
+                "solid" : "srgb:0.48666,0.43578,0.52205,1.00000"
               }
             }
           ],
