@@ -160,6 +160,7 @@ export function ThreadView({
   stealth = false,
   onlyTab,
   openTab,
+  focusTab,
   onTerminal,
   onNewThread,
   renderPage,
@@ -187,6 +188,8 @@ export function ThreadView({
   /** A thread the sidebar opens in a new tab while this one shows, a host terminal as hostterm-{id} or a project's new
    * thread as newthread-{project id}, asked anew each time n changes. */
   openTab?: { id: string; n: number };
+  /** Set to bring a thread already open as a tab here to the front, false when it is not: the sidebar asks it first. */
+  focusTab?: { current?: (id: string) => boolean };
   /** Shows a host terminal on its own page, for a sidebar's ask this browser may not lay out. */
   onTerminal?: (id: string) => void;
   /** Shows a project's new thread on its own page, likewise. */
@@ -374,6 +377,11 @@ export function ThreadView({
     api.addPanel({ id: tab, component: "pane", position: { referenceGroup: group } });
     reveal();
   };
+  const focusing = useRef<(id: string) => boolean>(undefined);
+  focusing.current = (id) => now$.current.driving && show(id === threadId ? CONVERSATION : THREAD_TAB + id);
+  if (focusTab) focusTab.current = focusing.current;
+  // Gone, it brings nothing to the front; the next thread's, set while this one unmounts, is kept.
+  useEffect(() => () => void (focusTab && focusTab.current === focusing.current && (focusTab.current = undefined)), []); // eslint-disable-line react-hooks/exhaustive-deps
   // Only the driver lays out the dock; anyone else is taken to the thread instead. One asked before this thread showed
   // was for another.
   const askedTab = useRef(openTab?.n);

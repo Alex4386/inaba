@@ -532,7 +532,9 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
     if (!onThread && !onTab && !onProject && !onAutomations && !onProjects && !onTerminal && !onProjectThreads && !onHost && !onAdmin && !onInvite) navigate(`/hosts/${shownHost}`, { replace: true });
   }, [shownHost, hostList, onThread, onTab, onProject, onAutomations, onProjects, onTerminal, onProjectThreads, onHost, onAdmin, onInvite, navigate]);
   const home = (h = shownHost) => navigate(h ? `/hosts/${h}` : "/");
-  const openThread = (id: string) => navigate(paths.thread(shownHost, id));
+  // A thread already open as a tab of the thread shown is brought to the front there, not opened over it.
+  const focusTab = useRef<(id: string) => boolean>(undefined);
+  const openThread = (id: string) => focusTab.current?.(id) || navigate(paths.thread(shownHost, id));
   const threadSettings = (id: string) => navigate(`${paths.thread(shownHost, id)}?settings`);
   const projectSettings = host && mayManage(host) ? (p: Project) => setHostSettings({ host, section: "projects", project: p.id }) : undefined;
   const startIn = (project: Project) => {
@@ -750,7 +752,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             />
           </>
         ) : link && threadId ? (
-          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={projectPage} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} openTab={tabAsk} onTerminal={(id) => navigate(paths.terminal(shownHost, id))} onNewThread={(id) => navigate(`/hosts/${shownHost}/projects/${id}`)} renderPage={pageTab} pageNames={pageNames} onPage={(tab) => navigate(pageUrl(tab))} />
+          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={projectPage} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} openTab={tabAsk} focusTab={focusTab} onTerminal={(id) => navigate(paths.terminal(shownHost, id))} onNewThread={(id) => navigate(`/hosts/${shownHost}/projects/${id}`)} renderPage={pageTab} pageNames={pageNames} onPage={(tab) => navigate(pageUrl(tab))} />
         ) : (
           <>
             <Head title={pageTitle(host?.name)} />
