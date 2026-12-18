@@ -51,8 +51,8 @@ struct DesktopPane: View {
                             }
                         }
                     }
-                    // Under the keyboard rather than shrunk above it, as the browser's page.
-                    .ignoresSafeArea(.keyboard)
+                    // Fitted above the keyboard, not under it: the desktop does not scroll as the browser's page does, so
+                    // under it the keyboard covered the picture's foot while the space above stood empty.
                     .safeAreaInset(edge: .top) { banners(state) }
             }
         } else {
