@@ -1374,6 +1374,8 @@ export const en = {
   "search.none": "No thread matches.",
   "chat.working": "Working…",
   "chat.workedFor": "Worked for {duration}",
+  "chat.toolStarted": "Started {time}",
+  "chat.toolStartedTook": "Started {time} · took {duration}",
   "chat.steps": "{count} steps",
 
   "git.changes": "Changes",

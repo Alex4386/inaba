@@ -171,12 +171,22 @@ func TestAToolKeepsItsImagesAndTheirEventThroughUpdatesWithoutThem(t *testing.T)
 	eq(t, tool.ImagesSeq, 2)
 }
 
-func TestAToolKeepsTheTimeItBegan(t *testing.T) {
-	later := &timestamppb.Timestamp{Seconds: at.Seconds + 90}
-	update := ev(2, &inabav1.ToolCall{Id: "t", Status: "completed"})
-	update.Time = later
-	tool := fold([]*inabav1.Event{ev(1, &inabav1.ToolCall{Id: "t", Title: "ls"}), update}).Items()[0].GetTool()
+func TestAToolKeepsTheTimeItBeganAndTheTimeItFirstEnded(t *testing.T) {
+	timed := func(seq uint64, after int64, c *inabav1.ToolCall) *inabav1.Event {
+		e := ev(seq, c)
+		e.Time = &timestamppb.Timestamp{Seconds: at.Seconds + after}
+		return e
+	}
+	running := fold([]*inabav1.Event{ev(1, &inabav1.ToolCall{Id: "t", Title: "ls"})}).Items()[0].GetTool()
+	eq(t, running.EndedAt == nil, true)
+	tool := fold([]*inabav1.Event{
+		ev(1, &inabav1.ToolCall{Id: "t", Title: "ls"}),
+		timed(2, 30, &inabav1.ToolCall{Id: "t", Output: "a"}),
+		timed(3, 90, &inabav1.ToolCall{Id: "t", Status: "completed"}),
+		timed(4, 120, &inabav1.ToolCall{Id: "t", Output: "a b"}),
+	}).Items()[0].GetTool()
 	eq(t, tool.At.GetSeconds(), at.Seconds)
+	eq(t, tool.EndedAt.GetSeconds(), at.Seconds+90)
 }
 
 func TestWhatAResumedStreamSendsAgainIsSkipped(t *testing.T) {

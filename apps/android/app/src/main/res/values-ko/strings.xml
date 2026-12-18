@@ -345,6 +345,8 @@
     <string name="approved_plan">승인된 계획</string>
     <string name="copy_plan">계획 복사</string>
     <string name="worked_for">%1$s 동안 작업함</string>
+    <string name="tool_started">%1$s 시작</string>
+    <string name="tool_started_took">%1$s 시작 · %2$s 걸림</string>
     <plurals name="state_background">
         <item quantity="other">백그라운드 작업 %d개 실행 중…</item>
     </plurals>

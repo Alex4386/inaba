@@ -1364,6 +1364,8 @@ export const zhHans: Record<MessageKey, string> = {
   "search.none": "没有匹配的对话。",
   "chat.working": "工作中…",
   "chat.workedFor": "已工作 {duration}",
+  "chat.toolStarted": "{time} 开始",
+  "chat.toolStartedTook": "{time} 开始 · 用时 {duration}",
   "chat.steps": "{count} 个步骤",
   "git.changes": "更改",
   "git.refresh": "刷新",

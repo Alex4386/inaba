@@ -345,6 +345,8 @@
     <string name="approved_plan">承認済みのプラン</string>
     <string name="copy_plan">プランをコピー</string>
     <string name="worked_for">%1$s作業しました</string>
+    <string name="tool_started">%1$s 開始</string>
+    <string name="tool_started_took">%1$s 開始 · 所要時間 %2$s</string>
     <plurals name="state_background">
         <item quantity="other">バックグラウンドタスク%d件を実行中…</item>
     </plurals>

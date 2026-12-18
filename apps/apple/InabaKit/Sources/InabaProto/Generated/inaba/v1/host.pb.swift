@@ -3694,11 +3694,22 @@ public struct Inaba_V1_ThreadLogItem: Sendable {
     /// Clears the value of `at`. Subsequent reads from it will return its default value.
     public mutating func clearAt() {self._at = nil}
 
+    /// When the call ended: the time of the event that first said it completed or failed. Unset while it runs.
+    public var endedAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+      get {return _endedAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+      set {_endedAt = newValue}
+    }
+    /// Returns true if `endedAt` has been explicitly set.
+    public var hasEndedAt: Bool {return self._endedAt != nil}
+    /// Clears the value of `endedAt`. Subsequent reads from it will return its default value.
+    public mutating func clearEndedAt() {self._endedAt = nil}
+
     public var unknownFields = SwiftProtobuf.UnknownStorage()
 
     public init() {}
 
     fileprivate var _at: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    fileprivate var _endedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
   }
 
   public struct Permission: Sendable {
@@ -11704,7 +11715,7 @@ extension Inaba_V1_ThreadLogItem.Restarted: SwiftProtobuf.Message, SwiftProtobuf
 
 extension Inaba_V1_ThreadLogItem.Tool: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".Tool"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}title\0\u{1}kind\0\u{1}status\0\u{1}input\0\u{1}output\0\u{1}agents\0\u{1}images\0\u{3}images_seq\0\u{1}at\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}title\0\u{1}kind\0\u{1}status\0\u{1}input\0\u{1}output\0\u{1}agents\0\u{1}images\0\u{3}images_seq\0\u{1}at\0\u{3}ended_at\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -11722,6 +11733,7 @@ extension Inaba_V1_ThreadLogItem.Tool: SwiftProtobuf.Message, SwiftProtobuf._Mes
       case 8: try { try decoder.decodeRepeatedMessageField(value: &self.images) }()
       case 9: try { try decoder.decodeSingularUInt64Field(value: &self.imagesSeq) }()
       case 10: try { try decoder.decodeSingularMessageField(value: &self._at) }()
+      case 11: try { try decoder.decodeSingularMessageField(value: &self._endedAt) }()
       default: break
       }
     }
@@ -11762,6 +11774,9 @@ extension Inaba_V1_ThreadLogItem.Tool: SwiftProtobuf.Message, SwiftProtobuf._Mes
     try { if let v = self._at {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
     } }()
+    try { if let v = self._endedAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -11776,6 +11791,7 @@ extension Inaba_V1_ThreadLogItem.Tool: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if lhs.images != rhs.images {return false}
     if lhs.imagesSeq != rhs.imagesSeq {return false}
     if lhs._at != rhs._at {return false}
+    if lhs._endedAt != rhs._endedAt {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

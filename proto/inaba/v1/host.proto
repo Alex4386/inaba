@@ -1423,6 +1423,8 @@ message ThreadLogItem {
     uint64 images_seq = 9;
     // When the call began: the time of its first event.
     google.protobuf.Timestamp at = 10;
+    // When the call ended: the time of the event that first said it completed or failed. Unset while it runs.
+    google.protobuf.Timestamp ended_at = 11;
   }
   message Permission {
     string request_id = 1;

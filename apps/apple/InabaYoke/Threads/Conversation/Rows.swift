@@ -333,7 +333,7 @@ struct ToolRow: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            if open, let at = tool.at { StartTime(at: at) }
+            if open, let at = tool.at { StartTime(at: at, labelled: true, endedAt: tool.endedAt) }
             if !tool.agents.isEmpty { WorkflowAgentsRow(toolCallID: tool.id, agents: tool.agents) }
         }
         .onHover { hovering = $0 }
@@ -343,12 +343,23 @@ struct ToolRow: View {
 /// The time a tool call or agent began, as the web's Clock shows it: hours and minutes, the date and seconds for VoiceOver.
 struct StartTime: View {
     let at: Date
+    /// Labelled under an opened call: it says the time is when the call started, and how long it took once it ended.
+    var labelled = false
+    var endedAt: Date?
 
     var body: some View {
-        Text(at, format: .dateTime.hour().minute())
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .accessibilityLabel(Text(at, format: .dateTime.month().day().hour().minute().second()))
+        let time = at.formatted(.dateTime.hour().minute())
+        Group {
+            if labelled, let endedAt {
+                Text("Started \(time) · took \(Duration.seconds(max(1, endedAt.timeIntervalSince(at).rounded())).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2)))")
+            } else if labelled {
+                Text("Started \(time)")
+            } else {
+                Text(verbatim: time).accessibilityLabel(Text(at, format: .dateTime.month().day().hour().minute().second()))
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 }
 

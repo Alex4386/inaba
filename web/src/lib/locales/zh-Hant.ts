@@ -1364,6 +1364,8 @@ export const zhHant: Record<MessageKey, string> = {
   "search.none": "沒有符合的對話。",
   "chat.working": "執行中…",
   "chat.workedFor": "已處理 {duration}",
+  "chat.toolStarted": "{time} 開始",
+  "chat.toolStartedTook": "{time} 開始 · 耗時 {duration}",
   "chat.steps": "{count} 個步驟",
   "git.changes": "變更",
   "git.refresh": "重新整理",

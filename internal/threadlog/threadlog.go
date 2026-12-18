@@ -192,6 +192,9 @@ func (l *Log) fold(e *inabav1.Event) {
 			Input: or(c.Input, old.Input), Output: or(c.Output, old.Output),
 			Agents: old.Agents, Images: old.Images, ImagesSeq: old.ImagesSeq, At: old.At,
 		}
+		if next.EndedAt = old.EndedAt; next.EndedAt == nil && (next.Status == "completed" || next.Status == "failed") {
+			next.EndedAt = at
+		}
 		if len(c.Agents) > 0 {
 			next.Agents = c.Agents
 		}

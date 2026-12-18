@@ -352,6 +352,8 @@
     <string name="approved_plan">Approved plan</string>
     <string name="copy_plan">Copy Plan</string>
     <string name="worked_for">Worked for %1$s</string>
+    <string name="tool_started">Started %1$s</string>
+    <string name="tool_started_took">Started %1$s · took %2$s</string>
     <plurals name="state_background">
         <item quantity="one">%d background task running…</item>
         <item quantity="other">%d background tasks running…</item>

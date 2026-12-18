@@ -622,12 +622,14 @@ internal fun ToolRow(t: Host.ThreadLogItem.Tool, vm: Conversation, key: String) 
                     t.imagesList.forEachIndexed { i, a -> SentImage(a, t.imagesSeq to i) { vm.attachment(t.imagesSeq, i) } }
                 }
             }
-            // When the call began, as the web and the iPhone show it under what it gave back; an older host does not say.
+            // When the call began and how long it took, as the web and the iPhone show it under what it gave back; an older host does not say.
             if (t.hasAt()) {
                 val at = ThreadLog.ms(t.at)
                 val whole = timeText(at)
+                val time = DateUtils.formatDateTime(LocalContext.current, at, DateUtils.FORMAT_SHOW_TIME)
                 Text(
-                    DateUtils.formatDateTime(LocalContext.current, at, DateUtils.FORMAT_SHOW_TIME), style = MaterialTheme.typography.labelMedium,
+                    if (t.hasEndedAt()) stringResource(R.string.tool_started_took, time, duration(ThreadLog.ms(t.endedAt) - at)) else stringResource(R.string.tool_started, time),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { contentDescription = whole },
                 )
             }

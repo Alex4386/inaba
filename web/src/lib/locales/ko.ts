@@ -1376,6 +1376,8 @@ export const ko: Record<MessageKey, string> = {
   "search.none": "일치하는 스레드가 없습니다.",
   "chat.working": "작업 중…",
   "chat.workedFor": "{duration} 동안 작업",
+  "chat.toolStarted": "{time} 시작",
+  "chat.toolStartedTook": "{time} 시작 · {duration} 걸림",
   "chat.steps": "{count}단계",
 
   "git.changes": "변경 사항",

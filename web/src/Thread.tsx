@@ -3227,12 +3227,13 @@ const WorkLog = memo(
 );
 
 /** A time of day, with the full date on hover. */
-function Clock({ at, className }: { at: number; className?: string }) {
+function Clock({ at, className, label }: { at: number; className?: string; label?: (time: string) => string }) {
   const { locale } = useI18n();
   const date = new Date(at);
+  const time = date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
   return (
     <time dateTime={date.toISOString()} title={date.toLocaleString(locale)} className={cn("text-muted-foreground text-xs", className)}>
-      {date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
+      {label ? label(time) : time}
     </time>
   );
 }
@@ -3273,7 +3274,7 @@ function MessageActions({ text, at, onRewind, onFork }: { text: string; at: numb
 /** One flat line of the work log: a small icon and what happened. No box around it. */
 /** A tool call, opened to show what it was given and what it gave back. */
 function ToolRow({ item, loadAttachment }: { item: Extract<Item, { type: "tool" }>; loadAttachment?: (seq: bigint, index: number) => Promise<Attachment> }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   // The host's group for this row, a subagent's too, or, where it lists none, the agents the log carries.
   const agents = useContext(AgentGroups).find((g) => g.toolCallId === item.id)?.agents ?? item.agents;
@@ -3312,7 +3313,13 @@ function ToolRow({ item, loadAttachment }: { item: Extract<Item, { type: "tool" 
           ))}
         </div>
       )}
-      {open && item.at !== undefined && <Clock at={item.at} className="-mt-1 mb-2 block" />}
+      {open && item.at !== undefined && (
+        <Clock
+          at={item.at}
+          className="-mt-1 mb-2 block"
+          label={(time) => (item.endedAt !== undefined ? t("chat.toolStartedTook", { time, duration: spent(item.endedAt - (item.at ?? item.endedAt), locale) }) : t("chat.toolStarted", { time }))}
+        />
+      )}
       {agents.length > 0 && <WorkflowAgents toolCallId={item.id} agents={agents} />}
     </Row>
   );

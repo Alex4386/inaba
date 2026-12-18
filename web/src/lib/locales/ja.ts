@@ -1364,6 +1364,8 @@ export const ja: Record<MessageKey, string> = {
   "search.none": "一致するスレッドはありません。",
   "chat.working": "作業中…",
   "chat.workedFor": "作業時間 {duration}",
+  "chat.toolStarted": "{time} 開始",
+  "chat.toolStartedTook": "{time} 開始 · 所要時間 {duration}",
   "chat.steps": "{count}ステップ",
   "git.changes": "変更",
   "git.refresh": "更新",
