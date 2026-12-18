@@ -7,6 +7,8 @@ import SwiftUI
 /// support), and for an administrator, the server's administration.
 struct SettingsView: View {
     private static let repository = URL(string: "https://github.com/Alex4386/inaba")!
+    /// How many taps on App Version bring out the Debug row, as Android's build number does its developer options.
+    private static let debugTaps = 7
 
     @Environment(Session.self) private var session
     @Environment(\.openURL) private var openURL
@@ -15,6 +17,9 @@ struct SettingsView: View {
     @AppStorage(AgentLanguageSetting.key) private var agentLanguage = "interface"
     @AppStorage(TerminalTheme.key) private var terminalTheme = TerminalTheme.global
     @AppStorage(Haptics.key) private var hapticFeedback = false
+    /// The Debug row, shown once App Version has been tapped debugTaps times in a row, and from then on.
+    @AppStorage("debugMenu") private var debugMenu = false
+    @State private var versionTaps = 0
     @AppStorage("browserUnderKeyboard") private var browserUnderKeyboard = true
     @State private var serverVersion = ""
 
@@ -128,6 +133,11 @@ struct SettingsView: View {
             }
             Section("About") {
                 LabeledContent("App Version") { Text(verbatim: Links.version) }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        versionTaps += 1
+                        if versionTaps >= Self.debugTaps { debugMenu = true }
+                    }
                 if !serverVersion.isEmpty { LabeledContent("Server Version") { Text(verbatim: serverVersion) } }
                 Link("Source Code", destination: Self.repository)
                 Link("License", destination: Self.repository.appending(path: "blob/main/LICENSE"))
@@ -140,12 +150,12 @@ struct SettingsView: View {
                     NavigationLink { AdministrationView(onOpenHost: onOpenHost) } label: { Label("Administration", systemImage: "lock.shield") }
                 }
             }
-            #if DEBUG
-            // Debug builds only, and in English only: not for people, so not in the string catalog.
-            Section {
-                NavigationLink { DebugView() } label: { Label { Text(verbatim: "Debug") } icon: { Image(systemName: "ladybug") } }
+            if debugMenu {
+                // In English only: not for people, so not in the string catalog.
+                Section {
+                    NavigationLink { DebugView() } label: { Label { Text(verbatim: "Debug") } icon: { Image(systemName: "ladybug") } }
+                }
             }
-            #endif
         }
         .navigationTitle("Settings")
         .task { await session.refreshUser() }
@@ -220,9 +230,10 @@ struct ProfileHeader: View {
     }
 }
 
-#if DEBUG
-/// Debug builds' tools, behind one row in Settings.
+/// Developers' tools, behind one row in Settings that tapping App Version brings out.
 private struct DebugView: View {
+    @AppStorage("debugMenu") private var debugMenu = false
+
     var body: some View {
         Form {
             Section {
@@ -231,8 +242,10 @@ private struct DebugView: View {
                 }
                 Button(role: .destructive) { LiveActivities.endDemo() } label: { Text(verbatim: "End Samples") }
             } header: { Text(verbatim: "Live Activity Samples") }
+            Section {
+                Button { debugMenu = false } label: { Text(verbatim: "Hide Debug") }
+            }
         }
         .navigationTitle(Text(verbatim: "Debug"))
     }
 }
-#endif

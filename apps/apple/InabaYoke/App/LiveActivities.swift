@@ -29,8 +29,7 @@ enum LiveActivities {
     private static var viewedAt: [String: Double] = [:]
     #endif
 
-    #if DEBUG
-    /// Settings' Debug section, in debug builds: a sample a state, to see each on the Lock Screen.
+    /// Settings' Debug page, once unlocked: a sample a state, to see each on the Lock Screen.
     static let samples = ["Working", "Background agents", "Needs you", "Done", "Failed", "Quota Exceeded", "Auto-continue"]
 
     /// The sample of that name, in place of one shown before.
@@ -60,7 +59,6 @@ enum LiveActivities {
         }
         #endif
     }
-    #endif
 
     /// A thread was opened: its activity, if it has one, goes to the Dynamic Island, its state and timer as they are.
     static func viewed(hostID: String, threadID: String) {
