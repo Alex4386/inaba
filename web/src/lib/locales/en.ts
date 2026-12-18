@@ -1075,6 +1075,9 @@ export const en = {
   "tabs.hideOthers": "Other threads",
   "tabs.hideThis": "This thread",
   "tabs.closeThis": "Close all tabs",
+  "tabs.threads": "Threads",
+  "tabs.closeThread": "Close tabs of this thread",
+  "tabs.closeOtherThreads": "Close tabs of other threads",
   "thread.busyHelp": "Wait for the turn to end, or stop it",
   "thread.switchTitle": "Open this thread in the terminal?",
   "thread.switchDescription":

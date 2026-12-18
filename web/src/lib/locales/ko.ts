@@ -1077,6 +1077,9 @@ export const ko: Record<MessageKey, string> = {
   "tabs.hideOthers": "다른 스레드",
   "tabs.hideThis": "이 스레드",
   "tabs.closeThis": "탭 모두 닫기",
+  "tabs.threads": "스레드",
+  "tabs.closeThread": "이 스레드의 탭 닫기",
+  "tabs.closeOtherThreads": "다른 스레드의 탭 닫기",
   "thread.busyHelp": "턴이 끝나길 기다리거나 중지하세요",
   "thread.switchTitle": "이 스레드를 터미널에서 열까요?",
   "thread.switchDescription":

@@ -907,6 +907,7 @@ export function ThreadView({
     hideOthers: () => hideTabs([...shown].filter((x) => !ofThread(id)(x))),
     hideOwn: () => hideTabs(shown.filter(ofThread(id))),
     closeOwn: () => closeTabs(all.filter(ofThread(id))),
+    closeOthers: () => closeTabs(all.filter((x) => !ofThread(id)(x))),
   });
   const bulk = bulkOf(threadId);
   // The top left tab bar's first place is the sidebar's toggle, as the conversation's header no longer has it.
@@ -1358,7 +1359,7 @@ type DockCtx = {
   threads: TabThread[];
   /** Puts a tab in the dock, or hides it, what it shows kept. */
   toggle: (tab: TabId, on: boolean) => void;
-  bulkOf: (thread: string) => { hideOthers: () => void; hideOwn: () => void; closeOwn: () => void };
+  bulkOf: (thread: string) => { hideOthers: () => void; hideOwn: () => void; closeOwn: () => void; closeOthers: () => void };
   /** Opens a thread's conversation as a tab, in a group. */
   openThread: (id: string, group: string) => void;
   /** The host's threads, for the + after the tabs. */
@@ -1525,6 +1526,23 @@ function TabMenuItems({ tab, group, out, hidden = false, list, after }: { tab: T
           <ExternalLinkIcon />
           {t("dock.popOut")}
         </DropdownMenuItem>
+      )}
+      {/* The tabs of the thread this tab is of, or of every other: the dock can hold several threads'. */}
+      {!hidden && !out && (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <BotIcon />
+            {t("tabs.threads")}
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-auto whitespace-nowrap">
+            <DropdownMenuItem variant="destructive" onClick={() => dock.bulkOf(ownerOf(tab, dock.threads[0]?.id ?? "")).closeOwn()}>
+              {t("tabs.closeThread")}
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" disabled={dock.threads.length < 2} onClick={() => dock.bulkOf(ownerOf(tab, dock.threads[0]?.id ?? "")).closeOthers()}>
+              {t("tabs.closeOtherThreads")}
+            </DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
       )}
       {!hidden && <DropdownMenuSeparator />}
       <DropdownMenuItem variant="destructive" onClick={() => dock.close([tab])}>
