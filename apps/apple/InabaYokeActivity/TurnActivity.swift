@@ -24,25 +24,20 @@ struct TurnActivity: Widget {
             let turn = Turn(context.state)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    // The mark at its box's start, in line with the bottom row's, where centred it stood in from it.
-                    Control(turn: turn, attributes: context.attributes, size: 50, mark: .leading)
-                        .padding(.leading, 4)
-                        .frame(maxHeight: .infinity, alignment: .center)
+                    Label { Text(verbatim: turn.hostName(context.attributes)) } icon: { Image(systemName: "hare.fill") }
+                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+                        .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Clock(turn: turn, size: 36)
-                        .padding(.trailing, 4)
-                        .frame(maxHeight: .infinity, alignment: .center)
+                    Elapsed(turn: turn).font(.caption.weight(.semibold)).padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    // The thread over its host, each on lines of its own: side by side a long title pushed the host out
-                    // of sight. No second mark here: the one at the start says where the turn is.
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: turn.title(context.attributes)).font(.subheadline.weight(.semibold)).lineLimit(2).truncationMode(.tail)
-                        Text(verbatim: turn.hostName(context.attributes)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Headline(turn: turn, attributes: context.attributes)
+                        Track(turn: turn, tint: turn.mark.1)
+                        Footer(turn: turn, attributes: context.attributes)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, 6)
                 }
             } compactLeading: {
                 // Both sides as wide, as the system pads the narrower to the wider anyway; each holds to its outer edge.
@@ -63,6 +58,8 @@ struct TurnActivity: Widget {
             } minimal: {
                 Mark(turn: turn, size: 18)
             }
+            // The line round the island in the dark, in the turn's colour (HIG).
+            .keylineTint(turn.mark.1)
             .widgetURL(context.attributes.url)
         }
         // The small one too: the Apple Watch's Smart Stack, and CarPlay.
@@ -80,63 +77,140 @@ private struct LockScreen: View {
         let turn = Turn(context.state)
         Group {
             if family == .small {
-                HStack(alignment: .center, spacing: 8) {
-                    Mark(turn: turn, size: 26)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: turn.title(context.attributes)).font(.caption.weight(.semibold)).lineLimit(2)
-                        turn.words.font(.caption2).lineLimit(1)
+                // The watch's Smart Stack and CarPlay: where the turn is over its track, the thread under it.
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        turn.phaseTitle.font(.headline).foregroundStyle(turn.mark.1).lineLimit(1).contentTransition(.opacity)
+                        Spacer(minLength: 4)
+                        Elapsed(turn: turn).font(.caption2.weight(.semibold))
                     }
-                    Spacer(minLength: 4)
-                    if turn.timed, let since = turn.since {
-                        Text(timerInterval: since...Date.distantFuture, countsDown: false)
-                            .font(.caption.weight(.medium)).monospacedDigit()
-                            .multilineTextAlignment(.trailing).frame(maxWidth: 52, alignment: .trailing)
-                    }
+                    Track(turn: turn, tint: turn.mark.1)
+                    Text(verbatim: turn.title(context.attributes)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
             } else {
-                HStack(alignment: .center, spacing: 12) {
-                    Control(turn: turn, attributes: context.attributes, size: 46)
-                    // The thread, its host and where the turn is, down the side: over the timer, where the turn is took the
-                    // width the thread's name needed, and a stack of them showed a few letters of each.
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: turn.title(context.attributes)).font(.headline).lineLimit(2).truncationMode(.tail)
-                        Text(verbatim: turn.hostName(context.attributes)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                        turn.words.font(.caption.weight(.medium)).lineLimit(1).contentTransition(.opacity)
-                    }
-                    Spacer(minLength: 8)
-                    Clock(turn: turn, size: 30, words: false)
-                }
-                .padding()
+                Banner(turn: turn, attributes: context.attributes)
             }
         }
         .widgetURL(context.attributes.url)
     }
 }
 
-/// The start: Stop while the agent works, in a tinted circle as Clock's controls are; otherwise the mark.
-private struct Control: View {
+/// inaba's purple, its icon's, for a turn at work. The background stays the system's (HIG: light or dark with the
+/// appearance, and a person's own Lock Screen); the turn's colour is in its track and words, as HIG asks for.
+private enum Brand {
+    static let tint = Color(.displayP3, red: 0.5, green: 0.3, blue: 1)
+}
+
+/// The Lock Screen's: the host and how long the turn has gone on, where it is in large words over what the agent does,
+/// the turn's track, and the thread with Stop.
+private struct Banner: View {
     let turn: Turn
     let attributes: ThreadActivity
-    let size: CGFloat
-    /// Where the mark sits in Stop's box: centred on the Lock Screen, so the thread's title does not move when Stop goes.
-    var mark: Alignment = .center
 
     var body: some View {
-        if turn.running {
-            Button(intent: StopTurnIntent(hostID: attributes.hostID, threadID: attributes.threadID)) {
-                Label("Stop", systemImage: "stop.fill")
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: size * 0.4, weight: .semibold))
-                    .frame(width: size, height: size)
-                    .background(.red.opacity(0.25), in: .circle)
-                    .foregroundStyle(.red)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label { Text(verbatim: turn.hostName(attributes)) } icon: { Image(systemName: "hare.fill") }
+                    .font(.footnote.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 8)
+                Elapsed(turn: turn).font(.footnote.weight(.semibold))
             }
-            .buttonStyle(.plain)
-        } else {
-            Mark(turn: turn, size: size * 0.72).frame(width: size, height: size, alignment: mark)
+            .foregroundStyle(.secondary)
+            HStack(alignment: .center, spacing: 12) {
+                Headline(turn: turn, attributes: attributes)
+                Spacer(minLength: 8)
+                Track(turn: turn, tint: turn.mark.1).frame(width: 130)
+            }
+            Footer(turn: turn, attributes: attributes)
         }
+        .padding(16)
+    }
+}
+
+/// Where the turn is, in large words, over what the agent is doing.
+private struct Headline: View {
+    let turn: Turn
+    let attributes: ThreadActivity
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            turn.phaseTitle.font(.title3.weight(.bold)).foregroundStyle(turn.mark.1).lineLimit(1).contentTransition(.opacity)
+            turn.detail.font(.footnote).foregroundStyle(.secondary).lineLimit(1).contentTransition(.opacity)
+        }
+    }
+}
+
+/// The thread, and Stop while the agent works.
+private struct Footer: View {
+    let turn: Turn
+    let attributes: ThreadActivity
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(verbatim: turn.title(attributes)).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 8)
+            if turn.running {
+                Button(intent: StopTurnIntent(hostID: attributes.hostID, threadID: attributes.threadID)) {
+                    Label("Stop", systemImage: "stop.fill")
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(.red.opacity(0.2), in: .capsule)
+                        .foregroundStyle(.red)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+/// How long the turn has gone on, while it does; nothing once it ends.
+private struct Elapsed: View {
+    let turn: Turn
+
+    var body: some View {
+        if turn.timed, let since = turn.since {
+            Text(timerInterval: since...Date.distantFuture, countsDown: false)
+                .monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 70, alignment: .trailing)
+        }
+    }
+}
+
+/// The turn's way, from sent to its end: sent, the agent at work (or a question for the person, or waiting on its
+/// tasks), done or failed. The way fills as it goes, the second leg as its background agents finish; the stop it is
+/// at stands out. Each update moves it, as the system animates a Live Activity's changes.
+private struct Track: View {
+    let turn: Turn
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 4) {
+            stop("paperplane.fill", at: false)
+            leg(1)
+            stop(turn.middle, at: !turn.ended)
+            leg(turn.secondLeg)
+            stop(turn.end, at: turn.ended)
+        }
+        .animation(.smooth(duration: 1.2), value: turn.secondLeg)
+        .accessibilityElement()
+        .accessibilityLabel(turn.phaseTitle)
+    }
+
+    private func leg(_ filled: Double) -> some View {
+        Capsule().fill(tint.opacity(0.2))
+            .overlay(alignment: .leading) { Capsule().fill(tint).scaleEffect(x: filled, anchor: .leading) }
+            .frame(height: 4)
+    }
+
+    private func stop(_ symbol: String, at: Bool) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: at ? 11 : 9, weight: .bold))
+            .frame(width: at ? 24 : 18, height: at ? 24 : 18)
+            .background(tint.opacity(at ? 1 : 0.2), in: .circle)
+            .foregroundStyle(at ? AnyShapeStyle(.white) : AnyShapeStyle(tint))
+            .overlay { if at { Circle().stroke(tint.opacity(0.3), lineWidth: 4).padding(-4) } }
+            .contentTransition(.symbolEffect(.replace))
     }
 }
 
@@ -164,44 +238,6 @@ private struct Mark: View {
             glyph.font(.system(size: size * 0.7, weight: .semibold))
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
-        }
-    }
-}
-
-/// The end: where the turn is, small, over how long it has been at it, large; once it stops, its glyph large instead.
-private struct Clock: View {
-    let turn: Turn
-    let size: CGFloat
-    /// Where the turn is, over the timer; the Lock Screen says it under the thread instead.
-    var words = true
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            // Narrow, as what the agent is doing can be long: it wraps under the timer's width rather than taking the thread's.
-            if words {
-                turn.words.font(.caption.weight(.medium)).lineLimit(2).multilineTextAlignment(.trailing).contentTransition(.opacity)
-                    .frame(maxWidth: 160, alignment: .trailing)
-            }
-            if turn.timed {
-                Group {
-                    if let since = turn.since {
-                        Text(timerInterval: since...Date.distantFuture, countsDown: false)
-                    } else {
-                        // The host has not said when it began: no time, rather than one counted from the device's clock.
-                        Text(verbatim: "-:--").accessibilityHidden(true)
-                    }
-                }
-                .font(.system(size: size, weight: .light, design: .rounded))
-                .monospacedDigit()
-                .multilineTextAlignment(.trailing)
-                // Past an hour, 1:18:26 is wider than the room: smaller on one line, never broken over three.
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(maxWidth: 130, alignment: .trailing)
-            } else if turn.state != nil {
-                // The glyph has no line's leading over it, as the timer's digits do: room of its own under the words.
-                turn.symbol.font(.system(size: size * 0.8)).contentTransition(.symbolEffect(.replace)).padding(.top, 6)
-            }
         }
     }
 }
@@ -234,27 +270,44 @@ private struct Turn {
     /// When the phase began, as the host says: the timer counts from it. nil when it does not say, and -:-- shows.
     var since: Date? { state?.at.map(Date.init(timeIntervalSince1970:)) }
 
-    /// The threads list's words for it (ThreadStateText): while it is at work, how far its background agents are while
-    /// some run, else what the agent is doing or waits on, as the list's row says it; so "Needs you" always shows.
-    @ViewBuilder var words: some View {
-        let going = state?.phase == .working || state?.phase == .waiting
-        if let agents = state?.agents, going {
-            Text("Running background agents (\(agents.finished)/\(agents.total))").foregroundStyle(.secondary)
-        } else if let activity = state?.activity, going {
-            Text(verbatim: activity).foregroundStyle(.secondary)
-        } else {
-            phaseWords
+    /// Whether the turn has ended, done or failed.
+    var ended: Bool { state?.phase == .done || state?.phase == .failed }
+
+    /// The track's middle stop: the agent at work, a question for the person, or its tasks waited on.
+    var middle: String {
+        switch state?.phase {
+        case .needsYou: "questionmark"
+        case .waiting: "hourglass"
+        default: "sparkles"
         }
     }
 
-    @ViewBuilder private var phaseWords: some View {
+    /// The track's last stop: done, or failed.
+    var end: String { state?.phase == .failed ? "exclamationmark" : "checkmark" }
+
+    /// How far the second leg is: its background agents' share finished while some run, all of it once ended.
+    var secondLeg: Double {
+        if ended { return 1 }
+        if let agents = state?.agents { return Double(agents.finished) / Double(agents.total) }
+        return 0
+    }
+
+    /// Where the turn is, as the banner's large words.
+    var phaseTitle: Text {
         switch state?.phase {
-        case .needsYou: Text("Needs you").foregroundStyle(.blue).fontWeight(.medium)
-        case .waiting: Text("Waiting…").foregroundStyle(.secondary)
-        case .done: Text("Done").foregroundStyle(.secondary)
-        case .failed: Text("Failed").foregroundStyle(.red)
-        case .working, nil: Text("Working…").foregroundStyle(.secondary)
+        case .needsYou: Text("Needs you")
+        case .waiting: Text("Waiting…")
+        case .done: Text("Done")
+        case .failed: Text("Failed")
+        case .working, nil: Text("Working…")
         }
+    }
+
+    /// Under it: how far its background agents are, else what the agent is doing.
+    var detail: Text {
+        if let agents = state?.agents, !ended { return Text("Running background agents (\(agents.finished)/\(agents.total))") }
+        if let activity = state?.activity, !activity.isEmpty, !ended { return Text(verbatim: activity) }
+        return Text(verbatim: "")
     }
 
     /// The mark's symbol and colour for where the turn is.
@@ -264,7 +317,7 @@ private struct Turn {
         case .failed: ("exclamationmark.triangle.fill", .red)
         case .done: ("checkmark.circle.fill", .green)
         case .waiting: ("hourglass", .orange)
-        case .working, nil: ("sparkles", .purple)
+        case .working, nil: ("sparkles", Brand.tint)
         }
     }
 
