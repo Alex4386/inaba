@@ -112,7 +112,7 @@ import { ConfirmDialog } from "@/components/dialogs";
 import { Logo } from "@/components/logo";
 import { type AnswerLinks, AnswerLinksContext, Markdown } from "@/components/markdown";
 import { Badge } from "@/components/reui/badge";
-import { landed, newest, ProjectIcon, threadFailed, threadName, threadState, threadWorking } from "@/components/project-tree";
+import { landed, newest, ProjectIcon, threadFailed, threadName, threadWorking } from "@/components/project-tree";
 import { Button } from "@/components/ui/button";
 import { FormRequestView } from "@/components/form-request";
 import { Input } from "@/components/ui/input";
@@ -2578,6 +2578,8 @@ function Chat({
   const resumeTime =
     resumeAt &&
     resumeAt.toLocaleString(locale, resumeAt.toDateString() === new Date().toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  // Floating over the conversation's foot, so the conversation ends that much higher: its last line is never under it.
+  const pill = stateShown || !!resumeTime || compacting || (background.length > 0 && !!onBackground);
   const scroller = useRef<HTMLDivElement>(null);
 
   return (
@@ -2684,7 +2686,8 @@ function Chat({
             {[...sending, ...held].map((m) => (
               <SendingMessage key={m.key} text={m.text} attachments={m.attachments} sent={"sent" in m ? m.sent : undefined} />
             ))}
-            <div ref={bottom} />
+            {/* Where following the conversation scrolls to: below the status pill, when one floats over its foot. */}
+            <div ref={bottom} className={cn(pill && "h-8")} />
           </div>
         </WorkflowReader>
       </div>
@@ -2756,12 +2759,12 @@ function Chat({
             header to say it): what the turn is doing or that it failed, a compaction under way (not a line in the
             conversation, threadlog.Blocks), when it goes on by itself after a usage limit, and the background work, which
             opens the agents. */}
-        {(stateShown || resumeTime || compacting || (background.length > 0 && onBackground)) && (
+        {pill && (
           <div className="bg-background/90 absolute bottom-full left-4 z-10 flex max-w-[calc(100%-2rem)] min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur" role="status">
             {stateShown && (
               <span className={cn("flex h-6 min-w-0 items-center gap-1 px-2 text-xs", failed ? "text-destructive" : "text-muted-foreground")}>
                 {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <Spinner aria-hidden className="shrink-0" />}
-                <span className="truncate">{threadState(thread, t)}</span>
+                <span className="truncate">{t(failed ? "thread.failed" : asking ? "thread.asks" : "thread.working")}</span>
               </span>
             )}
             {resumeTime && (
