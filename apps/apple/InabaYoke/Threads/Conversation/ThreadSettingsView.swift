@@ -38,6 +38,7 @@ struct ThreadSettingsView: View {
                     Text(conversation.working ? "Wait for the turn to end, or stop it" : "The language its agent talks to you in. Changed between turns; the agent picks it up on the next one.")
                 }
                 AutoResumeSection(host: conversation.host, threadID: thread.id, disabled: watching)
+                AutoContinueSection(host: conversation.host, threadID: thread.id, disabled: watching)
                 Section("Session") {
                     LabeledContent("Agent") {
                         VStack(alignment: .trailing) {

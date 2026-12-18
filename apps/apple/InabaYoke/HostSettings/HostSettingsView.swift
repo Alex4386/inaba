@@ -78,6 +78,7 @@ struct HostSettingsView: View {
             }
             if host.online {
                 AutoResumeSection(host: host, disabled: !host.may(.hostSettings))
+                AutoContinueSection(host: host, disabled: !host.may(.hostSettings))
             }
             if host.online, host.may(.hostSettings), let cloneFolder {
                 Section {

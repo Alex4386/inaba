@@ -31,7 +31,7 @@ enum LiveActivities {
 
     #if DEBUG
     /// Settings' Debug section, in debug builds: a sample a state, to see each on the Lock Screen.
-    static let samples = ["Working", "Background agents", "Needs you", "Done", "Failed"]
+    static let samples = ["Working", "Background agents", "Needs you", "Done", "Failed", "Quota Exceeded", "Auto-continue"]
 
     /// The sample of that name, in place of one shown before.
     static func demo(_ name: String) {
@@ -43,6 +43,8 @@ enum LiveActivities {
         case "Needs you": TurnState(phase: .needsYou, at: now - 61, activity: "Allow running make deploy?", hostName: "tabhost")
         case "Done": TurnState(phase: .done, at: now - 300, hostName: "tabhost")
         case "Failed": TurnState(phase: .failed, at: now - 12, activity: "API Error: 529 overloaded", hostName: "tabhost")
+        case "Quota Exceeded": TurnState(phase: .failed, at: now - 12, hostName: "typhon", planned: .resume, until: now + 2 * 3600 + 17 * 60)
+        case "Auto-continue": TurnState(phase: .done, at: now - 30, activity: "Run the full test suite and fix what fails", hostName: "tabhost", planned: .continue, until: now + 9 * 60 + 42)
         default: TurnState(phase: .working, at: now - 23, activity: "python3 - <<'EOF' def r(p,a,b,n=1): s=open(p).read()", hostName: "alex4386-psm4")
         }
         let attributes = ThreadActivity(hostID: "demo", threadID: name, title: "사이드바 터미널 탭 열기와 아주 긴 스레드 제목이 잘리는지 보기", hostName: state.hostName ?? "", started: now)
@@ -168,6 +170,17 @@ enum LiveActivities {
         _ = try await inaba.host(hostID).threads.interrupt(request: .with { $0.threadID = threadID }).value()
     }
 
+    /// The Live Activity's buttons for what the host will do by itself, run here as stop is.
+    static func plan(hostID: String, threadID: String, action: PlanIntent.Action) async throws {
+        guard let inaba = Pusher.shared.signedIn else { return }
+        let threads = inaba.host(hostID).threads
+        switch action {
+        case .cancelResume: _ = try await threads.cancelResume(request: .with { $0.threadID = threadID }).value()
+        case .sendNow: _ = try await threads.sendContinueNow(request: .with { $0.threadID = threadID }).value()
+        case .cancelContinue: _ = try await threads.cancelContinue(request: .with { $0.threadID = threadID }).value()
+        }
+    }
+
     /// Signed out: the key is gone, so nothing pushed could be opened.
     static func endAll() {
         #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
@@ -214,6 +227,15 @@ extension Inaba_V1_Thread {
         case .working(let what): activity = what
         case .waiting(let first, _): activity = first
         default: activity = ""
+        }
+        // What the host will do by itself, the resume first, as the host's alerts tell it.
+        if hasResumeAt {
+            return TurnState(phase: phase, at: hasPhaseSince ? phaseSince.date.timeIntervalSince1970 : nil, title: title,
+                             planned: .resume, until: resumeAt.date.timeIntervalSince1970)
+        }
+        if hasContinueAt {
+            return TurnState(phase: phase, at: hasPhaseSince ? phaseSince.date.timeIntervalSince1970 : nil, activity: continueText, title: title,
+                             planned: .continue, until: continueAt.date.timeIntervalSince1970)
         }
         return TurnState(phase: phase, at: hasPhaseSince ? phaseSince.date.timeIntervalSince1970 : nil, agentsRunning: Int(backgroundAgents),
                          agentsTotal: Int(backgroundAgentsTotal), activity: activity, title: title)

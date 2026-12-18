@@ -1,6 +1,34 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%lld min": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld分"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld분"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld分钟"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld分鐘"
+          }
+        }
+      }
+    },
     "%lld turns": {
       "localizations": {
         "en": {
@@ -71,6 +99,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "自動允許使用桌面"
+          }
+        }
+      }
+    },
+    "Continue with Suggestion": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提案で自動的に続行"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제안으로 자동으로 계속"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按建议自动继续"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依建議自動繼續"
           }
         }
       }
@@ -183,6 +239,90 @@
           "stringUnit": {
             "state": "translated",
             "value": "在鍵盤下方顯示頁面"
+          }
+        }
+      }
+    },
+    "Sends “%@” in %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@後に“%1$@”を送信"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 후 “%1$@” 보냄"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@后发送“%1$@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@後傳送「%1$@」"
+          }
+        }
+      }
+    },
+    "Wait": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待ち時間"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기 시간"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待時間"
+          }
+        }
+      }
+    },
+    "When a turn ends offering suggestions, the thread sends the first one by itself after the wait, unless someone sends or calls it off first.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターンが提案を示して終わると、その前に誰かが送信するか取り消さない限り、待ち時間の後にスレッドが最初の提案を自動で送信します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "턴이 끝나면서 제안을 내놓으면, 그 전에 누가 보내거나 취소하지 않는 한 대기 시간이 지난 뒤 스레드가 첫 번째 제안을 직접 보냅니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "某一轮结束并给出建议时，除非有人先发送或取消，否则对话会在等待时间过后自动发送第一条建议。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "某一輪結束並提供建議時，除非有人先傳送或取消，否則對話會在等待時間過後自動傳送第一則建議。"
           }
         }
       }

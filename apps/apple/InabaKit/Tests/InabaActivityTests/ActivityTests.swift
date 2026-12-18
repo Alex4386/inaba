@@ -83,6 +83,18 @@ final class ActivityTests: XCTestCase {
         #endif
     }
 
+    // What the host will do by itself comes with the state, and a turn over with one planned does not end its
+    // activity.
+    func testTheTurnSaysWhatIsPlanned() throws {
+        let planned = try JSONDecoder().decode(TurnState.self, from: Data(#"{"phase":"done","at":1765000000,"activity":"Run the tests","planned":"continue","until":1765000600,"sent":1}"#.utf8))
+        XCTAssertEqual(planned, TurnState(phase: .done, at: 1_765_000_000, activity: "Run the tests", planned: .continue, until: 1_765_000_600))
+        XCTAssertFalse(planned.ended)
+        XCTAssertTrue(try JSONDecoder().decode(TurnState.self, from: Data(#"{"phase":"failed","at":1}"#.utf8)).ended)
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        XCTAssertEqual(ThreadActivity.ContentState(planned).turn { nil }, planned)
+        #endif
+    }
+
     // The watch's notification extension opens what the server sealed with CryptoKit, as the widget does: the
     // vector InabaPushTests opens with libinaba (internal/pushseal's TestTheAppOpensWhatGoSeals keeps it).
     func testTheWatchOpensTheNotificationTheServerSealed() throws {
@@ -115,5 +127,12 @@ final class ActivityTests: XCTestCase {
         let body = PushRelay.request(token: Data([1]), sandbox: false, serverKey: "k", app: "watch")
         let got = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(got["app"] as? String, "watch")
+    }
+
+    func testAPlanOfAKindNotKnownReadsAsNone() throws {
+        let json = #"{"phase":"done","at":1,"planned":"later","until":2}"#
+        let state = try JSONDecoder().decode(TurnState.self, from: Data(json.utf8))
+        XCTAssertNil(state.planned)
+        XCTAssertTrue(state.ended)
     }
 }

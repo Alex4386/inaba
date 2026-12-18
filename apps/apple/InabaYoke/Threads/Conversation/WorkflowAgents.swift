@@ -358,8 +358,35 @@ struct BackgroundTasksChip: View {
         let kinds = tasks.map { $0.kind == .unspecified ? .command : $0.kind }
         let compacting = conversation.log.items.contains { if case .compaction(let c) = $0 { c.status == "in_progress" } else { false } }
         let resume = conversation.thread.hasResumeAt ? conversation.thread.resumeAt.date : nil
-        if compacting || !kinds.isEmpty || resume != nil {
+        let next = conversation.thread.hasContinueAt ? conversation.thread.continueAt.date : nil
+        if compacting || !kinds.isEmpty || resume != nil || next != nil {
             HStack(spacing: 12) {
+                if let next {
+                    HStack(spacing: 6) {
+                        // The suggestion the thread sends by itself, and how long until it does.
+                        Label {
+                            Text("Sends “\(conversation.thread.continueText)” in \(Text(timerInterval: Date.now...max(next, .now), countsDown: true))")
+                                .lineLimit(1)
+                        } icon: {
+                            Image(systemName: "arrow.uturn.forward.circle")
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        // Sending or calling it off is the driver's, as the host holds it to the seat.
+                        if !watching {
+                            Button("Send Now") {
+                                Task { await conversation.run { var r = Inaba_V1_SendContinueNowRequest(); r.threadID = conversation.id; _ = try await conversation.service.sendContinueNow(request: r).value() } }
+                            }
+                            .glassButton()
+                            .controlSize(.small)
+                            Button("Cancel") {
+                                Task { await conversation.run { var r = Inaba_V1_CancelContinueRequest(); r.threadID = conversation.id; _ = try await conversation.service.cancelContinue(request: r).value() } }
+                            }
+                            .glassButton()
+                            .controlSize(.small)
+                        }
+                    }
+                }
                 if let resume {
                     HStack(spacing: 6) {
                         // Today's time, or a day's.

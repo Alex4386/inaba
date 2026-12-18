@@ -24,9 +24,16 @@ public struct TurnState: Codable, Equatable, Sendable {
     /// older server, and the activity's own (ThreadActivity's) then.
     public var title: String?
     public var hostName: String?
+    /// What the host will do by itself once the turn is over, and when, in seconds since 1970: go on once the agent's
+    /// usage limit resets (Thread's resume_at), or send its suggestion, which activity then holds (continue_at). nil
+    /// when nothing is, and from an older server.
+    public enum Planned: String, Codable, Sendable { case resume, `continue` }
+    public var planned: Planned?
+    public var until: Double?
 
-    public init(phase: Phase, at: Double?, agentsRunning: Int = 0, agentsTotal: Int = 0, activity: String = "", title: String = "", hostName: String? = nil) {
-        (self.phase, self.at, self.hostName) = (phase, at, hostName)
+    public init(phase: Phase, at: Double?, agentsRunning: Int = 0, agentsTotal: Int = 0, activity: String = "", title: String = "", hostName: String? = nil,
+                planned: Planned? = nil, until: Double? = nil) {
+        (self.phase, self.at, self.hostName, self.planned, self.until) = (phase, at, hostName, planned, until)
         (self.agentsRunning, self.agentsTotal) = agentsRunning > 0 ? (agentsRunning, agentsTotal) : (nil, nil)
         (self.activity, self.title) = (Self.short(activity), Self.short(title))
     }
@@ -40,8 +47,8 @@ public struct TurnState: Codable, Equatable, Sendable {
     /// How many characters of what the agent is doing, or of the title, are kept.
     static let maxActivity = 100
 
-    /// done and failed end the activity; the rest keep it.
-    public var ended: Bool { phase == .done || phase == .failed }
+    /// done and failed end the activity, but for one the host goes on with by itself; the rest keep it.
+    public var ended: Bool { (phase == .done || phase == .failed) && planned == nil }
 
     /// How far its background agents are, while some run: finished of all.
     public var agents: (finished: Int, total: Int)? {
@@ -330,6 +337,13 @@ public enum PushKey {
     }
 }
 
+extension KeyedDecodingContainer {
+    /// A plan of a kind this app does not know reads as none, so a newer server's state still opens (TurnState's synthesized decoding picks this).
+    public func decodeIfPresent(_ type: TurnState.Planned.Type, forKey key: Key) throws -> TurnState.Planned? {
+        try decodeIfPresent(String.self, forKey: key).flatMap(TurnState.Planned.init(rawValue:))
+    }
+}
+
 extension Data {
     public init?(base64URL s: String) {
         var b = s.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
@@ -369,10 +383,12 @@ public struct ThreadActivity: ActivityAttributes {
         public var activity: String?
         public var title: String?
         public var hostName: String?
+        public var planned: String?
+        public var until: Double?
 
         public init(_ state: TurnState) {
             (phase, at, agentsRunning, agentsTotal, activity) = (state.phase.rawValue, state.at, state.agentsRunning, state.agentsTotal, state.activity)
-            (title, hostName) = (state.title, state.hostName)
+            (title, hostName, planned, until) = (state.title, state.hostName, state.planned?.rawValue, state.until)
         }
 
         /// The state in plain, opened with the device's keys when sealed; nil when it cannot be.
@@ -380,7 +396,7 @@ public struct ThreadActivity: ActivityAttributes {
             if let sealed { return try? Sealed.open(TurnState.self, base64URL: sealed, with: keys()) }
             guard let phase = phase.flatMap(TurnState.Phase.init(rawValue:)) else { return nil }
             return TurnState(phase: phase, at: at, agentsRunning: agentsRunning ?? 0, agentsTotal: agentsTotal ?? 0, activity: activity ?? "",
-                             title: title ?? "", hostName: hostName)
+                             title: title ?? "", hostName: hostName, planned: planned.flatMap(TurnState.Planned.init(rawValue:)), until: until)
         }
     }
 
@@ -412,6 +428,33 @@ public struct StopTurnIntent: LiveActivityIntent {
 
     @MainActor public func perform() async throws -> some IntentResult {
         try await Self.stop?(hostID, threadID)
+        return .result()
+    }
+}
+
+/// The Live Activity's buttons for what the host will do by itself (TurnState.planned): call off the resume after a
+/// usage limit, or send the planned suggestion now, or call it off. Run in yoke's process, as StopTurnIntent is.
+public struct PlanIntent: LiveActivityIntent {
+    public enum Action: String, Sendable { case cancelResume, sendNow, cancelContinue }
+    public static let title: LocalizedStringResource = "Planned Message"
+    public static let isDiscoverable = false
+
+    @Parameter(title: "Host") public var hostID: String
+    @Parameter(title: "Thread") public var threadID: String
+    @Parameter(title: "Action") public var action: String
+
+    public init() {}
+    public init(hostID: String, threadID: String, action: Action) {
+        self.hostID = hostID
+        self.threadID = threadID
+        self.action = action.rawValue
+    }
+
+    /// Set by yoke at launch; the widget's process never runs the intent.
+    @MainActor public static var act: ((_ hostID: String, _ threadID: String, _ action: Action) async throws -> Void)?
+
+    @MainActor public func perform() async throws -> some IntentResult {
+        if let a = Action(rawValue: action) { try await Self.act?(hostID, threadID, a) }
         return .result()
     }
 }

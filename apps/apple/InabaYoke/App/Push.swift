@@ -324,6 +324,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().setNotificationCategories([Pusher.threadCategory])
         #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
         StopTurnIntent.stop = LiveActivities.stop
+        PlanIntent.act = LiveActivities.plan
         #endif
         return true
     }

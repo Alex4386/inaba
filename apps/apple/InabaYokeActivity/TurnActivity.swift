@@ -34,7 +34,12 @@ struct TurnActivity: Widget {
             } compactTrailing: {
                 Group {
                     // The left side already shows the state's glyph: past the timer, the right one says it in words.
-                    if turn.timed, let since = turn.since {
+                    if let until = turn.until {
+                        Text(timerInterval: Date.now...max(until, .now), countsDown: true)
+                            .monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.6)
+                            .foregroundStyle(turn.mark.1)
+                            .frame(width: Self.compact, alignment: .trailing)
+                    } else if turn.timed, let since = turn.since {
                         // Past ten minutes, and more past an hour, it is wider than the side: smaller, rather than cut short.
                         Text(timerInterval: since...Date.distantFuture, countsDown: false)
                             .monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.6)
@@ -134,14 +139,32 @@ private struct Banner: View {
                 Spacer(minLength: 8)
                 if turn.running {
                     Button(intent: StopTurnIntent(hostID: attributes.hostID, threadID: attributes.threadID)) {
-                        Image(systemName: "stop.fill")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.red)
-                            .frame(width: 40, height: 40)
-                            .background(.red.opacity(0.18), in: .circle)
+                        Round(symbol: "stop.fill", tint: .red)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Stop"))
+                }
+                // What the host will do by itself: sent now, or called off.
+                switch turn.planned {
+                case .continue:
+                    Button(intent: PlanIntent(hostID: attributes.hostID, threadID: attributes.threadID, action: .sendNow)) {
+                        Round(symbol: "arrow.up", tint: tint)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Send Now"))
+                    Button(intent: PlanIntent(hostID: attributes.hostID, threadID: attributes.threadID, action: .cancelContinue)) {
+                        Round(symbol: "xmark", tint: .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Cancel"))
+                case .resume:
+                    Button(intent: PlanIntent(hostID: attributes.hostID, threadID: attributes.threadID, action: .cancelResume)) {
+                        Round(symbol: "xmark", tint: .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Cancel"))
+                case nil:
+                    EmptyView()
                 }
             }
             // What it does now, in a line: its background agents, or the agent's own step.
@@ -158,12 +181,30 @@ private struct Banner: View {
     }
 }
 
-/// How long the turn has gone on, while it does; nothing once it ends.
+/// A button of the banner's, a symbol in a circle of its colour, as wide as the mark across from it.
+private struct Round<S: ShapeStyle>: View {
+    let symbol: String
+    let tint: S
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 14, weight: .bold))
+            .foregroundStyle(tint)
+            .frame(width: 40, height: 40)
+            .background(tint.opacity(0.18), in: .circle)
+    }
+}
+
+/// How long the turn has gone on, while it does, or how long until the host goes on with it by itself; nothing else
+/// once it ends.
 private struct Elapsed: View {
     let turn: Turn
 
     var body: some View {
-        if turn.timed, let since = turn.since {
+        if let until = turn.until {
+            Text(timerInterval: Date.now...max(until, .now), countsDown: true)
+                .monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 70, alignment: .trailing)
+        } else if turn.timed, let since = turn.since {
             Text(timerInterval: since...Date.distantFuture, countsDown: false)
                 .monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 70, alignment: .trailing)
         }
@@ -278,6 +319,15 @@ private struct Turn {
     /// Whether the turn has ended, done or failed.
     var ended: Bool { state?.phase == .done || state?.phase == .failed }
 
+    /// What the host will do by itself once the turn is over, while it is still to come.
+    var planned: TurnState.Planned? { until == nil ? nil : state?.planned }
+
+    /// When it will, if it still is to come.
+    var until: Date? {
+        guard state?.planned != nil, let until = state?.until.map(Date.init(timeIntervalSince1970:)), until > .now else { return nil }
+        return until
+    }
+
     /// The track's middle stop: the agent at work, a question for the person, or its tasks waited on.
     var middle: String {
         switch state?.phase {
@@ -299,7 +349,12 @@ private struct Turn {
 
     /// Where the turn is, as the banner's large words.
     var phaseTitle: Text {
-        switch state?.phase {
+        switch planned {
+        case .resume: return Text("Quota Exceeded")
+        case .continue: return Text("Continuing…")
+        case nil: break
+        }
+        return switch state?.phase {
         case .needsYou: Text("Needs you")
         case .waiting: Text("Waiting…")
         case .done: Text("Done")
@@ -311,14 +366,17 @@ private struct Turn {
     /// Under it: how far its background agents are, else what the agent is doing.
     /// The symbol for what it does now: its background agents, the question it asks, or the agent's own step.
     var detailSymbol: String {
+        if planned == .continue { return "text.bubble" }
         if state?.agents != nil { return "square.stack.3d.up" }
         return state?.phase == .needsYou ? "questionmark.circle" : "apple.terminal"
     }
 
     /// Whether there is anything to say of what it does now.
-    var hasDetail: Bool { !ended && (state?.agents != nil || !(state?.activity ?? "").isEmpty) }
+    var hasDetail: Bool { planned == .continue ? !(state?.activity ?? "").isEmpty : !ended && (state?.agents != nil || !(state?.activity ?? "").isEmpty) }
 
     var detail: Text {
+        // The suggestion the host will send.
+        if planned == .continue, let activity = state?.activity { return Text(verbatim: activity) }
         if let agents = state?.agents, !ended { return Text("Running background agents (\(agents.finished)/\(agents.total))") }
         if let activity = state?.activity, !activity.isEmpty, !ended { return Text(verbatim: activity) }
         return Text(verbatim: "")
@@ -326,7 +384,12 @@ private struct Turn {
 
     /// The mark's symbol and colour for where the turn is.
     var mark: (String, Color) {
-        switch state?.phase {
+        switch planned {
+        case .resume: return ("gauge.with.dots.needle.100percent", .orange)
+        case .continue: return ("arrow.uturn.forward.circle.fill", Brand.tint)
+        case nil: break
+        }
+        return switch state?.phase {
         case .needsYou: ("questionmark.bubble.fill", .blue)
         case .failed: ("exclamationmark.circle.fill", .red)
         case .done: ("checkmark.circle.fill", .green)
