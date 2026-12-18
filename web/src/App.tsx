@@ -391,7 +391,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   const hostId = onThread?.host ?? onTab?.host ?? onProject?.host ?? automationsAt?.host ?? projectsAt?.host ?? onTerminal?.host ?? onProjectThreads?.host ?? onHost?.host ?? (hostList?.some((h) => h.id === remembered) ? remembered! : undefined);
   const threadId = onThread?.thread ?? onTab?.thread;
   // A thread the sidebar opens in a new tab of the thread shown (Thread.tsx's openTab).
-  const [tabAsk, setTabAsk] = useState<{ id: string; n: number }>();
+  const [tabAsk, setTabAsk] = useState<{ id: string; n: number; alone?: boolean }>();
   const automating = onAutomations;
   const administering = onAdmin ? ((adminAt?.section || "overview") as AdminSection) : undefined;
   const [addingHost, setAddingHost] = useState(false);
@@ -535,7 +535,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   // A thread already open as a tab of the thread shown is brought to the front there, not opened over it.
   const focusTab = useRef<(id: string) => boolean>(undefined);
   // A host terminal as a thread is opened: a tab beside, or under Only This Thread's Tabs its page in place of the thread.
-  const openTerminal = (id: string) => focusTab.current?.(HOST_TERMINAL_TAB + id) || (threadId && !ownTabsOnly() ? setTabAsk((a) => ({ id: HOST_TERMINAL_TAB + id, n: (a?.n ?? 0) + 1 })) : navigate(paths.terminal(shownHost, id)));
+  // A tab of the dock either way; with Only This Thread's Tabs on, the dock shows it alone.
+  const openTerminal = (id: string) => focusTab.current?.(HOST_TERMINAL_TAB + id) || (threadId ? setTabAsk((a) => ({ id: HOST_TERMINAL_TAB + id, n: (a?.n ?? 0) + 1, alone: ownTabsOnly() })) : navigate(paths.terminal(shownHost, id)));
   const openThread = (id: string) => focusTab.current?.(id) || (pickThread(id), navigate(paths.thread(shownHost, id)));
   const threadSettings = (id: string) => navigate(`${paths.thread(shownHost, id)}?settings`);
   const projectSettings = host && mayManage(host) ? (p: Project) => setHostSettings({ host, section: "projects", project: p.id }) : undefined;

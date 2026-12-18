@@ -188,7 +188,7 @@ export function ThreadView({
   onlyTab?: TabId;
   /** A thread the sidebar opens in a new tab while this one shows, a host terminal as hostterm-{id} or a project's new
    * thread as newthread-{project id}, asked anew each time n changes. */
-  openTab?: { id: string; n: number };
+  openTab?: { id: string; n: number; /** Every other tab hidden, the view moving to it. */ alone?: boolean };
   /** Set to bring a thread, or a host terminal (its tab id), already open as a tab here to the front, false when it is not: the sidebar asks it first. */
   focusTab?: { current?: (id: string) => boolean };
   /** Shows a host terminal on its own page, for a sidebar's ask this browser may not lay out. */
@@ -389,8 +389,10 @@ export function ThreadView({
   useEffect(() => {
     if (!openTab || openTab.n === askedTab.current) return;
     askedTab.current = openTab.n;
-    if (now$.current.driving) openThreadTab(openTab.id);
-    else if (isHostTerminalTab(openTab.id)) onTerminal?.(openTab.id.slice(HOST_TERMINAL_TAB.length));
+    if (now$.current.driving) {
+      openThreadTab(openTab.id);
+      if (openTab.alone) hideTabs((dock.current?.panels ?? []).map((p) => p.id).filter((x) => x !== openTab.id));
+    } else if (isHostTerminalTab(openTab.id)) onTerminal?.(openTab.id.slice(HOST_TERMINAL_TAB.length));
     else if (isNewThreadTab(openTab.id)) onNewThread?.(openTab.id.slice(NEW_THREAD_TAB.length));
     else if (isPageTab(openTab.id)) onPage?.(openTab.id);
     else onOpen(openTab.id);
