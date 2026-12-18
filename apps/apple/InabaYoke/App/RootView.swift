@@ -375,6 +375,10 @@ struct RootView: View {
                     Label("Recent", systemImage: "clock").tag(RootTab.recent)
                     Label("Projects", systemImage: "folder").tag(RootTab.projects)
                     Label("Search", systemImage: "magnifyingglass").tag(RootTab.search)
+                    #if !targetEnvironment(macCatalyst)
+                    // The Mac has Settings… (⌘,) in its app menu; the iPad's menu bar is not always there to hold it.
+                    Button { settings = true } label: { SidebarLabel("Settings", systemImage: "gearshape") }
+                    #endif
                 }
                 if let shown {
                     ForEach(projects, id: \.id) { p in
@@ -392,10 +396,6 @@ struct RootView: View {
                         Section("Other Threads") { ForEach(others, id: \.id) { threadRow($0, shown) } }
                     }
                 }
-                #if !targetEnvironment(macCatalyst)
-                // The Mac has Settings… (⌘,) in its app menu; the iPad's menu bar is not always there to hold it.
-                Section { Button { settings = true } label: { SidebarLabel("Settings", systemImage: "gearshape") } }
-                #endif
             }
             .listStyle(.sidebar)
         } detail: {
