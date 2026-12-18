@@ -4,7 +4,9 @@ import type { HostLink } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { type Device, DeviceControl, DeviceHubStatus, type DeviceSession, type DeviceState } from "@/gen/inaba/v1/devices_pb";
+import { ThreadSchema } from "@/gen/inaba/v1/host_pb";
 import { usePageShown } from "@/hooks/use-in-sight";
+import { cached } from "@/lib/host-cache";
 import { showError } from "@/lib/errors";
 import { type MessageKey, useI18n } from "@/lib/i18n";
 import { createStream, type DeviceStream, type Platform, type ScreenSize, type StreamStatus, touchPoint } from "./stream";
@@ -84,6 +86,15 @@ export function DevicesPanel({
   // Who has it, as the desktop's control: an agent using it, or a person who took it from one.
   const control = state?.holders.find((h) => h.deviceId === shownId)?.control ?? DeviceControl.UNSPECIFIED;
   const setControl = (c: DeviceControl) => link.devices.setDeviceControl({ deviceId: shownId, threadId, control: c }).then(setState, showError);
+  // Another thread's hold on a device: its agent using it, or the device open in it. The thread's title as last listed.
+  const titleOf = (id: string) => cached(link.hostId, "threads", ThreadSchema)?.find((x) => x.id === id)?.title || t("devices.anotherThread");
+  const otherAgent = (id: string) => {
+    const h = state?.holders.find((x) => x.deviceId === id);
+    return h?.control === DeviceControl.AGENT && h.agentThreadId && h.agentThreadId !== threadId ? h.agentThreadId : undefined;
+  };
+  const otherOpen = (id: string) => state?.sessions.find((s) => s.deviceId === id && s.threadId && s.threadId !== threadId)?.threadId;
+  // Opened here from another thread's agent, it is taken from it too.
+  const takeOver = (d: Device) => act(() => link.devices.openDevice({ deviceId: d.id, threadId }).then(() => link.devices.setDeviceControl({ deviceId: d.id, threadId, control: DeviceControl.USER })).then((st) => (setState(st), onBind(d.id))));
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -98,6 +109,7 @@ export function DevicesPanel({
           device={shown}
           agent={agent}
           control={control}
+          heldBy={shownId && otherAgent(shownId) ? titleOf(otherAgent(shownId)!) : undefined}
           onControl={(c) => void setControl(c)}
           driving={driving}
           busy={busy}
@@ -123,10 +135,25 @@ export function DevicesPanel({
                     <span className="text-muted-foreground truncate text-xs">
                       {[d.version, t(d.physical ? "devices.physical" : d.booted ? "devices.running" : "devices.off")].filter(Boolean).join(" · ")}
                     </span>
+                    {(otherAgent(d.id) || otherOpen(d.id)) && (
+                      <span className="text-warning flex min-w-0 items-center gap-1 text-xs">
+                        <BotIcon className="size-3 shrink-0" />
+                        <span className="truncate">
+                          {otherAgent(d.id) ? t("devices.agentOf", { title: titleOf(otherAgent(d.id)!) }) : t("devices.openIn", { title: titleOf(otherOpen(d.id)!) })}
+                        </span>
+                      </span>
+                    )}
                   </div>
-                  <Button size="sm" variant="outline" disabled={!driving || busy} onClick={() => void open(d)}>
-                    {t("devices.open")}
-                  </Button>
+                  {otherAgent(d.id) ? (
+                    <Button size="sm" disabled={!driving || busy} onClick={() => void takeOver(d)}>
+                      <HandIcon data-icon="inline-start" />
+                      {t("devices.takeOver")}
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" disabled={!driving || busy} onClick={() => void open(d)}>
+                      {t("devices.open")}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -199,6 +226,7 @@ function DeviceScreen({
   device,
   agent,
   control,
+  heldBy,
   onControl,
   driving,
   busy,
@@ -209,6 +237,8 @@ function DeviceScreen({
   device: Device;
   agent?: DeviceSession;
   control: DeviceControl;
+  /** The other thread whose agent has the device, by title; undefined when it is this thread's or no agent's. */
+  heldBy?: string;
   onControl: (control: DeviceControl) => void;
   driving: boolean;
   busy: boolean;
@@ -297,7 +327,7 @@ function DeviceScreen({
         {agentHas && (
           <span className="text-muted-foreground flex shrink-0 items-center gap-1 px-1 text-xs">
             <BotIcon className="size-3.5" />
-            {t("devices.agentUsing")}
+            {heldBy ? t("devices.agentOf", { title: heldBy }) : t("devices.agentUsing")}
           </span>
         )}
         {(agentHas || mine) && (
