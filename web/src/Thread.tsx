@@ -1544,7 +1544,6 @@ function TabMenuItems({ tab, group, out, hidden = false, list, after }: { tab: T
           </DropdownMenuSubContent>
         </DropdownMenuSub>
       )}
-      {!hidden && <DropdownMenuSeparator />}
       <DropdownMenuItem variant="destructive" onClick={() => dock.close([tab])}>
         <XIcon />
         {t("palette.close")}
