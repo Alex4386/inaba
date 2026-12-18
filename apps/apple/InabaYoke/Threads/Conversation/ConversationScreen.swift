@@ -51,6 +51,27 @@ extension View {
     }
 }
 
+/// Where a thread screen's inspector column goes: on the NavigationStack that holds the screen, not inside it, where
+/// the column hung under the stack's bar and its title ("Info") and bottom toolbar (the browser's) took the screen's.
+@Observable final class InspectorSlot {
+    var shown = false
+    var view = AnyView(EmptyView())
+}
+
+extension View {
+    /// Gives the thread screen in this NavigationStack its inspector column here, outside the stack.
+    func threadInspector() -> some View { modifier(InspectorHost()) }
+}
+
+private struct InspectorHost: ViewModifier {
+    @State private var slot = InspectorSlot()
+    func body(content: Content) -> some View {
+        content
+            .inspector(isPresented: Binding(get: { slot.shown }, set: { slot.shown = $0 })) { slot.view }
+            .environment(slot)
+    }
+}
+
 /// The open thread's screen: its header, the conversation and the composer, and what opens from them.
 struct ConversationScreen: View {
     @Bindable var conversation: Conversation
@@ -63,6 +84,7 @@ struct ConversationScreen: View {
     @Environment(Session.self) private var session
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.openWindow) private var openWindow
+    @Environment(InspectorSlot.self) private var slot: InspectorSlot?
     @State private var panel: Panel?
     @State private var renaming: Inaba_V1_Thread?
     @State private var ending: Inaba_V1_Thread?
@@ -120,8 +142,9 @@ struct ConversationScreen: View {
             // Shown too by the system's View › Show Inspector (⌥⌘I), which opens the thread's info.
             // Empty on iPhone: there the inspector, never shown, still builds its content into the screen, and a second
             // panel with its own search (Files) took the screen's search, leaving Find drawn under the bar once it closed.
-            .inspector(isPresented: Binding(get: { panel != nil && sizeClass != .compact }, set: { panel = $0 ? panel ?? .info : nil })) {
-                if sizeClass != .compact { panelStack.inspectorColumnWidth(min: 320, ideal: 440, max: 960) }
+            // Here only where no stack outside holds it (hosted): a side chat's opens in its parent's anyway.
+            .inspector(isPresented: Binding(get: { !hosted && panel != nil && sizeClass != .compact }, set: { panel = $0 ? panel ?? .info : nil })) {
+                if sizeClass != .compact, !hosted { panelStack.inspectorColumnWidth(min: 320, ideal: 440, max: 960) }
             }
             .sheet(isPresented: Binding(get: { panel != nil && sizeClass == .compact }, set: { if !$0 { panel = nil } })) {
                 panelStack
@@ -194,6 +217,14 @@ struct ConversationScreen: View {
             .onChange(of: panel, initial: true) { _, panel in
                 if case .side? = panel { conversation.covered = true } else { conversation.covered = false }
             }
+            .onChange(of: InspectorState(panel: panel, wide: sizeClass != .compact, watching: watching), initial: true) { _, now in
+                guard hosted, let slot else { return }
+                slot.view = AnyView(hostedPanel)
+                slot.shown = now.panel != nil && now.wide
+            }
+            // Closed by the system (dragged shut, the window narrowed): no panel.
+            .onChange(of: slot?.shown) { _, shown in if hosted, shown == false { panel = nil } }
+            .onDisappear { if hosted { slot?.shown = false } }
             .task(id: parent == nil ? "" : conversation.id) { if parent != nil { await holdSideSeat() } }
             .task(id: conversation.busy || !conversation.steady.backgroundTasks.isEmpty) { await conversation.followAgentGroups(working: conversation.busy || !conversation.steady.backgroundTasks.isEmpty) }
             .onChange(of: finding) { _, now in if !now { conversation.findQuery = "" } }
@@ -416,6 +447,24 @@ struct ConversationScreen: View {
         case .done: String(localized: "Done")
         case .notStarted: String(localized: "Not started")
         }
+    }
+
+    /// The stack outside gives this screen its inspector (threadInspector), not a side chat, whose panels go to its parent.
+    private var hosted: Bool { slot != nil && parent == nil }
+
+    /// What the hosted inspector shows: the panel, with what it read from this screen's environment, as it is drawn
+    /// outside it.
+    private var hostedPanel: some View {
+        panelStack.inspectorColumnWidth(min: 320, ideal: 440, max: 960)
+            .environment(\.openPanel, OpenPanel { panel = $0 })
+            .environment(\.watching, watching)
+            .environment(session)
+    }
+
+    private struct InspectorState: Equatable {
+        let panel: Panel?
+        let wide: Bool
+        let watching: Bool
     }
 
     private var panelStack: some View {

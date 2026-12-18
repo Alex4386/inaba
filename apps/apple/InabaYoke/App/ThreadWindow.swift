@@ -35,6 +35,7 @@ struct ThreadWindow: View {
                 ProgressView()
             }
         }
+        .threadInspector()
         // Another thread a link in it opens, in a window of its own too; its host removed closes this one.
         .environment(\.openThread) { h, t in openWindow(id: "thread", value: ThreadLink(host: h, thread: t)) }
         .environment(\.hostRemoved) { id in if id == link.host { dismissWindow() } }

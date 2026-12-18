@@ -471,7 +471,7 @@ struct RootView: View {
         let actions = ThreadActions(workspace: workspace, thread: t, shown: t.id == threadID, onOpen: { threadID = $0 },
                                     onNewThread: { open(host: workspace.hostID, thread: nil, project: $0) })
         return Tab(value: RootTab.thread(t.id)) {
-            NavigationStack { if threadID == t.id { detail } }
+            NavigationStack { if threadID == t.id { detail } }.threadInspector()
         } label: {
             Label { ThreadTitle(thread: t) } icon: { Image(systemName: ThreadGlyph.symbol(t)) }
         }
