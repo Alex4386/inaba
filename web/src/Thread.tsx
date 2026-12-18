@@ -936,8 +936,13 @@ export function ThreadView({
             const title = `${t("thread.new")} · ${p.name}`;
             setTitleOf((n) => (n[tab] === title ? n : { ...n, [tab]: title }));
           }}
-          // The thread started takes this tab's place.
+          // The thread started is opened as a thread picked is: in place of the one viewed under Only This Thread's
+          // Tabs, else taking this tab's place.
           onCreated={(id) => {
+            if (ownTabsOnly()) {
+              closeTab(tab);
+              return onOpen(id);
+            }
             const group = dock.current?.getPanel(tab)?.group.id;
             openThreadTab(id, group);
             closeTab(tab);

@@ -46,7 +46,7 @@ import { poll } from "@/lib/poll";
 import { disablePush, syncPush, withdrawNotifications } from "@/lib/push";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { type Locale, localeNames, useI18n } from "@/lib/i18n";
-import { pickThread, themeOptions } from "@/lib/settings";
+import { ownTabsOnly, pickThread, themeOptions } from "@/lib/settings";
 import { minPassword } from "@/lib/utils";
 import { useTheme } from "next-themes";
 import { Picker } from "@/components/picker";
@@ -586,7 +586,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
           link={link}
           projectId={page.slice("project.".length)}
           onProjects={() => openPage(`${PAGE_TAB}projects`)}
-          onOpen={openThread}
+          // A thread picked here is opened as from the sidebar under Only This Thread's Tabs, else in a tab beside.
+          onOpen={(id) => (ownTabsOnly() ? openThread(id) : setTabAsk((a) => ({ id, n: (a?.n ?? 0) + 1 })))}
           onNewThread={openProject}
           onProjectSettings={projectSettings}
           onThreadSettings={threadSettings}
