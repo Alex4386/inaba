@@ -27,6 +27,7 @@ import {
   ChevronRightIcon,
   SquarePenIcon,
   LayoutListIcon,
+  PanelsTopLeftIcon,
   EllipsisVerticalIcon,
   EyeOffIcon,
   CircleAlertIcon,
@@ -1155,6 +1156,7 @@ export function ThreadView({
     available: driving ? available : [],
     open: openSurface,
     close: closeTabs,
+    hide: hideTabs,
     drop: dropTabs,
     // Not on a phone, which opens a tab for a window anyway.
     popOut: isMobile ? undefined : popOut,
@@ -1456,6 +1458,8 @@ type DockCtx = {
   /** Opens a surface in a group, by its id. */
   open: (group: string, surface: Surface) => void;
   close: (tabs: TabId[]) => void;
+  /** Takes tabs out of the view, what they show kept. */
+  hide: (tabs: TabId[]) => void;
   /** Takes tabs out in bulk: the viewed thread's closed, other threads' hidden, never ending another thread's terminal or page. */
   drop: (tabs: TabId[]) => void;
   popOut?: (tab: TabId) => void;
@@ -1932,6 +1936,33 @@ function DockMore({ group, activePanel }: IDockviewHeaderActionsProps) {
               )}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          {/* This group's own: emptied, it goes. Closing ends the viewed thread's tabs and only hides other threads' (drop). */}
+          {!dock.locked && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <PanelsTopLeftIcon />
+                {t("tabs.paneActions")}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-auto whitespace-nowrap">
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <XIcon />
+                    {t("tabs.closePane")}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-auto whitespace-nowrap">
+                    <DropdownMenuItem onClick={() => dock.hide(group.panels.map((p) => p.id))}>
+                      <EyeOffIcon />
+                      {t("tabs.hideAll")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" onClick={() => dock.drop(group.panels.map((p) => p.id))}>
+                      <XIcon />
+                      {t("tabs.closeThis")}
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

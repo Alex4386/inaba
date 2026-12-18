@@ -117,16 +117,18 @@ export function ProjectsPage({
         <PageTitle>
           <h1 className="text-sm font-medium">{t("project.projects")}</h1>
         </PageTitle>
-        {onAddProject && (
-          <Button size="sm" variant="outline" className="ml-auto" onClick={onAddProject}>
-            <PlusIcon data-icon="inline-start" />
-            {t("project.add")}
-          </Button>
-        )}
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 p-6">
-          <Input className="max-w-64" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("archive.filterProjects")} aria-label={t("archive.filterProjects")} />
+          <div className="flex items-center gap-2">
+            <Input className="max-w-64" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("archive.filterProjects")} aria-label={t("archive.filterProjects")} />
+            {onAddProject && (
+              <Button size="sm" variant="outline" className="ml-auto" onClick={onAddProject}>
+                <PlusIcon data-icon="inline-start" />
+                {t("project.add")}
+              </Button>
+            )}
+          </div>
           {failed ? (
             failed
           ) : !shown ? (
@@ -225,31 +227,33 @@ export function ProjectThreadsPage({
           {project && <ProjectIcon project={project} />}
           <h1 className="truncate text-sm font-medium">{project?.name}</h1>
         </PageTitle>
-        {project?.archived && <Archived />}
-        {project && <SnoozedMark muted={snoozes.project(project.id)} />}
-        {project && (
-          <>
-            <Button size="sm" variant="outline" className="ml-auto" onClick={() => onNewThread(project)}>
-              <PlusIcon data-icon="inline-start" />
-              {t("thread.new")}
-            </Button>
-            <RowMenu label={t("project.more", { name: project.name })}>
-              <ProjectMenuItems
-                link={link}
-                project={project}
-                canManage={canManage}
-                onChanged={reload}
-                onNewThread={() => onNewThread(project)}
-                onSettings={onProjectSettings && (() => onProjectSettings(project))}
-                onRemove={() => projectDialogs.remove(project)}
-              />
-            </RowMenu>
-          </>
-        )}
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 p-6">
-          <Input className="max-w-64" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("archive.filterThreads")} aria-label={t("archive.filterThreads")} />
+          <div className="flex items-center gap-2">
+            <Input className="max-w-64" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("archive.filterThreads")} aria-label={t("archive.filterThreads")} />
+            {project?.archived && <Archived />}
+            {project && <SnoozedMark muted={snoozes.project(project.id)} />}
+            {project && (
+              <>
+                <Button size="sm" variant="outline" className="ml-auto" onClick={() => onNewThread(project)}>
+                  <PlusIcon data-icon="inline-start" />
+                  {t("thread.new")}
+                </Button>
+                <RowMenu label={t("project.more", { name: project.name })}>
+                  <ProjectMenuItems
+                    link={link}
+                    project={project}
+                    canManage={canManage}
+                    onChanged={reload}
+                    onNewThread={() => onNewThread(project)}
+                    onSettings={onProjectSettings && (() => onProjectSettings(project))}
+                    onRemove={() => projectDialogs.remove(project)}
+                  />
+                </RowMenu>
+              </>
+            )}
+          </div>
           {failed ? (
             failed
           ) : !projects ? (
