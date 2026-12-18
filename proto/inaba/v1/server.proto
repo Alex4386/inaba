@@ -574,6 +574,11 @@ service HostService {
   rpc ListHosts(ListHostsRequest) returns (ListHostsResponse) {
     option (google.api.http) = {get: "/v1/hosts"};
   }
+  // What every host the caller uses spent over a window, added up, with each host's own totals. The server asks each
+  // online host for its UsageSummary as the caller and sums them; the hosts it could not count are named.
+  rpc GetUsageAcrossHosts(GetUsageAcrossHostsRequest) returns (UsageAcrossHosts) {
+    option (google.api.http) = {get: "/v1/usage/hosts"};
+  }
   // Makes a link that lets whoever signs in and opens it into a host with a role, for a
   // week. The host's owner's or managers' to make, or an administrator's. The secret is
   // returned only here.
@@ -894,6 +899,27 @@ message ListHostsRequest {
 }
 message ListHostsResponse {
   repeated Host hosts = 1;
+}
+
+message GetUsageAcrossHostsRequest {
+  // As GetUsageSummaryRequest: to defaults to now, from to 30 days before; at most 90 days.
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp to = 2;
+}
+
+message UsageAcrossHosts {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp to = 2;
+  // The one currency of every cost here; empty when no host reported one or the hosts' differ, so tokens are shown.
+  string currency = 3;
+  UsageTotals totals = 4;
+  // Every day of the window, oldest first; each day's groups (Day.providers) are hosts, by host id.
+  repeated UsageSummary.Day days = 5;
+  // By host and by provider, most first.
+  repeated UsageSummary.Group hosts = 6;
+  repeated UsageSummary.Group providers = 7;
+  // Ids of the hosts left out: offline, or their usage could not be read.
+  repeated string left_out = 8;
 }
 
 message DeleteHostRequest {

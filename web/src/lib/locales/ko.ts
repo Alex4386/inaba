@@ -56,6 +56,7 @@ export const ko: Record<MessageKey, string> = {
   "usage.host": "호스트",
   "usage.acrossHelp": "쓰고 있는 호스트를 모두 합친 사용량입니다. 호스트마다 내 것만이 아니라 그 호스트의 모든 사람이 쓴 턴이 들어갑니다.",
   "usage.notCounted": "오프라인이거나 응답하지 않아 빠진 호스트: {hosts}",
+  "usage.failedAcross": "호스트들의 사용량을 읽지 못했습니다.",
   "usage.byProject": "프로젝트별",
   "usage.topThreads": "사용량 상위 스레드",
   "usage.thread": "스레드",

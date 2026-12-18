@@ -1,3 +1,4 @@
+import { create } from "@bufbuild/protobuf";
 // A host's usage: what its agents spent over a range, day by day, by provider, project and
 // thread, and the limit windows agents report. The host sums it from its own events.
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -9,10 +10,10 @@ import { Meter, type Part, SplitBar } from "@/components/metrics";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ProjectService, UsageService, type UsageSummary, type UsageSummary_Group, type UsageTotals } from "@/gen/inaba/v1/host_pb";
-import type { Host } from "@/gen/inaba/v1/server_pb";
+import { ProjectService, UsageService, UsageSummarySchema, type UsageSummary, type UsageSummary_Group, type UsageTotals } from "@/gen/inaba/v1/host_pb";
+import type { Host, UsageAcrossHosts as UsageAcrossHostsResult } from "@/gen/inaba/v1/server_pb";
 import { useI18n } from "@/lib/i18n";
-import { otherTone, seriesTones, type Tone, usageAcross } from "@/lib/usage";
+import { otherTone, seriesTones, type Tone } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 
 const ranges = [7, 30, 90] as const;
@@ -290,28 +291,24 @@ export function UsageAcrossHosts({ onHost: openHost }: { onHost: (host: Host) =>
   const { t, locale } = useI18n();
   const [days, setDays] = useState<(typeof ranges)[number]>(30);
   const [list, setList] = useState<Host[]>();
-  const [read, setRead] = useState<{ hostId: string; summary: UsageSummary }[]>();
-  const [failed, setFailed] = useState<string[]>([]);
+  const [u, setU] = useState<UsageAcrossHostsResult>();
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     hostsApi.listHosts({}).then((r) => setList(r.hosts), () => setList([]));
   }, []);
+  // The server asks each host and adds them up; this only shows it.
   useEffect(() => {
-    if (!list) return;
     let live = true;
-    setRead(undefined);
-    const from = timestampFromDate(new Date(Date.now() - days * 86_400_000));
-    const online = list.filter((h) => h.online);
-    Promise.allSettled(online.map((h) => onHost(h.id, UsageService).getUsageSummary({ from }))).then((all) => {
-      if (!live) return;
-      setRead(all.flatMap((r, i) => (r.status === "fulfilled" ? [{ hostId: online[i].id, summary: r.value }] : [])));
-      setFailed(all.flatMap((r, i) => (r.status === "rejected" ? [online[i].name] : [])));
-    });
+    setU(undefined);
+    setFailed(false);
+    hostsApi.getUsageAcrossHosts({ from: timestampFromDate(new Date(Date.now() - days * 86_400_000)) }).then(
+      (r) => live && setU(r),
+      () => live && setFailed(true),
+    );
     return () => {
       live = false;
     };
-  }, [list, days]);
-
-  const u = useMemo(() => (read ? usageAcross(read) : undefined), [read]);
+  }, [days]);
   const byCost = Boolean(u?.currency);
   const money = useMemo(() => (u?.currency ? new Intl.NumberFormat(locale, { style: "currency", currency: u.currency }) : undefined), [locale, u?.currency]);
   const compact = useMemo(() => new Intl.NumberFormat(locale, { notation: "compact" }), [locale]);
@@ -326,7 +323,7 @@ export function UsageAcrossHosts({ onHost: openHost }: { onHost: (host: Host) =>
     const rest = groups.filter((g) => tones.get(g.id)?.other).reduce((n, g) => n + measure(g.totals), 0);
     return rest > 0 ? [...shown, { label: t("usage.other"), value: rest, tone: otherTone.bg }] : shown;
   };
-  const offline = list?.filter((h) => !h.online).map((h) => h.name) ?? [];
+  const leftOut = u?.leftOut.map(hostName) ?? [];
   const totals = u?.totals;
 
   return (
@@ -345,10 +342,11 @@ export function UsageAcrossHosts({ onHost: openHost }: { onHost: (host: Host) =>
         <Stat label={t(byCost ? "usage.totalCost" : "usage.totalTokens")} value={totals ? format(measure(totals)) : "—"} icon={CoinsIcon} />
         <Stat label={t("usage.turns")} value={totals ? totals.turns.toLocaleString(locale) : "—"} icon={MessagesSquareIcon} />
         <Stat label={t("usage.threads")} value={totals ? totals.threads.toLocaleString(locale) : "—"} icon={ActivityIcon} />
-        <Stat label={t("usage.hosts")} value={read ? read.length.toLocaleString(locale) : "—"} icon={ServerIcon} />
+        <Stat label={t("usage.hosts")} value={u ? u.hosts.length.toLocaleString(locale) : "—"} icon={ServerIcon} />
       </StatGrid>
-      {(offline.length > 0 || failed.length > 0) && <p className="text-muted-foreground text-sm">{t("usage.notCounted", { hosts: [...offline, ...failed].join(", ") })}</p>}
-      {u && <DayChart summary={u.byDay} measure={measure} format={format} tones={hostTones} byCost={byCost} name={hostName} />}
+      {failed && <p className="text-muted-foreground text-sm">{t("usage.failedAcross")}</p>}
+      {leftOut.length > 0 && <p className="text-muted-foreground text-sm">{t("usage.notCounted", { hosts: leftOut.join(", ") })}</p>}
+      {u && <DayChart summary={create(UsageSummarySchema, { days: u.days })} measure={measure} format={format} tones={hostTones} byCost={byCost} name={hostName} />}
       {u && measure(totals) > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="bg-card flex flex-col gap-3 rounded-lg border p-4">

@@ -54,6 +54,7 @@ export const zhHant: Record<MessageKey, string> = {
   "usage.host": "主機",
   "usage.acrossHelp": "你使用的所有主機的合計。每台主機計入其上所有人的輪次，而不只是你的。",
   "usage.notCounted": "因離線或無回應而未計入：{hosts}",
+  "usage.failedAcross": "無法讀取主機的用量。",
   "usage.byProject": "依專案",
   "usage.topThreads": "用量最多的對話",
   "usage.thread": "對話",

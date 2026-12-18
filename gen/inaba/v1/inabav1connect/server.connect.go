@@ -111,6 +111,9 @@ const (
 	HostServiceCreateHostProcedure = "/inaba.v1.HostService/CreateHost"
 	// HostServiceListHostsProcedure is the procedure name of the HostService's ListHosts RPC.
 	HostServiceListHostsProcedure = "/inaba.v1.HostService/ListHosts"
+	// HostServiceGetUsageAcrossHostsProcedure is the procedure name of the HostService's
+	// GetUsageAcrossHosts RPC.
+	HostServiceGetUsageAcrossHostsProcedure = "/inaba.v1.HostService/GetUsageAcrossHosts"
 	// HostServiceCreateHostInviteProcedure is the procedure name of the HostService's CreateHostInvite
 	// RPC.
 	HostServiceCreateHostInviteProcedure = "/inaba.v1.HostService/CreateHostInvite"
@@ -1451,6 +1454,13 @@ var (
 			Procedure:  HostServiceListHostsProcedure,
 		}
 	})
+	hostServiceGetUsageAcrossHostsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("HostService").Methods().ByName("GetUsageAcrossHosts"),
+			Procedure:  HostServiceGetUsageAcrossHostsProcedure,
+		}
+	})
 	hostServiceCreateHostInviteSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -1577,6 +1587,9 @@ type HostServiceClient interface {
 	// Registers a host. The secret is returned only here; start the host with it.
 	CreateHost(context.Context, *v1.CreateHostRequest) (*v1.CreateHostResponse, error)
 	ListHosts(context.Context, *v1.ListHostsRequest) (*v1.ListHostsResponse, error)
+	// What every host the caller uses spent over a window, added up, with each host's own totals. The server asks each
+	// online host for its UsageSummary as the caller and sums them; the hosts it could not count are named.
+	GetUsageAcrossHosts(context.Context, *v1.GetUsageAcrossHostsRequest) (*v1.UsageAcrossHosts, error)
 	// Makes a link that lets whoever signs in and opens it into a host with a role, for a
 	// week. The host's owner's or managers' to make, or an administrator's. The secret is
 	// returned only here.
@@ -1629,6 +1642,9 @@ type HostServiceHandler interface {
 	// Registers a host. The secret is returned only here; start the host with it.
 	CreateHost(context.Context, *v1.CreateHostRequest) (*v1.CreateHostResponse, error)
 	ListHosts(context.Context, *v1.ListHostsRequest) (*v1.ListHostsResponse, error)
+	// What every host the caller uses spent over a window, added up, with each host's own totals. The server asks each
+	// online host for its UsageSummary as the caller and sums them; the hosts it could not count are named.
+	GetUsageAcrossHosts(context.Context, *v1.GetUsageAcrossHostsRequest) (*v1.UsageAcrossHosts, error)
 	// Makes a link that lets whoever signs in and opens it into a host with a role, for a
 	// week. The host's owner's or managers' to make, or an administrator's. The secret is
 	// returned only here.
@@ -1676,6 +1692,7 @@ func RegisterHostServiceHandler(server *connect.Server, svc HostServiceHandler) 
 	server.Register(
 		connect.Method{Spec: hostServiceCreateHostSpec(), Handler: adapter.createHost},
 		connect.Method{Spec: hostServiceListHostsSpec(), Handler: adapter.listHosts},
+		connect.Method{Spec: hostServiceGetUsageAcrossHostsSpec(), Handler: adapter.getUsageAcrossHosts},
 		connect.Method{Spec: hostServiceCreateHostInviteSpec(), Handler: adapter.createHostInvite},
 		connect.Method{Spec: hostServiceRevokeHostInvitesSpec(), Handler: adapter.revokeHostInvites},
 		connect.Method{Spec: hostServiceListHostInvitesSpec(), Handler: adapter.listHostInvites},
@@ -1705,6 +1722,10 @@ func (UnimplementedHostServiceHandler) CreateHost(context.Context, *v1.CreateHos
 
 func (UnimplementedHostServiceHandler) ListHosts(context.Context, *v1.ListHostsRequest) (*v1.ListHostsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.HostService.ListHosts is not implemented")
+}
+
+func (UnimplementedHostServiceHandler) GetUsageAcrossHosts(context.Context, *v1.GetUsageAcrossHostsRequest) (*v1.UsageAcrossHosts, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.HostService.GetUsageAcrossHosts is not implemented")
 }
 
 func (UnimplementedHostServiceHandler) CreateHostInvite(context.Context, *v1.CreateHostInviteRequest) (*v1.CreateHostInviteResponse, error) {
@@ -1790,6 +1811,14 @@ func (c *hostServiceClient) CreateHost(ctx context.Context, req *v1.CreateHostRe
 func (c *hostServiceClient) ListHosts(ctx context.Context, req *v1.ListHostsRequest) (*v1.ListHostsResponse, error) {
 	var res v1.ListHostsResponse
 	if err := c.client.CallUnary(ctx, hostServiceListHostsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *hostServiceClient) GetUsageAcrossHosts(ctx context.Context, req *v1.GetUsageAcrossHostsRequest) (*v1.UsageAcrossHosts, error) {
+	var res v1.UsageAcrossHosts
+	if err := c.client.CallUnary(ctx, hostServiceGetUsageAcrossHostsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1951,6 +1980,18 @@ func (h hostServiceHandler) listHosts(ctx context.Context, _ connect.Spec, strea
 		return err
 	}
 	res, err := h.svc.ListHosts(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h hostServiceHandler) getUsageAcrossHosts(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetUsageAcrossHostsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetUsageAcrossHosts(ctx, &req)
 	if err != nil {
 		return err
 	}

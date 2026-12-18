@@ -304,6 +304,7 @@ type hostCalls struct {
 	threads  inabav1connect.ThreadServiceClient
 	projects inabav1connect.ProjectServiceClient
 	system   inabav1connect.SystemServiceClient
+	usage    inabav1connect.UsageServiceClient
 }
 
 // on calls a host's own services over its link, as the grantor with no permissions, and with from when set.
@@ -330,7 +331,7 @@ func (s *Server) callHost(ctx context.Context, h *store.Host, user string, grant
 		b, _ := proto.Marshal(from)
 		info.RequestHeader().Set(rpc.AgentFromHeader, base64.StdEncoding.EncodeToString(b))
 	}
-	return ctx, hostCalls{inabav1connect.NewThreadServiceClient(conn), inabav1connect.NewProjectServiceClient(conn), inabav1connect.NewSystemServiceClient(conn)}, done, nil
+	return ctx, hostCalls{inabav1connect.NewThreadServiceClient(conn), inabav1connect.NewProjectServiceClient(conn), inabav1connect.NewSystemServiceClient(conn), inabav1connect.NewUsageServiceClient(conn)}, done, nil
 }
 
 // checked is a target as check found it.

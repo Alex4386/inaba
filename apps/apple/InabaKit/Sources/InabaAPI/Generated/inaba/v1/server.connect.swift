@@ -354,6 +354,11 @@ public protocol Inaba_V1_HostServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `listHosts`(request: Inaba_V1_ListHostsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListHostsResponse>
 
+    /// What every host the caller uses spent over a window, added up, with each host's own totals. The server asks each
+    /// online host for its UsageSummary as the caller and sums them; the hosts it could not count are named.
+    @available(iOS 13, *)
+    func `getUsageAcrossHosts`(request: Inaba_V1_GetUsageAcrossHostsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_UsageAcrossHosts>
+
     /// Makes a link that lets whoever signs in and opens it into a host with a role, for a
     /// week. The host's owner's or managers' to make, or an administrator's. The secret is
     /// returned only here.
@@ -447,6 +452,11 @@ public final class Inaba_V1_HostServiceClient: Inaba_V1_HostServiceClientInterfa
     }
 
     @available(iOS 13, *)
+    public func `getUsageAcrossHosts`(request: Inaba_V1_GetUsageAcrossHostsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_UsageAcrossHosts> {
+        return await self.client.unary(path: "/inaba.v1.HostService/GetUsageAcrossHosts", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `createHostInvite`(request: Inaba_V1_CreateHostInviteRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_CreateHostInviteResponse> {
         return await self.client.unary(path: "/inaba.v1.HostService/CreateHostInvite", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -535,6 +545,7 @@ public final class Inaba_V1_HostServiceClient: Inaba_V1_HostServiceClientInterfa
         public enum Methods {
             public static let createHost = Connect.MethodSpec(name: "CreateHost", service: "inaba.v1.HostService", type: .unary)
             public static let listHosts = Connect.MethodSpec(name: "ListHosts", service: "inaba.v1.HostService", type: .unary)
+            public static let getUsageAcrossHosts = Connect.MethodSpec(name: "GetUsageAcrossHosts", service: "inaba.v1.HostService", type: .unary)
             public static let createHostInvite = Connect.MethodSpec(name: "CreateHostInvite", service: "inaba.v1.HostService", type: .unary)
             public static let revokeHostInvites = Connect.MethodSpec(name: "RevokeHostInvites", service: "inaba.v1.HostService", type: .unary)
             public static let listHostInvites = Connect.MethodSpec(name: "ListHostInvites", service: "inaba.v1.HostService", type: .unary)

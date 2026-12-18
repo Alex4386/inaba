@@ -54,6 +54,7 @@ export const en = {
   "usage.host": "Host",
   "usage.acrossHelp": "Every host you use, added up. A host counts everyone's turns on it, not only yours.",
   "usage.notCounted": "Not counted, as they are offline or could not say: {hosts}",
+  "usage.failedAcross": "Could not read the hosts' usage.",
   "usage.byProject": "By project",
   "usage.topThreads": "Top threads",
   "usage.thread": "Thread",

@@ -54,6 +54,7 @@ export const zhHans: Record<MessageKey, string> = {
   "usage.host": "主机",
   "usage.acrossHelp": "你使用的所有主机的合计。每台主机计入其上所有人的轮次，而不仅是你的。",
   "usage.notCounted": "因离线或无响应而未计入：{hosts}",
+  "usage.failedAcross": "无法读取主机的用量。",
   "usage.byProject": "按项目",
   "usage.topThreads": "用量最多的对话",
   "usage.thread": "对话",

@@ -6994,6 +6994,39 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/usage/hosts:
+        get:
+            tags:
+                - HostService
+            description: |-
+                What every host the caller uses spent over a window, added up, with each host's own totals. The server asks each
+                 online host for its UsageSummary as the caller and sums them; the hosts it could not count are named.
+            operationId: HostService_GetUsageAcrossHosts
+            parameters:
+                - name: from
+                  in: query
+                  description: 'As GetUsageSummaryRequest: to defaults to now, from to 30 days before; at most 90 days.'
+                  schema:
+                    type: string
+                    format: date-time
+                - name: to
+                  in: query
+                  schema:
+                    type: string
+                    format: date-time
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UsageAcrossHosts'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/users:
         get:
             tags:
@@ -12175,6 +12208,39 @@ components:
                     description: |-
                         The provider's rate-limit or quota windows, when its agent reports them. ACP has no
                          message for these yet, so no agent fills them today.
+        UsageAcrossHosts:
+            type: object
+            properties:
+                from:
+                    type: string
+                    format: date-time
+                to:
+                    type: string
+                    format: date-time
+                currency:
+                    type: string
+                    description: The one currency of every cost here; empty when no host reported one or the hosts' differ, so tokens are shown.
+                totals:
+                    $ref: '#/components/schemas/UsageTotals'
+                days:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/UsageSummary_Day'
+                    description: Every day of the window, oldest first; each day's groups (Day.providers) are hosts, by host id.
+                hosts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/UsageSummary_Group'
+                    description: By host and by provider, most first.
+                providers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/UsageSummary_Group'
+                left_out:
+                    type: array
+                    items:
+                        type: string
+                    description: 'Ids of the hosts left out: offline, or their usage could not be read.'
         UsageChanged:
             type: object
             properties:

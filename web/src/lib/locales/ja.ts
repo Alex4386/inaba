@@ -54,6 +54,7 @@ export const ja: Record<MessageKey, string> = {
   "usage.host": "ホスト",
   "usage.acrossHelp": "使っているすべてのホストの合計です。各ホストには自分の分だけでなく、そのホストの全員のターンが含まれます。",
   "usage.notCounted": "オフラインまたは応答がなく含まれていないホスト: {hosts}",
+  "usage.failedAcross": "ホストの使用量を読み込めませんでした。",
   "usage.byProject": "プロジェクト別",
   "usage.topThreads": "よく使ったスレッド",
   "usage.thread": "スレッド",
