@@ -66,8 +66,9 @@ func (s *service) serverFor(r *http.Request) *mcp.Server {
 	t := &deviceTools{s: s, thread: r.PathValue("thread")}
 	server := mcp.NewServer(&mcp.Implementation{Name: "devices", Version: "1"}, nil)
 	mcp.AddTool(server, &mcp.Tool{Name: "device_list", Description: "List the iOS Simulators and Android Emulators on this host, and what is open in this thread's Device panel. Call before `device_open` when you do not know a device id."}, t.list)
-	mcp.AddTool(server, &mcp.Tool{Name: "device_open", Description: "Open a simulator or emulator for this thread. Pass `deviceId` from `device_list`. Boots it if needed and shows it in the user's Device panel. Returns the `agent-device` CLI call pinned to that device. Drive the device with that CLI. The user is watching and can take the device from you; your commands then wait until it is given back."}, t.open)
-	mcp.AddTool(server, &mcp.Tool{Name: "device_screenshot", Description: "Get a PNG of an open device's screen. For taps and text, use the `agent-device` CLI."}, t.screenshot)
+	mcp.AddTool(server, &mcp.Tool{Name: "device_open", Description: "Open a simulator or emulator for this thread. Pass `deviceId` from `device_list`. Boots it if needed and shows it in the user's Device panel. Then act on it with the other device_ tools. The user is watching and can take the device from you; the tools then wait until it is given back."}, t.open)
+	mcp.AddTool(server, &mcp.Tool{Name: "device_screenshot", Description: "Get a PNG of an open device's screen, to look. To find what to act on, use device_snapshot."}, t.screenshot)
+	addActTools(server, t)
 	mcp.AddTool(server, &mcp.Tool{Name: "device_close", Description: "Remove a device from this thread's Device panel. `shutdown=true` also turns it off."}, t.close)
 	return server
 }
@@ -138,17 +139,11 @@ type openIn struct {
 	DeviceID string `json:"deviceId,omitempty" jsonschema:"Device id from device_list. Default: the booted or last used device."`
 	Platform string `json:"platform,omitempty" jsonschema:"ios or android. Needed with no deviceId when both platforms exist."`
 }
-type agentDevice struct {
-	Command    string   `json:"command"`
-	TargetArgs []string `json:"targetArgs"`
-	Session    string   `json:"session"`
-}
 type openOut struct {
 	// Starting is set when the device is not ready yet; the rest is then empty.
-	Starting    bool        `json:"starting,omitempty"`
-	Device      device      `json:"device"`
-	AgentDevice agentDevice `json:"agentDevice"`
-	QuickStart  string      `json:"quickStart"`
+	Starting   bool   `json:"starting,omitempty"`
+	Device     device `json:"device"`
+	QuickStart string `json:"quickStart"`
 }
 
 // pick is the device to open: the one named, else the booted or first one of the platform.
@@ -273,56 +268,28 @@ func (t *deviceTools) openNow(ctx context.Context, id string) (openOut, error) {
 	if mine == nil {
 		return openOut{}, errors.New("The device was closed while device_open was preparing it. Call device_open again only if you still need it.")
 	}
-	command, err := t.s.bindLauncher(entry, session, target)
-	if err != nil {
+	if _, err := t.s.bindLauncher(entry, session, target); err != nil {
 		return openOut{}, fmt.Errorf("could not write the agent-device command: %w", err)
 	}
 	if !mine.Agent {
 		t.s.update(func(*inabav1.DeviceState) { mine.Agent = true })
 	}
-	return openOut{Device: describe(d), AgentDevice: agentDevice{Command: command, TargetArgs: target, Session: session}, QuickStart: quickStart(d, command)}, nil
+	return openOut{Device: describe(d), QuickStart: quickStart(d)}, nil
 }
 
-// quickStart tells the agent how to drive the device with its bound command.
-func quickStart(d *inabav1.Device, command string) string {
-	exe := shellWord(command)
-	run := func(args string) string { return exe + " " + args }
+// quickStart tells the agent how to drive the device: with the device tools only.
+func quickStart(d *inabav1.Device) string {
 	note := "The Android snapshot helper installs itself on first use."
-	pixels := ""
 	if d.Platform == "ios" {
-		note = "First use builds an XCTest runner and can take a couple of minutes; later commands are fast."
-		pixels = "iOS saves 1x points; add --pixel-density <n> (3 on most iPhones) for device resolution, "
+		note = "The first action builds an XCTest runner and can take a couple of minutes; later ones are fast."
 	}
 	return strings.Join([]string{
 		fmt.Sprintf("The user is watching %s (%s) in the Device panel.", d.Name, d.Version),
-		fmt.Sprintf("Drive it with %s. It is bound to this device and session, so it needs no --platform, --udid, --serial, --config or --session flags. Use this exact path; login shells may reset PATH.", exe),
-		"Every app launch, deep link, tap, text entry, alert, setting, screenshot and recording on this device goes through it. Run open <bundle-or-package-id> (apps lists them) before snapshots, CLI screenshots or input; it starts the session they need. Use device_screenshot just to look.",
-		"  " + run("open <bundle-or-package-id> --relaunch") + "  # restarts the app; Expo dev clients connect to their Metro, --metro-port <port> picks it",
-		"  " + run("open <bundle-or-package-id> <deep-link-url>"),
-		"  " + run("snapshot -i") + "  # accessibility tree with @eN refs",
-		"  " + run("press @e3 --settle"),
-		"  " + run(`fill @e5 "text" --settle`),
-		"  " + run("alert accept"),
-		"  " + run("settings appearance dark") + "  # also text-size, permission grant <name>",
-		"  " + run("screenshot /tmp/shot.png") + "  # " + pixels + "or call device_screenshot to look",
-		"  " + run("record start --scope device /tmp/run.mp4") + "  # then record stop",
-		"  " + run("install <app> <path-to-.app-or-.apk>"),
-		fmt.Sprintf("Prefer snapshot refs over coordinates. Run %s help <command> for flags and %s help workflow for guides.", exe, exe),
-		"Do not use simctl, idb, adb or ssh for those actions. They stay fine for builds, installs, code sync, Metro, port forwards, logs, test runners and what this command cannot do; come back to it for every UI action and screenshot so the user can watch.",
-		"The user can take the device from you: a command that answers \"The user has taken the device\" did nothing. Run it again to keep waiting, or tell the user you are waiting.",
-		"Each device_open returns its own command; opening another device does not retarget this one.",
-		"The command is removed when the device closes or inaba restarts. If it is missing, call device_open again.",
+		"Act on it only with the device_ tools: device_launch_app before anything else, then device_snapshot for the refs (@e3) to act on, device_press, device_fill, device_type, device_scroll, device_swipe, device_button and device_alert. Prefer refs over points. Look with device_screenshot.",
+		"Do not drive it with agent-device, simctl, idb or adb: those go around the Device panel and the user's hold on it. They stay fine for builds, installs and logs.",
+		"The user can take the device from you: a tool that answers \"The user has taken the device\" did nothing. Call it again to keep waiting, or tell the user you are waiting.",
 		note,
 	}, "\n")
-}
-
-func shellWord(v string) string {
-	for _, c := range v {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("_./:-", c)) {
-			return shellQuote(v)
-		}
-	}
-	return v
 }
 
 type targetIn struct {
@@ -338,20 +305,9 @@ func (t *deviceTools) screenshot(ctx context.Context, _ *mcp.CallToolRequest, in
 	if err := t.allowed(); err != nil {
 		return nil, screenshotOut{}, err
 	}
-	open := t.opened()
-	id := in.DeviceID
-	if id == "" && len(open) > 0 {
-		id = open[len(open)-1]
-	}
-	found := false
-	for _, o := range open {
-		found = found || o == id
-	}
-	switch {
-	case !found && in.DeviceID == "":
-		return nil, screenshotOut{}, errors.New("No device is open in this thread. Call device_open first.")
-	case !found:
-		return nil, screenshotOut{}, fmt.Errorf("Device %s is not open in this thread. Call device_open first.", id)
+	id, err := t.target(in.DeviceID)
+	if err != nil {
+		return nil, screenshotOut{}, err
 	}
 	png, err := t.s.screenshot(ctx, id)
 	if err != nil {

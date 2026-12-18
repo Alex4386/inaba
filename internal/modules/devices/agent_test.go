@@ -146,3 +146,49 @@ func TestAnEmulatorIsFoundByItsAVDNameOnceBooted(t *testing.T) {
 		t.Fatalf("found %v", d)
 	}
 }
+
+func TestTheDeviceToolsRunTheBoundCommandWithTheirOwnWords(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node to run the launcher")
+	}
+	daemon := httptest.NewServer(http.NotFoundHandler())
+	defer daemon.Close()
+	s := &service{dir: t.TempDir(), node: node, settings: &inabav1.DevicesSettings{AgentAccess: true},
+		state: &inabav1.DeviceState{Sessions: []*inabav1.DeviceSession{{ThreadId: "th", DeviceId: "emulator-5554", Agent: true}}}}
+	config := filepath.Join(s.dir, "agent-device.json")
+	if err := os.WriteFile(config, []byte(`{"daemonBaseUrl":"`+daemon.URL+`","daemonAuthToken":"tok"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	entry := filepath.Join(s.dir, "agent-device.mjs")
+	if err := os.WriteFile(entry, []byte(`console.log(process.argv.slice(2).join(" "))`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	session := agentSession("th", "emulator-5554")
+	if _, err := s.bindLauncher(entry, session, []string{"--platform", "android", "--serial", "emulator-5554", "--config", config, "--session", session}); err != nil {
+		t.Fatal(err)
+	}
+	tools := &deviceTools{s: s, thread: "th"}
+	ctx := context.Background()
+	ran := func(want string, out actOut, err error) {
+		t.Helper()
+		if err != nil || !strings.HasPrefix(out.Output, want+" --platform android") {
+			t.Errorf("ran %q, %v; want %q", out.Output, err, want)
+		}
+	}
+	_, out, err := tools.press(ctx, nil, pressIn{Target: "@e3"})
+	ran("press @e3 --settle", out, err)
+	_, out, err = tools.press(ctx, nil, pressIn{Target: "120, 48.5", DurationMs: 800})
+	ran("longpress 120 48.5 800 --settle", out, err)
+	_, out, err = tools.fill(ctx, nil, fillIn{Target: `label="Server"`, Text: "http://x"})
+	ran(`fill label="Server" http://x --settle`, out, err)
+	_, out, err = tools.launch(ctx, nil, launchIn{App: "com.example", Relaunch: true})
+	ran("open com.example --relaunch", out, err)
+	// A word that would read as a flag is refused, not passed.
+	if _, _, err := tools.typeText(ctx, nil, typeIn{Text: "--session other"}); err == nil {
+		t.Error("typed text that agent-device would read as a flag")
+	}
+	if _, _, err := tools.press(ctx, nil, pressIn{DeviceID: "emulator-5556", Target: "@e1"}); err == nil || !strings.Contains(err.Error(), "device_open") {
+		t.Errorf("pressed on a device not open in the thread: %v", err)
+	}
+}

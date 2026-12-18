@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -172,8 +173,23 @@ func (s *service) contribution() module.Contribution {
 		Services:   func(server *connect.Server) { inabav1connect.RegisterDevicesServiceHandler(server, s) },
 		Routes:     map[string]http.Handler{hubPath + "/{rest...}": http.HandlerFunc(s.serveHub)},
 		MCPServers: s.mcpFor,
+		Instructions: func(_ *inabav1.Thread, project *inabav1.Project) string {
+			if !s.agentAccess() || slices.Contains(project.GetTools().GetOffModules(), "devices") {
+				return ""
+			}
+			return devicesInstructions
+		},
 	}
 }
+
+// devicesInstructions are in the agent's prompt from the start: an agent that drove a device with agent-device, simctl or
+// adb went around the Device panel and the person's hold on it.
+const devicesInstructions = "To use an iOS Simulator or Android Emulator, call device_open, then act on the device only " +
+	"with the device_ tools (device_launch_app, device_snapshot, device_press, device_fill, device_type, device_scroll, " +
+	"device_swipe, device_button, device_alert, device_screenshot): the person watches it in the Device panel and can " +
+	"take it from you. Do not run agent-device, simctl, idb or adb to launch apps, tap, type, handle alerts or take " +
+	"screenshots on a device, whatever folder, session or flags you find for them. They stay fine for builds, installs " +
+	"and logs."
 
 // update changes the state and tells its watchers; the caller holds s.mu.
 func (s *service) update(change func(*inabav1.DeviceState)) {

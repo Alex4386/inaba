@@ -224,14 +224,21 @@ func (s *service) bindLauncher(entry, session string, bound []string) (string, e
 	if err := os.WriteFile(mjs, []byte(launcherSource(s.node, entry, bound)), 0o600); err != nil {
 		return "", err
 	}
+	script := s.launcher(session)
 	if runtime.GOOS == "windows" {
-		script := filepath.Join(dir, "agent-device.cmd")
 		body := "@echo off\r\nsetlocal EnableExtensions DisableDelayedExpansion\r\nif not exist \"" + s.node + "\" (echo " + staleRuntime + " 1>&2 & exit /b 1)\r\n\"" + s.node + "\" \"" + mjs + "\" %*\r\n"
 		return script, os.WriteFile(script, []byte(body), 0o700)
 	}
-	script := filepath.Join(dir, "agent-device")
 	body := "#!/bin/sh\n[ -x " + shellQuote(s.node) + " ] || { echo " + shellQuote(staleRuntime) + " >&2; exit 1; }\nexec " + shellQuote(s.node) + " " + shellQuote(mjs) + " \"$@\"\n"
 	return script, os.WriteFile(script, []byte(body), 0o700)
+}
+
+// launcher is the bound agent-device command of a session, which the device tools run.
+func (s *service) launcher(session string) string {
+	if runtime.GOOS == "windows" {
+		return filepath.Join(s.targetsDir(), session, "agent-device.cmd")
+	}
+	return filepath.Join(s.targetsDir(), session, "agent-device")
 }
 
 func shellQuote(v string) string { return "'" + strings.ReplaceAll(v, "'", `'"'"'`) + "'" }
@@ -288,7 +295,7 @@ if (!informational) for (let index = 0; index + 1 < bound.length; index += 2) if
 const command = end < 0 ? options : [...options, ...args.slice(end)];
 const hasValue = flag => { const index = options.indexOf(flag); return options.some(arg => arg.startsWith(flag + "=") && arg.length > flag.length + 1) || (index >= 0 && !!options[index + 1] && !options[index + 1].startsWith("--")); };
 if (!informational && !skip.includes("--session") && !(hasValue("--config") && hasValue("--session"))) {
-  console.error("Call device_open first and run the agent-device command it returns.");
+  console.error("Use the device_ tools: they act on the device the agent opened with device_open.");
   process.exit(1);
 }
 if (!existsSync(entry)) {
