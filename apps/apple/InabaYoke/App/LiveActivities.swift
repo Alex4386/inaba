@@ -29,6 +29,37 @@ enum LiveActivities {
     private static var viewedAt: [String: Double] = [:]
     #endif
 
+    #if DEBUG
+    /// Settings' Debug section, in debug builds: a sample a state, to see each on the Lock Screen.
+    static let samples = ["Working", "Background agents", "Needs you", "Done", "Failed"]
+
+    /// The sample of that name, in place of one shown before.
+    static func demo(_ name: String) {
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        endDemo()
+        let now = Date().timeIntervalSince1970
+        let state = switch name {
+        case "Background agents": TurnState(phase: .waiting, at: now - 140, agentsRunning: 2, agentsTotal: 5, activity: "Waiting on 2 of 5 agents", hostName: "typhon")
+        case "Needs you": TurnState(phase: .needsYou, at: now - 61, activity: "Allow running make deploy?", hostName: "tabhost")
+        case "Done": TurnState(phase: .done, at: now - 300, hostName: "tabhost")
+        case "Failed": TurnState(phase: .failed, at: now - 12, activity: "API Error: 529 overloaded", hostName: "tabhost")
+        default: TurnState(phase: .working, at: now - 23, activity: "python3 - <<'EOF' def r(p,a,b,n=1): s=open(p).read()", hostName: "alex4386-psm4")
+        }
+        let attributes = ThreadActivity(hostID: "demo", threadID: name, title: "사이드바 터미널 탭 열기와 아주 긴 스레드 제목이 잘리는지 보기", hostName: state.hostName ?? "", started: now)
+        _ = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: nil)
+        #endif
+    }
+
+    /// The samples demo() started go.
+    static func endDemo() {
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        for a in Activity<ThreadActivity>.activities where a.attributes.hostID == "demo" {
+            Task { await a.end(nil, dismissalPolicy: .immediate) }
+        }
+        #endif
+    }
+    #endif
+
     /// A thread was opened: its activity, if it has one, goes to the Dynamic Island, its state and timer as they are.
     static func viewed(hostID: String, threadID: String) {
         #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)

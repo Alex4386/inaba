@@ -118,11 +118,9 @@ private struct Banner: View {
                 Elapsed(turn: turn).font(.footnote.weight(.semibold))
             }
             .foregroundStyle(.secondary)
-            HStack(alignment: .center, spacing: 12) {
-                Headline(turn: turn, attributes: attributes)
-                Spacer(minLength: 8)
-                Track(turn: turn, tint: turn.mark.1).frame(width: 130)
-            }
+            Headline(turn: turn, attributes: attributes)
+            // The width of the banner: room for the words above it, and an agent's piece wide enough to see.
+            Track(turn: turn, tint: turn.mark.1)
             Footer(turn: turn, attributes: attributes)
         }
         .padding(16)
@@ -189,9 +187,20 @@ private struct Track: View {
             stop("paperplane.fill", at: false)
             leg(1)
             stop(turn.middle, at: !turn.ended)
-            leg(turn.secondLeg)
+            if let agents = turn.state?.agents, !turn.ended, agents.total <= 8 {
+                // One piece an agent, filled as each finishes.
+                HStack(spacing: 2) {
+                    ForEach(0..<agents.total, id: \.self) { i in
+                        Capsule().fill(i < agents.finished ? tint : tint.opacity(0.2)).frame(height: 4)
+                    }
+                }
+            } else {
+                leg(turn.secondLeg)
+            }
             stop(turn.end, at: turn.ended)
         }
+        // Room for the ring round the stop it is at, at either end.
+        .padding(.horizontal, 4)
         .animation(.smooth(duration: 1.2), value: turn.secondLeg)
         .accessibilityElement()
         .accessibilityLabel(turn.phaseTitle)
