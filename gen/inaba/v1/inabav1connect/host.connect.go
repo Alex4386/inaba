@@ -92,6 +92,18 @@ const (
 	// ThreadServiceSetAutoResumeProcedure is the procedure name of the ThreadService's SetAutoResume
 	// RPC.
 	ThreadServiceSetAutoResumeProcedure = "/inaba.v1.ThreadService/SetAutoResume"
+	// ThreadServiceGetAutoContinueProcedure is the procedure name of the ThreadService's
+	// GetAutoContinue RPC.
+	ThreadServiceGetAutoContinueProcedure = "/inaba.v1.ThreadService/GetAutoContinue"
+	// ThreadServiceSetAutoContinueProcedure is the procedure name of the ThreadService's
+	// SetAutoContinue RPC.
+	ThreadServiceSetAutoContinueProcedure = "/inaba.v1.ThreadService/SetAutoContinue"
+	// ThreadServiceSendContinueNowProcedure is the procedure name of the ThreadService's
+	// SendContinueNow RPC.
+	ThreadServiceSendContinueNowProcedure = "/inaba.v1.ThreadService/SendContinueNow"
+	// ThreadServiceCancelContinueProcedure is the procedure name of the ThreadService's CancelContinue
+	// RPC.
+	ThreadServiceCancelContinueProcedure = "/inaba.v1.ThreadService/CancelContinue"
 	// ThreadServiceRespondProcedure is the procedure name of the ThreadService's Respond RPC.
 	ThreadServiceRespondProcedure = "/inaba.v1.ThreadService/Respond"
 	// ThreadServiceSetModeProcedure is the procedure name of the ThreadService's SetMode RPC.
@@ -389,6 +401,34 @@ var (
 			Procedure:  ThreadServiceSetAutoResumeProcedure,
 		}
 	})
+	threadServiceGetAutoContinueSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("GetAutoContinue"),
+			Procedure:  ThreadServiceGetAutoContinueProcedure,
+		}
+	})
+	threadServiceSetAutoContinueSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("SetAutoContinue"),
+			Procedure:  ThreadServiceSetAutoContinueProcedure,
+		}
+	})
+	threadServiceSendContinueNowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("SendContinueNow"),
+			Procedure:  ThreadServiceSendContinueNowProcedure,
+		}
+	})
+	threadServiceCancelContinueSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("CancelContinue"),
+			Procedure:  ThreadServiceCancelContinueProcedure,
+		}
+	})
 	threadServiceRespondSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -567,6 +607,17 @@ type ThreadServiceClient interface {
 	// Sets or clears one level: the host's needs host-settings, a project's needs projects, a thread's its seat.
 	// Turning it off calls off the resumes planned where it no longer holds.
 	SetAutoResume(context.Context, *v1.SetAutoResumeRequest) (*v1.AutoResumes, error)
+	// Whether a turn that ends offering suggestions sends the first one by itself after a wait (continue_at), at
+	// every level: a thread's setting overrides its project's, which overrides the host's. Off until someone sets
+	// it. Anyone on the host may see it.
+	GetAutoContinue(context.Context, *v1.GetAutoContinueRequest) (*v1.AutoContinues, error)
+	// Sets or clears one level: the host's needs host-settings, a project's needs projects, a thread's its seat.
+	// Turning it off calls off the sends planned where it no longer holds.
+	SetAutoContinue(context.Context, *v1.SetAutoContinueRequest) (*v1.AutoContinues, error)
+	// Sends the planned message (Thread.continue_text) now.
+	SendContinueNow(context.Context, *v1.SendContinueNowRequest) (*v1.Thread, error)
+	// Calls off the planned send (Thread.continue_at). The suggestion stays offered.
+	CancelContinue(context.Context, *v1.CancelContinueRequest) (*v1.Thread, error)
 	// Answers a permission request.
 	Respond(context.Context, *v1.RespondRequest) (*v1.RespondResponse, error)
 	// Restarts the thread's process in the other mode, resuming the same native session.
@@ -769,6 +820,17 @@ type ThreadServiceHandler interface {
 	// Sets or clears one level: the host's needs host-settings, a project's needs projects, a thread's its seat.
 	// Turning it off calls off the resumes planned where it no longer holds.
 	SetAutoResume(context.Context, *v1.SetAutoResumeRequest) (*v1.AutoResumes, error)
+	// Whether a turn that ends offering suggestions sends the first one by itself after a wait (continue_at), at
+	// every level: a thread's setting overrides its project's, which overrides the host's. Off until someone sets
+	// it. Anyone on the host may see it.
+	GetAutoContinue(context.Context, *v1.GetAutoContinueRequest) (*v1.AutoContinues, error)
+	// Sets or clears one level: the host's needs host-settings, a project's needs projects, a thread's its seat.
+	// Turning it off calls off the sends planned where it no longer holds.
+	SetAutoContinue(context.Context, *v1.SetAutoContinueRequest) (*v1.AutoContinues, error)
+	// Sends the planned message (Thread.continue_text) now.
+	SendContinueNow(context.Context, *v1.SendContinueNowRequest) (*v1.Thread, error)
+	// Calls off the planned send (Thread.continue_at). The suggestion stays offered.
+	CancelContinue(context.Context, *v1.CancelContinueRequest) (*v1.Thread, error)
 	// Answers a permission request.
 	Respond(context.Context, *v1.RespondRequest) (*v1.RespondResponse, error)
 	// Restarts the thread's process in the other mode, resuming the same native session.
@@ -859,6 +921,10 @@ func RegisterThreadServiceHandler(server *connect.Server, svc ThreadServiceHandl
 		connect.Method{Spec: threadServiceCancelResumeSpec(), Handler: adapter.cancelResume},
 		connect.Method{Spec: threadServiceGetAutoResumeSpec(), Handler: adapter.getAutoResume},
 		connect.Method{Spec: threadServiceSetAutoResumeSpec(), Handler: adapter.setAutoResume},
+		connect.Method{Spec: threadServiceGetAutoContinueSpec(), Handler: adapter.getAutoContinue},
+		connect.Method{Spec: threadServiceSetAutoContinueSpec(), Handler: adapter.setAutoContinue},
+		connect.Method{Spec: threadServiceSendContinueNowSpec(), Handler: adapter.sendContinueNow},
+		connect.Method{Spec: threadServiceCancelContinueSpec(), Handler: adapter.cancelContinue},
 		connect.Method{Spec: threadServiceRespondSpec(), Handler: adapter.respond},
 		connect.Method{Spec: threadServiceSetModeSpec(), Handler: adapter.setMode},
 		connect.Method{Spec: threadServiceRawSpec(), Handler: adapter.raw},
@@ -1024,6 +1090,22 @@ func (UnimplementedThreadServiceHandler) GetAutoResume(context.Context, *v1.GetA
 
 func (UnimplementedThreadServiceHandler) SetAutoResume(context.Context, *v1.SetAutoResumeRequest) (*v1.AutoResumes, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.SetAutoResume is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) GetAutoContinue(context.Context, *v1.GetAutoContinueRequest) (*v1.AutoContinues, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.GetAutoContinue is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) SetAutoContinue(context.Context, *v1.SetAutoContinueRequest) (*v1.AutoContinues, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.SetAutoContinue is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) SendContinueNow(context.Context, *v1.SendContinueNowRequest) (*v1.Thread, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.SendContinueNow is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) CancelContinue(context.Context, *v1.CancelContinueRequest) (*v1.Thread, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.CancelContinue is not implemented")
 }
 
 func (UnimplementedThreadServiceHandler) Respond(context.Context, *v1.RespondRequest) (*v1.RespondResponse, error) {
@@ -1257,6 +1339,38 @@ func (c *threadServiceClient) GetAutoResume(ctx context.Context, req *v1.GetAuto
 func (c *threadServiceClient) SetAutoResume(ctx context.Context, req *v1.SetAutoResumeRequest) (*v1.AutoResumes, error) {
 	var res v1.AutoResumes
 	if err := c.client.CallUnary(ctx, threadServiceSetAutoResumeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) GetAutoContinue(ctx context.Context, req *v1.GetAutoContinueRequest) (*v1.AutoContinues, error) {
+	var res v1.AutoContinues
+	if err := c.client.CallUnary(ctx, threadServiceGetAutoContinueSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) SetAutoContinue(ctx context.Context, req *v1.SetAutoContinueRequest) (*v1.AutoContinues, error) {
+	var res v1.AutoContinues
+	if err := c.client.CallUnary(ctx, threadServiceSetAutoContinueSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) SendContinueNow(ctx context.Context, req *v1.SendContinueNowRequest) (*v1.Thread, error) {
+	var res v1.Thread
+	if err := c.client.CallUnary(ctx, threadServiceSendContinueNowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) CancelContinue(ctx context.Context, req *v1.CancelContinueRequest) (*v1.Thread, error) {
+	var res v1.Thread
+	if err := c.client.CallUnary(ctx, threadServiceCancelContinueSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1642,6 +1756,54 @@ func (h threadServiceHandler) setAutoResume(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.SetAutoResume(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) getAutoContinue(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAutoContinueRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetAutoContinue(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) setAutoContinue(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetAutoContinueRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetAutoContinue(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) sendContinueNow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SendContinueNowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SendContinueNow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) cancelContinue(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CancelContinueRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CancelContinue(ctx, &req)
 	if err != nil {
 		return err
 	}

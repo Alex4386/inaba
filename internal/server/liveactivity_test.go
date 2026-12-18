@@ -66,6 +66,8 @@ func TestLiveActivities(t *testing.T) {
 				Host, Thread, Activity     string
 				Title, HostName            string
 				Sent                       int64
+				Planned                    string
+				Until                      int64
 			}
 			if err != nil || json.Unmarshal(plain, &st) != nil {
 				t.Fatalf("not opened: %q, %v", plain, err)
@@ -78,6 +80,9 @@ func TestLiveActivities(t *testing.T) {
 			line := fmt.Sprintf("%s %s %s %d %v", in.Handle, in.Activity, st.Phase, st.At, in.High)
 			if st.AgentsRunning != nil || st.AgentsTotal != nil {
 				line += fmt.Sprintf(" %d/%d", *st.AgentsRunning, *st.AgentsTotal)
+			}
+			if st.Planned != "" {
+				line += fmt.Sprintf(" %s@%d", st.Planned, st.Until)
 			}
 			if st.Thread != "" {
 				line += " " + st.Host + "/" + st.Thread
@@ -200,6 +205,23 @@ func TestLiveActivities(t *testing.T) {
 		"act update waiting 1700000500 false 1/4", "act update waiting 1700000500 false", "act update waiting 0 false", "act end done 1700000000 true"}
 	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("with agents: %v", got)
+	}
+
+	// A turn over that the host will go on with by itself counts down in place of ending: a resume once the usage
+	// limit resets, a suggestion sent; called off, it ends.
+	planned := func(phase, what, activity string, until int64) *inabav1.Alert {
+		return &inabav1.Alert{Event: "thread.state", ThreadId: "t1", Message: phase, At: at, Planned: what, Until: timestamppb.New(time.Unix(until, 0)), Activity: activity}
+	}
+	s.liveAlert(h.ID, state("working"), true)
+	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
+	s.liveAlert(h.ID, planned("failed", "resume", "", 1700003600), true)
+	s.liveAlert(h.ID, state("working"), true)
+	s.liveAlert(h.ID, planned("done", "continue", "Run the tests", 1700000600), true)
+	s.liveAlert(h.ID, planned("done", "bogus", "", 1700000600), true)
+	want = []string{"act update working 1700000000 false", "act update failed 1700000000 true resume@1700003600", "act update working 1700000000 true",
+		"act update done 1700000000 true continue@1700000600 · Run the tests", "act end done 1700000000 true"}
+	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("planned: %v", got)
 	}
 
 	// What the agent is doing is pushed as it changes, on one line and cut short, the phase's timer left where it is.

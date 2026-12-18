@@ -58,13 +58,23 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 		if s := th.GetPhaseSince(); s != nil {
 			since = s.AsTime()
 		}
-		st := sentState{th.GetPhase(), th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal(), rules.Activity(th.GetPhase(), th.GetActivity(), th.GetWaitingFor()), th.GetTitle(), since}
+		st := sentState{th.GetPhase(), th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal(), rules.Activity(th.GetPhase(), th.GetActivity(), th.GetWaitingFor()), th.GetTitle(), since, "", time.Time{}}
+		// What the host will do by itself, the resume first, as a planned send waits on none.
+		switch {
+		case th.GetResumeAt() != nil:
+			st.planned, st.until = rules.PlannedResume, th.GetResumeAt().AsTime()
+		case th.GetContinueAt() != nil:
+			st.planned, st.until, st.activity = rules.PlannedContinue, th.GetContinueAt().AsTime(), th.GetContinueText()
+		}
 		if states[th.GetId()] == st {
 			return
 		}
 		states[th.GetId()] = st
 		al := &inabav1.Alert{Event: rules.EventThreadState, ThreadId: th.GetId(), Message: st.phase, AgentsRunning: st.running, AgentsTotal: st.total,
-			Activity: st.activity, ThreadTitle: st.title}
+			Activity: st.activity, ThreadTitle: st.title, Planned: st.planned}
+		if !st.until.IsZero() {
+			al.Until = timestamppb.New(st.until)
+		}
 		if !since.IsZero() {
 			al.At = th.GetPhaseSince()
 		}
@@ -85,6 +95,8 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 	stop := h.Follow(func(e *inabav1.Event) bool {
 		return e.GetTurnEnded() != nil || e.GetPermissionRequest() != nil || e.GetFormRequest() != nil || e.GetNotice().GetNotified() ||
 			e.GetTurnStarted() != nil || e.GetPermissionResolved() != nil || e.GetThreadTitle() != nil || e.GetRewound() != nil ||
+			// A send planned or called off, a resume called off.
+			e.GetPromptSuggestions() != nil || e.GetQueueChanged() != nil ||
 			(e.GetToolCall() != nil && (e.GetToolCall().Title != "" || e.GetToolCall().Background != nil || len(e.GetToolCall().Agents) > 0))
 	}, func(te module.ThreadEvent) {
 		if te.Copied {
@@ -172,6 +184,8 @@ type sentState struct {
 	activity       string
 	title          string
 	since          time.Time // when the phase began, zero when not known
+	planned        string    // rules.Planned…, "" when nothing is
+	until          time.Time // when what is planned happens
 }
 
 // setPhase notes the thread's phase and when it began, which every client times from, once here: a turn from

@@ -28,6 +28,13 @@ const (
 	PhaseFailed   = "failed"
 )
 
+// What a thread.state tells the host will do by itself (Alert.planned), with when (Alert.until): go on once the
+// agent's usage limit resets (the thread's resume_at), or send its suggestion (continue_at).
+const (
+	PlannedResume   = "resume"
+	PlannedContinue = "continue"
+)
+
 // ChannelEvents are the events a notification channel can be sent, in the order they are offered.
 // A channel that names none is sent them all, and any added later.
 var ChannelEvents = []string{EventTurnEnded, EventTurnFailed, EventInputNeeded, EventAgentNotified}

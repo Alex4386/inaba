@@ -45,6 +45,14 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   again a minute later. Any message, turn start, interrupt, rewind, `CancelResume`, the setting turned off or the
   thread deleted clears it; one due in an archived thread, or where the setting no longer holds, is dropped, and
   auto-archiving leaves a thread with one. It is kept in the thread's meta, and `ResumeTurns` arms it again after a restart.
+  Auto-continue (`internal/host/autocontinue.go`) is built the same way: a turn that ends well with the agent's prompt
+  suggestions (in either order) sets `Thread.continue_at`/`continue_text` to the first suggestion after the wait, where
+  the setting resolves on (`auto_continue[:p:<project>|:t:<thread>]` rows, value `<0|1>:<minutes>`, the wait from the
+  narrowest level that sets one, else 10 minutes; `GetAutoContinue`/`SetAutoContinue`). Nothing is planned with a
+  message queued or a resume planned. The timer queues the text at the head (`continueAfterWait`), or drops the plan if
+  the thread is no longer idle; `SendContinueNow` fires it at once, `CancelContinue` drops it, and the same events as
+  auto-resume clear it. Both plans ride on `thread.state` alerts (`Alert.planned`/`until`), and the server then pushes a
+  Live Activity a countdown (`TurnState.planned`/`until`) in place of its end.
   Background agents (a workflow's agents, a subagent) are read on request, never from `_meta`: one Go interface,
   `provider.AgentReader` (`AgentGroups`, `AgentSteps`) on an open Session, and `provider.AgentRecords` on a Provider
   for a closed one, behind the host's `ListAgentGroups`/`WatchAgentGroups` and `GetWorkflowAgent`/`WatchWorkflowAgent`

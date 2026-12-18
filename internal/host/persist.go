@@ -155,7 +155,7 @@ func (h *Host) OpenData(path string) error {
 		if err := db.Where("thread_id = ?", meta.Id).Order("seq").Find(&saved).Error; err != nil {
 			return err
 		}
-		t := &thread{prov: prov, save: h.save, learned: h.learn(meta.Provider), show: func(o []*inabav1.SessionOption) []*inabav1.SessionOption { return h.shown(meta.Provider, o) }, bus: h.bus, fromModules: h.sessionExtras, env: h.threadEnv, autoResume: h.autoResumes, meta: meta, changed: make(chan struct{})}
+		t := &thread{prov: prov, save: h.save, learned: h.learn(meta.Provider), show: func(o []*inabav1.SessionOption) []*inabav1.SessionOption { return h.shown(meta.Provider, o) }, bus: h.bus, fromModules: h.sessionExtras, env: h.threadEnv, autoResume: h.autoResumes, autoContinue: h.autoContinues, meta: meta, changed: make(chan struct{})}
 		for _, s := range saved {
 			e := &inabav1.Event{}
 			if err := proto.Unmarshal(s.Data, e); err != nil {
@@ -271,6 +271,9 @@ func (h *Host) ResumeTurns() {
 			t.mu.Lock()
 			if t.meta.ResumeAt != nil {
 				t.armResume()
+			}
+			if t.meta.ContinueAt != nil {
+				t.armContinue()
 			}
 			t.mu.Unlock()
 			t.runNext()

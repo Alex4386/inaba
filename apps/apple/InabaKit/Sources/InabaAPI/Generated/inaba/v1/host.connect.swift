@@ -98,6 +98,25 @@ public protocol Inaba_V1_ThreadServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `setAutoResume`(request: Inaba_V1_SetAutoResumeRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_AutoResumes>
 
+    /// Whether a turn that ends offering suggestions sends the first one by itself after a wait (continue_at), at
+    /// every level: a thread's setting overrides its project's, which overrides the host's. Off until someone sets
+    /// it. Anyone on the host may see it.
+    @available(iOS 13, *)
+    func `getAutoContinue`(request: Inaba_V1_GetAutoContinueRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_AutoContinues>
+
+    /// Sets or clears one level: the host's needs host-settings, a project's needs projects, a thread's its seat.
+    /// Turning it off calls off the sends planned where it no longer holds.
+    @available(iOS 13, *)
+    func `setAutoContinue`(request: Inaba_V1_SetAutoContinueRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_AutoContinues>
+
+    /// Sends the planned message (Thread.continue_text) now.
+    @available(iOS 13, *)
+    func `sendContinueNow`(request: Inaba_V1_SendContinueNowRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Thread>
+
+    /// Calls off the planned send (Thread.continue_at). The suggestion stays offered.
+    @available(iOS 13, *)
+    func `cancelContinue`(request: Inaba_V1_CancelContinueRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Thread>
+
     /// Answers a permission request.
     @available(iOS 13, *)
     func `respond`(request: Inaba_V1_RespondRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_RespondResponse>
@@ -307,6 +326,26 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
     }
 
     @available(iOS 13, *)
+    public func `getAutoContinue`(request: Inaba_V1_GetAutoContinueRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_AutoContinues> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/GetAutoContinue", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `setAutoContinue`(request: Inaba_V1_SetAutoContinueRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_AutoContinues> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/SetAutoContinue", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `sendContinueNow`(request: Inaba_V1_SendContinueNowRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_Thread> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/SendContinueNow", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `cancelContinue`(request: Inaba_V1_CancelContinueRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_Thread> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/CancelContinue", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `respond`(request: Inaba_V1_RespondRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_RespondResponse> {
         return await self.client.unary(path: "/inaba.v1.ThreadService/Respond", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -418,6 +457,10 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
             public static let cancelResume = Connect.MethodSpec(name: "CancelResume", service: "inaba.v1.ThreadService", type: .unary)
             public static let getAutoResume = Connect.MethodSpec(name: "GetAutoResume", service: "inaba.v1.ThreadService", type: .unary)
             public static let setAutoResume = Connect.MethodSpec(name: "SetAutoResume", service: "inaba.v1.ThreadService", type: .unary)
+            public static let getAutoContinue = Connect.MethodSpec(name: "GetAutoContinue", service: "inaba.v1.ThreadService", type: .unary)
+            public static let setAutoContinue = Connect.MethodSpec(name: "SetAutoContinue", service: "inaba.v1.ThreadService", type: .unary)
+            public static let sendContinueNow = Connect.MethodSpec(name: "SendContinueNow", service: "inaba.v1.ThreadService", type: .unary)
+            public static let cancelContinue = Connect.MethodSpec(name: "CancelContinue", service: "inaba.v1.ThreadService", type: .unary)
             public static let respond = Connect.MethodSpec(name: "Respond", service: "inaba.v1.ThreadService", type: .unary)
             public static let setMode = Connect.MethodSpec(name: "SetMode", service: "inaba.v1.ThreadService", type: .unary)
             public static let raw = Connect.MethodSpec(name: "Raw", service: "inaba.v1.ThreadService", type: .unary)

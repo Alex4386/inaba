@@ -61,6 +61,8 @@ type liveActivity struct {
 	phase  string
 	agents agentCounts
 	at     time.Time
+	// plan is what the host will do by itself, as last pushed.
+	plan plan
 	// activity is what the agent was doing, and title the thread's, as last pushed with the phase,
 	// and pushed when that was.
 	activity, title string
@@ -81,6 +83,12 @@ type liveActivity struct {
 	sentAt int64
 }
 
+// plan is what a thread.state tells the host will do by itself (rules.Planned…) and when; zero when nothing.
+type plan struct {
+	planned string
+	until   time.Time
+}
+
 // agentCounts are a thread's background agents running and in all, as thread.state tells them.
 type agentCounts struct{ running, total uint32 }
 
@@ -96,6 +104,18 @@ type seenPhase struct {
 	activity, title string
 	at, seen        time.Time
 	stamp           int64
+	plan            plan
+}
+
+// ended says whether the state ends a thread's activities: a turn over with nothing planned after it. One the
+// host will go on with by itself (a resume after a usage limit, a suggestion sent) counts down instead.
+func (p seenPhase) ended() bool {
+	return (p.phase == rules.PhaseDone || p.phase == rules.PhaseFailed) && p.plan.planned == ""
+}
+
+// take notes p as pushed to a.
+func (a *liveActivity) take(p seenPhase) {
+	a.phase, a.agents, a.at, a.activity, a.title, a.plan, a.pushed = p.phase, p.agents, p.at, p.activity, p.title, p.plan, time.Now()
 }
 
 // duePush is an activity due a state, and whether at high priority: a change of phase, which the
@@ -254,19 +274,26 @@ func (s *Server) answered(key activityKey, th *inabav1.Thread, asked time.Time) 
 		at = th.GetPhaseSince().AsTime()
 	}
 	seen := seenPhase{th.GetPhase(), agentCounts{th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal()},
-		liveText(rules.Activity(th.GetPhase(), th.GetActivity(), th.GetWaitingFor())), liveText(th.GetTitle()), at, time.Now(), s.stamp()}
+		liveText(rules.Activity(th.GetPhase(), th.GetActivity(), th.GetWaitingFor())), liveText(th.GetTitle()), at, time.Now(), s.stamp(), plan{}}
 	if seen.agents.running > seen.agents.total {
 		seen.agents = agentCounts{}
 	}
+	// As the host's alerts tell it (WatchAlerts' tell).
+	switch {
+	case th.GetResumeAt() != nil:
+		seen.plan = plan{rules.PlannedResume, th.GetResumeAt().AsTime()}
+	case th.GetContinueAt() != nil:
+		seen.plan, seen.activity = plan{rules.PlannedContinue, th.GetContinueAt().AsTime()}, liveText(th.GetContinueText())
+	}
 	s.seePhase(key, seen)
-	ended := seen.phase == rules.PhaseDone || seen.phase == rules.PhaseFailed
+	ended := seen.ended()
 	var due []duePush
 	for _, a := range slices.Clone(s.activities[key]) {
 		// An end from before the app started a is the turn before's, as followActivity has it.
 		if a.phase != "" || ended && !a.since.IsZero() && seen.at.Before(a.since.Add(-startSkew)) {
 			continue
 		}
-		a.phase, a.agents, a.at, a.activity, a.title, a.pushed = seen.phase, seen.agents, seen.at, seen.activity, seen.title, time.Now()
+		a.take(seen)
 		if ended {
 			s.dropActivity(key, a)
 		}
@@ -289,10 +316,10 @@ func (s *Server) followActivity(key activityKey, a *liveActivity) (seenPhase, bo
 	}
 	s.activities[key] = slices.DeleteFunc(s.activities[key], a.same)
 	seen, ok := s.seenPhases[key]
-	ended := seen.phase == rules.PhaseDone || seen.phase == rules.PhaseFailed
+	ended := seen.ended()
 	before := ended && !a.since.IsZero() && seen.at.Before(a.since.Add(-startSkew))
 	if ok && time.Since(seen.seen) < phaseMemory && !before {
-		a.phase, a.agents, a.at, a.activity, a.title, a.pushed = seen.phase, seen.agents, seen.at, seen.activity, seen.title, time.Now()
+		a.take(seen)
 		if ended {
 			if len(s.activities[key]) == 0 {
 				delete(s.activities, key)
@@ -353,6 +380,7 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 	key := activityKey{hostID, al.ThreadId}
 	phase, activity, title := "", "", ""
 	var agents agentCounts
+	var pl plan
 	switch {
 	case al.Event == rules.EventThreadDeleted:
 		// Nothing more is coming on it: its activities end as a finished turn's do.
@@ -368,6 +396,9 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 		// Kept short: they ride in a push, whose payload is small. An older host tells no title, and
 		// the app keeps the one it started with.
 		activity, title = liveText(al.Activity), liveText(al.ThreadTitle)
+		if (al.Planned == rules.PlannedResume || al.Planned == rules.PlannedContinue) && al.Until != nil {
+			pl = plan{al.Planned, al.Until.AsTime()}
+		}
 	case !phases:
 		phase = legacyPhases[al.Event]
 	}
@@ -381,7 +412,7 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 		at = al.At.AsTime()
 	}
 	s.activitiesMu.Lock()
-	seen := seenPhase{phase, agents, activity, title, at, time.Now(), s.stamp()}
+	seen := seenPhase{phase, agents, activity, title, at, time.Now(), s.stamp(), pl}
 	s.seePhase(key, seen)
 	var due []duePush
 	later := false
@@ -394,13 +425,16 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 		switch {
 		case a.phase != phase:
 			high = a.phase != "" || phase != rules.PhaseWorking
+		case a.plan != pl:
+			// A countdown begun or called off, which the person waits on as on a phase.
+			high = true
 		case a.agents == agents && a.at.Equal(at) && a.activity == activity && a.title == title:
 			continue
 		case time.Since(a.pushed) < activityEvery:
 			later = true
 			continue
 		}
-		a.phase, a.agents, a.at, a.activity, a.title, a.pushed = phase, agents, at, activity, title, time.Now()
+		a.take(seen)
 		due = append(due, duePush{a, high})
 	}
 	if later && s.activityLater[key] == nil {
@@ -410,7 +444,7 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 		s.activityLater[key] = time.AfterFunc(activityEvery, func() { s.pushActivityLater(hostID, key) })
 	}
 	// An ended turn ends its activities: the server forgets them as it pushes the end.
-	if phase == rules.PhaseDone || phase == rules.PhaseFailed {
+	if seen.ended() {
 		delete(s.activities, key)
 	}
 	s.activitiesMu.Unlock()
@@ -543,19 +577,25 @@ func (s *Server) pushActivities(hostID string, key activityKey, st seenPhase, du
 		Title         string `json:"title,omitempty"`
 		HostName      string `json:"hostName,omitempty"`
 		Sent          int64  `json:"sent"`
-		Host          string `json:"host,omitempty"`
-		Thread        string `json:"thread,omitempty"`
+		// What the host will do by itself (rules.Planned…), and when, in seconds since 1970: a countdown in place of the end.
+		Planned string `json:"planned,omitempty"`
+		Until   int64  `json:"until,omitempty"`
+		Host    string `json:"host,omitempty"`
+		Thread  string `json:"thread,omitempty"`
 	}
 	var atUnix int64
 	var atStamp *timestamppb.Timestamp
 	if !at.IsZero() {
 		atUnix, atStamp = at.Unix(), timestamppb.New(at)
 	}
-	ts := turnState{phase, atUnix, agents.running, agents.total, st.activity, st.title, push.Cut(hostName, maxActivityText), st.stamp, "", ""}
+	ts := turnState{phase, atUnix, agents.running, agents.total, st.activity, st.title, push.Cut(hostName, maxActivityText), st.stamp, st.plan.planned, 0, "", ""}
+	if !st.plan.until.IsZero() {
+		ts.Until = st.plan.until.Unix()
+	}
 	state, _ := json.Marshal(ts)
 	ts.Host, ts.Thread = hostID, key.thread
 	fcmState, _ := json.Marshal(ts)
-	end := phase == rules.PhaseDone || phase == rules.PhaseFailed
+	end := st.ended()
 	event := "update"
 	if end {
 		event = "end"
@@ -659,11 +699,11 @@ func (s *Server) retryActivity(hostID string, key activityKey, a *liveActivity) 
 		st = &seen
 	}
 	if st != nil && kept {
-		a.phase, a.agents, a.at, a.activity, a.title, a.pushed = st.phase, st.agents, st.at, st.activity, st.title, time.Now()
+		a.take(*st)
 	}
 	s.activitiesMu.Unlock()
 	// One no longer followed went with its end, or was replaced by the device's next activity.
-	if st == nil || !kept && (replaced || st.phase != rules.PhaseDone && st.phase != rules.PhaseFailed) {
+	if st == nil || !kept && (replaced || !st.ended()) {
 		return
 	}
 	s.pushActivities(hostID, key, *st, []duePush{{a, high}})

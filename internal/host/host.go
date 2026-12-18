@@ -178,6 +178,12 @@ type thread struct {
 	autoResume func(*inabav1.Thread) bool
 	// resumeTimer fires the resume planned at meta.resume_at; under mu.
 	resumeTimer *time.Timer
+	// autoContinue is whether the thread sends its agent's first suggestion by itself, and after how long (Host.autoContinues).
+	autoContinue func(*inabav1.Thread) (bool, time.Duration)
+	// continueTimer fires the send planned at meta.continue_at; under mu.
+	continueTimer *time.Timer
+	// suggested is what the agent last offered the person to say next, until they say something; under mu.
+	suggested []string
 	// copying is set while a fork copies events in: history, not news.
 	copying bool
 	// background is how many of each background workflow's agents run, and it has in all, by the tool
@@ -313,6 +319,8 @@ func (t *thread) emit(e *inabav1.Event) {
 			t.meta.Title = threadlog.TitleFrom(p.UserMessage.Text)
 		}
 		t.clearResume()
+		t.clearContinue()
+		t.suggested = nil
 	case *inabav1.Event_ToolCall:
 		if p.ToolCall.Title != "" {
 			t.meta.Activity = p.ToolCall.Title
@@ -342,12 +350,23 @@ func (t *thread) emit(e *inabav1.Event) {
 		t.meta.Activity = ""
 		t.meta.LastTurnFailed = false
 		t.clearResume()
+		t.clearContinue()
+		t.suggested = nil
 	case *inabav1.Event_TurnEnded:
 		t.inTurn = false
 		t.meta.Status = inabav1.ThreadStatus_THREAD_STATUS_IDLE
 		t.meta.Activity = ""
 		t.meta.LastTurnFailed = p.TurnEnded.Error != ""
 		t.planResume(p.TurnEnded.Error, e.Time.AsTime())
+		t.planContinue(e.Time.AsTime())
+	case *inabav1.Event_PromptSuggestions:
+		// Offered after its turn ended, as Claude Code does, or before: planned once both are so.
+		t.suggested = p.PromptSuggestions.Suggestions
+		if len(t.suggested) == 0 {
+			t.clearContinue()
+		} else if t.meta.ContinueAt == nil && !t.inTurn {
+			t.planContinue(e.Time.AsTime())
+		}
 	case *inabav1.Event_ModeChanged:
 		t.meta.Mode = p.ModeChanged.Mode
 	case *inabav1.Event_Rewound:
@@ -355,6 +374,8 @@ func (t *thread) emit(e *inabav1.Event) {
 		// The failed turn, if any, was taken back with the rest.
 		t.meta.LastTurnFailed = false
 		t.clearResume()
+		t.clearContinue()
+		t.suggested = nil
 	}
 	t.setPhase(e)
 	if t.bus != nil {
@@ -877,15 +898,16 @@ func (h *Host) CreateThread(ctx context.Context, req *inabav1.CreateThreadReques
 		}
 	}
 	t := &thread{
-		prov:        prov,
-		save:        h.save,
-		learned:     h.learn(req.Provider),
-		show:        func(o []*inabav1.SessionOption) []*inabav1.SessionOption { return h.shown(req.Provider, o) },
-		bus:         h.bus,
-		fromModules: h.sessionExtras,
-		env:         h.threadEnv,
-		autoResume:  h.autoResumes,
-		changed:     make(chan struct{}),
+		prov:         prov,
+		save:         h.save,
+		learned:      h.learn(req.Provider),
+		show:         func(o []*inabav1.SessionOption) []*inabav1.SessionOption { return h.shown(req.Provider, o) },
+		bus:          h.bus,
+		fromModules:  h.sessionExtras,
+		env:          h.threadEnv,
+		autoResume:   h.autoResumes,
+		autoContinue: h.autoContinues,
+		changed:      make(chan struct{}),
 		// Taking up a session from elsewhere brings its conversation in as it opens.
 		importing: req.NativeSessionId != "",
 		meta: &inabav1.Thread{
@@ -1198,11 +1220,13 @@ func (h *Host) DeleteThread(ctx context.Context, req *inabav1.DeleteThreadReques
 	t.mu.Lock()
 	t.closed = true
 	t.clearResume()
+	t.clearContinue()
 	t.mu.Unlock()
 	t.closeSession()
 	t.closeTerminal()
 	t.save.delete(req.ThreadId)
 	_ = h.dropSetting(autoResumeKey + ":t:" + req.ThreadId)
+	_ = h.dropSetting(autoContinueKey + ":t:" + req.ThreadId)
 	h.bus.gone(req.ThreadId)
 	dropCheckpoints(ctx, t.snapshot().Cwd, req.ThreadId)
 	h.removeWorktree(ctx, t.snapshot())

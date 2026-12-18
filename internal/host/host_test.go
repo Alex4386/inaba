@@ -108,6 +108,10 @@ func (s *fakeSession) Prompt(_ context.Context, p provider.Prompt) (string, erro
 		// An agent that ended the turn early, with no error.
 		return stop, nil
 	}
+	if next, ok := strings.CutPrefix(text, "suggest:"); ok {
+		// Offers the person something to say next, as Claude Code's prompt suggestions.
+		s.emit(&inabav1.Event{Payload: &inabav1.Event_PromptSuggestions{PromptSuggestions: &inabav1.PromptSuggestions{Suggestions: []string{next, "other"}}}})
+	}
 	if name, ok := strings.CutPrefix(text, "title:"); ok {
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_ThreadTitle{ThreadTitle: &inabav1.ThreadTitle{Title: name}}})
 	}

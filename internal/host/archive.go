@@ -85,7 +85,7 @@ func (h *Host) archiveQuiet(now time.Time) int {
 	var quiet []string
 	for _, t := range threads {
 		m := t.snapshot()
-		if m.Labels["archived"] == "" && m.Labels["pinned"] == "" && m.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE && m.ResumeAt == nil && m.UpdatedAt != nil && m.UpdatedAt.AsTime().Before(cutoff) {
+		if m.Labels["archived"] == "" && m.Labels["pinned"] == "" && m.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE && m.ResumeAt == nil && m.ContinueAt == nil && m.UpdatedAt != nil && m.UpdatedAt.AsTime().Before(cutoff) {
 			quiet = append(quiet, m.Id)
 		}
 	}

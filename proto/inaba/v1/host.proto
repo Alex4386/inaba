@@ -140,6 +140,13 @@ message Thread {
   // queue is paused until then. Cleared when that message is sent, when anyone sends, starts, stops or rewinds
   // a turn, when auto-resume is turned off for it, or by CancelResume. Unset: nothing is planned.
   google.protobuf.Timestamp resume_at = 36;
+  // When the agent's first suggestion (PromptSuggestions) is sent by itself, as auto-continue is on for the
+  // thread (GetAutoContinue): its wait past the end of the turn that offered it. Cleared when anyone sends,
+  // starts, stops or rewinds a turn, when auto-continue is turned off for it, or by CancelContinue. Unset:
+  // nothing is planned.
+  google.protobuf.Timestamp continue_at = 37;
+  // What is sent at continue_at.
+  string continue_text = 38;
 }
 
 // A point in an agent's session a new session can be forked from (ACP v2 session cursors).
@@ -813,6 +820,28 @@ service ThreadService {
       body: "*"
     };
   }
+  // Whether a turn that ends offering suggestions sends the first one by itself after a wait (continue_at), at
+  // every level: a thread's setting overrides its project's, which overrides the host's. Off until someone sets
+  // it. Anyone on the host may see it.
+  rpc GetAutoContinue(GetAutoContinueRequest) returns (AutoContinues) {
+    option (google.api.http) = {get: "/v1/auto-continue"};
+  }
+  // Sets or clears one level: the host's needs host-settings, a project's needs projects, a thread's its seat.
+  // Turning it off calls off the sends planned where it no longer holds.
+  rpc SetAutoContinue(SetAutoContinueRequest) returns (AutoContinues) {
+    option (google.api.http) = {
+      put: "/v1/auto-continue"
+      body: "*"
+    };
+  }
+  // Sends the planned message (Thread.continue_text) now.
+  rpc SendContinueNow(SendContinueNowRequest) returns (Thread) {
+    option (google.api.http) = {post: "/v1/threads/{thread_id}/continue"};
+  }
+  // Calls off the planned send (Thread.continue_at). The suggestion stays offered.
+  rpc CancelContinue(CancelContinueRequest) returns (Thread) {
+    option (google.api.http) = {delete: "/v1/threads/{thread_id}/continue-at"};
+  }
   // Answers a permission request.
   rpc Respond(RespondRequest) returns (RespondResponse) {
     option (google.api.http) = {
@@ -1214,6 +1243,41 @@ message SetAutoResumeRequest {
   string thread_id = 2;
   // Unset clears a project's or thread's level, so it follows the one below again; the host's turns off.
   optional bool on = 3;
+}
+
+message GetAutoContinueRequest {}
+
+// Auto-continue as one level sets it.
+message AutoContinue {
+  bool on = 1;
+  // How long to wait before sending; 0 follows the level below (10 minutes at the host).
+  uint32 wait_minutes = 2;
+}
+
+// Auto-continue, as each level sets it. A project or thread left out follows the level below.
+message AutoContinues {
+  // The host's own, for threads with nothing narrower; off until set.
+  AutoContinue host = 1;
+  // By project id.
+  map<string, AutoContinue> projects = 2;
+  // By thread id.
+  map<string, AutoContinue> threads = 3;
+}
+
+message SetAutoContinueRequest {
+  // At most one of these: neither sets the host's own.
+  string project_id = 1;
+  string thread_id = 2;
+  // Unset clears a project's or thread's level, so it follows the one below again; the host's turns off.
+  optional AutoContinue setting = 3;
+}
+
+message SendContinueNowRequest {
+  string thread_id = 1;
+}
+
+message CancelContinueRequest {
+  string thread_id = 1;
 }
 
 message InterruptRequest {
@@ -2475,4 +2539,8 @@ message Alert {
   // The seq of the event the alert is about, so the server can tell whether a person who read the
   // thread up to a seq saw it. 0 from an older host.
   uint64 seq = 14;
+  // For thread.state, what the host will do by itself and when: "resume" once a usage limit resets (the
+  // thread's resume_at) or "continue" with its suggestion (continue_at); empty, nothing. An older server ignores it.
+  google.protobuf.Timestamp until = 15;
+  string planned = 16;
 }
