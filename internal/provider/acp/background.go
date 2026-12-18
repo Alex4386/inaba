@@ -23,7 +23,7 @@ import (
 // until the session closes, and a workflow without agents, rather than failing anything.
 
 // How often the transcript is read for what is new.
-var backgroundPoll = 2 * time.Second
+var backgroundPoll = tuned(2 * time.Second)
 
 // How often the transcript is looked for while it is not found and nothing hints it is there now: an agent other
 // than Claude Code has none.
@@ -142,7 +142,7 @@ func (s *session) watchTranscript(root string) {
 	x := workflow.NewIndex(root, string(s.id))
 	s.files = x
 	s.mu.Unlock()
-	tick := time.NewTicker(backgroundPoll)
+	tick := time.NewTicker(backgroundPoll.get())
 	defer tick.Stop()
 	var looked time.Time
 	// want is a nudge not yet followed by a look for the transcript: a call that came within backgroundPoll of the
@@ -174,7 +174,7 @@ func (s *session) watchTranscript(root string) {
 			want = want || nudged
 			wait := findEvery
 			if want {
-				wait = backgroundPoll
+				wait = backgroundPoll.get()
 			}
 			if find = time.Since(looked) >= wait; find {
 				looked, want = time.Now(), false

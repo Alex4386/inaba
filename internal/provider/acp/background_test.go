@@ -107,11 +107,11 @@ func TestAResumedWorkflowRunsUnderItsLastCall(t *testing.T) {
 // may retry, is still watched: its result shows when it comes, however long after. The task's notification ends
 // the watch.
 func TestAQuietWorkflowAgentIsWatchedUntilItsTaskEnds(t *testing.T) {
-	polls, settle, idle := workflowPoll, workflowSettle, workflowIdle
-	workflowPoll, backgroundPoll, workflowSettle, workflowIdle = 10*time.Millisecond, 10*time.Millisecond, 50*time.Millisecond, 200*time.Millisecond
-	t.Cleanup(func() {
-		workflowPoll, backgroundPoll, workflowSettle, workflowIdle = polls, 2*time.Second, settle, idle
-	})
+	for v, d := range map[*tunable]time.Duration{workflowPoll: 10 * time.Millisecond, backgroundPoll: 10 * time.Millisecond, workflowSettle: 50 * time.Millisecond, workflowIdle: 200 * time.Millisecond} {
+		was := v.get()
+		v.Store(int64(d))
+		t.Cleanup(func() { v.Store(int64(was)) })
+	}
 	root := t.TempDir()
 	project := filepath.Join(root, "projects", "-w")
 	run := filepath.Join(project, "s", "subagents", "workflows", "wf_1")

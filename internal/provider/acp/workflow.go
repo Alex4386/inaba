@@ -1,6 +1,7 @@
 package acp
 
 import (
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -14,17 +15,28 @@ import (
 // workflow's files, found from its transcript (background.go), and shows its agents as
 // updates of the call that started it.
 
+// A duration a test shortens while a watch the test before it started may still read it.
+type tunable struct{ atomic.Int64 }
+
+func tuned(d time.Duration) *tunable {
+	t := &tunable{}
+	t.Store(int64(d))
+	return t
+}
+
+func (t *tunable) get() time.Duration { return time.Duration(t.Load()) }
+
 // How often a watched workflow's files are read.
-var workflowPoll = 2 * time.Second
+var workflowPoll = tuned(2 * time.Second)
 
 var (
 	// The journal has no end marker: once every agent has a result and none has started
 	// for this long, the workflow is taken to be over.
-	workflowSettle = time.Minute
+	workflowSettle = tuned(time.Minute)
 	// A workflow none of whose files is written for this long is left alone, in case the transcript never says it
 	// ended. Its agents can wait long on one call (a build, a Monitor) writing nothing, so this is long; the watch
 	// ends at the task's notification instead.
-	workflowIdle = 2 * time.Hour
+	workflowIdle = tuned(2 * time.Hour)
 )
 
 // startWorkflow watches the agents of the workflow the launch started, once.
@@ -54,7 +66,7 @@ func (s *session) showAgents(id string, agents []*inabav1.WorkflowAgent) {
 // continues another session it is found only once the run writes it.
 func (s *session) watchWorkflow(l workflow.Launch) {
 	id, dir := l.CallID, l.RunDir()
-	tick := time.NewTicker(workflowPoll)
+	tick := time.NewTicker(workflowPoll.get())
 	defer tick.Stop()
 	var last []*inabav1.WorkflowAgent
 	changed, settled := time.Now(), time.Time{}
@@ -111,10 +123,10 @@ func (s *session) watchWorkflow(l workflow.Launch) {
 			settled = time.Time{}
 		case settled.IsZero():
 			settled = time.Now()
-		case time.Since(settled) > workflowSettle:
+		case time.Since(settled) > workflowSettle.get():
 			return
 		}
-		if time.Since(changed) > workflowIdle {
+		if time.Since(changed) > workflowIdle.get() {
 			return
 		}
 	}
