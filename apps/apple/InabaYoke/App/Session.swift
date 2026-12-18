@@ -25,14 +25,20 @@ final class Session {
     }
 
     /// Waiting for the first unlock since a restart to read the sign-in.
-    private var unlocked: NSObjectProtocol?
+    private var unlocked: [NSObjectProtocol] = []
 
     init() {
         guard UIApplication.shared.isProtectedDataAvailable else {
-            // Woken by a push before the first unlock since a restart: the defaults and the Keychain cannot be read yet,
-            // and read as empty they would look like a first launch, which clears the sign-in.
-            unlocked = NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.restore() }
+            // Started before the first unlock since a restart (woken by a push, or prewarmed): the defaults and the
+            // Keychain cannot be read yet, and read as empty they would look like a first launch, which clears the
+            // sign-in. A process suspended at the unlock never hears of it, so becoming active reads it too.
+            unlocked = [UIApplication.protectedDataDidBecomeAvailableNotification, UIApplication.didBecomeActiveNotification].map { name in
+                NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        guard let self, !self.unlocked.isEmpty, UIApplication.shared.isProtectedDataAvailable else { return }
+                        self.restore()
+                    }
+                }
             }
             return
         }
@@ -41,8 +47,8 @@ final class Session {
 
     /// Reads the sign-in kept on this device.
     private func restore() {
-        if let unlocked { NotificationCenter.default.removeObserver(unlocked) }
-        unlocked = nil
+        unlocked.forEach(NotificationCenter.default.removeObserver)
+        unlocked = []
         signedOutReason = UserDefaults.standard.string(forKey: "signedOutReason")
         // The Keychain outlives the app; a token from before it was deleted is not signed in again.
         if !UserDefaults.standard.bool(forKey: "launched") {

@@ -29,7 +29,8 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
   server alone turns it into what the lists show (`internal/server/device.go`, Apple's model names in one table). It's named like `Inaba Yoke on iPhone, Dec 1, 2026` (`Session.device`), so
   it can be found and signed out there. If the server stops knowing it (`unauthenticated`), the app signs out. On iOS, signing out by itself (that, or a token
   left from before the app was installed again) is said on the sign-in with when, kept on the device until the next
-  sign-in; and woken by a push before the first unlock since a restart, the app reads its sign-in only once unlocked.
+  sign-in; and started before the first unlock since a restart (a push, or prewarming), the app reads its sign-in only once
+  unlocked, at the unlock or, if it was suspended then, when it next becomes active.
 - **Signing in**: always on the server's own sign-in page, the native app way (RFC 8252, with PKCE),
   so it offers whatever the server does (password and two-step, passkey, single sign-on) and the app
   draws no sign-in form of its own. Open `/ui/?app=<base64url SHA-256 of a verifier>` in the system's
