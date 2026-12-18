@@ -186,10 +186,12 @@ final class HostWorkspace {
             var m = marks ?? [:]
             // A mark made here while the list was on its way is kept when newer.
             for s in r.threads where s.seq > (m[s.threadID] ?? 0) { m[s.threadID] = s.seq }
-            marks = m
+            if m != marks { marks = m }
         }
-        if case .success(let r) = await snoozed { snoozes = Snoozes(r.snoozes) }
-        if case .success(let r) = await agents { providers = r.providers }
+        // Set only when changed: each set draws again what reads them, the open thread's More menu among them, which
+        // closed the submenu open in it every half minute.
+        if case .success(let r) = await snoozed, r.snoozes != snoozes.list { snoozes = Snoozes(r.snoozes) }
+        if case .success(let r) = await agents, r.providers != providers { providers = r.providers }
     }
 
     func agentName(_ provider: String) -> String {

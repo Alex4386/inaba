@@ -167,7 +167,7 @@ final class Session {
         // Signed in again, or out, in the meantime: this answer is about a token no longer used.
         guard self.inaba?.token == inaba.token else { return }
         switch res.result {
-        case .success(let u): user = u
+        case .success(let u): if u != user { user = u }
         case .failure(let e) where e.code == .unauthenticated:
             // As Account shows the server: its port too, which tells two servers on one machine apart.
             let server = [inaba.server.host(), inaba.server.port.map(String.init)].compactMap { $0 }.joined(separator: ":")

@@ -507,7 +507,7 @@ final class Conversation {
     // MARK: Beside the conversation
 
     private func loadProviders() async {
-        if let r = try? await service.listProviders(request: .init()).value() { providers = r.providers }
+        if let r = try? await service.listProviders(request: .init()).value(), r.providers != providers { providers = r.providers }
     }
 
     private func loadProject() async {
