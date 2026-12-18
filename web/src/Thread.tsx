@@ -2036,7 +2036,7 @@ function useOverflowing(group: IDockviewHeaderActionsProps["group"]) {
   return over;
 }
 
-/** A group's tabs, from a chevron while they do not all fit its strip: the app's menu, the one in front checked. */
+/** A group's tabs, from a chevron while they do not all fit its strip: the app's menu, the one in front shaded. */
 function DockOverflow({ group }: { group: IDockviewHeaderActionsProps["group"] }) {
   const { t } = useI18n();
   const dock = useDock();
@@ -2049,7 +2049,8 @@ function DockOverflow({ group }: { group: IDockviewHeaderActionsProps["group"] }
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto max-w-80 whitespace-nowrap">
         {group.panels.map((p) => (
-          <DropdownMenuCheckboxItem key={p.id} checked={group.activePanel?.id === p.id} onCheckedChange={() => p.api.setActive()}>
+          // The one in front shaded, as a picked row is: a tint of the theme's primary, so it reads apart from the hover in light and dark.
+          <DropdownMenuItem key={p.id} className={cn(group.activePanel?.id === p.id && "bg-primary/10 font-medium")} aria-current={group.activePanel?.id === p.id || undefined} onClick={() => p.api.setActive()}>
             <TabLabel tab={p.id} />
             {/* Closes it as its tab's × does, the menu left open for the next. */}
             {!dock.locked && (
@@ -2069,7 +2070,7 @@ function DockOverflow({ group }: { group: IDockviewHeaderActionsProps["group"] }
                 <XIcon className="size-3.5" />
               </span>
             )}
-          </DropdownMenuCheckboxItem>
+          </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
