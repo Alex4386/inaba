@@ -1423,6 +1423,14 @@
     <string name="auto_resume_detail">에이전트의 사용량 한도에 걸려 턴이 멈추면, 한도가 초기화될 때 스레드가 자동으로 “continue”를 보냅니다.</string>
     <string name="auto_resume_follow_host">호스트 설정 따르기</string>
     <string name="continues_at">%1$s에 계속</string>
+    <string name="auto_continue_title">추천 메시지로 자동 계속</string>
+    <string name="auto_continue_detail">턴이 추천 메시지와 함께 끝나면, 기다린 뒤 스레드가 첫 번째 추천 메시지를 자동으로 보냅니다.</string>
+    <string name="auto_continue_wait">대기 시간</string>
+    <string name="auto_continue_minutes">%1$d분</string>
+    <string name="continue_sends_in">%1$s 후 보냄</string>
+    <string name="continue_send_now">지금 보내기</string>
+    <string name="quota_exceeded">사용량 한도 초과</string>
+    <string name="live_continues">추천 메시지를 보낼 예정</string>
     <string name="usage_across_hosts_detail">쓰고 있는 호스트를 모두 합친 사용량입니다. 호스트마다 내 것만이 아니라 그 호스트의 모든 사람이 쓴 턴이 들어갑니다.</string>
     <string name="usage_left_out">오프라인이거나 응답하지 않아 빠진 호스트: %1$s</string>
     <plurals name="turns_count">

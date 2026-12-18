@@ -30,11 +30,14 @@ import org.json.JSONObject
  * thread: InabaActivity's TurnState. at is when the phase began, in milliseconds, as the host says it (Thread.phase_since);
  * 0 when it does not, and no time shows: never the device's own clock. title is the thread's as it is now, empty
  * from an older server (the shown one stays then); sent the server's stamp for the state, 0 for one the app made itself.
+ * planned is what the host will do by itself once the turn is over, RESUME or CONTINUE (activity then being what it sends),
+ * and until when, in milliseconds: a countdown in place of the end; empty when nothing is.
  */
 data class TurnState(
     val phase: String, val at: Long, val running: Int = 0, val total: Int = 0, val activity: String = "", val title: String = "", val sent: Long = 0,
+    val planned: String = "", val until: Long = 0,
 ) {
-    val ended get() = phase == DONE || phase == FAILED
+    val ended get() = (phase == DONE || phase == FAILED) && planned.isEmpty()
 
     /**
      * Whether this state, pushed, takes the place of the one shown (its phase and stamp): not one older than it, held up on
@@ -43,8 +46,8 @@ data class TurnState(
      * shown (followed, in milliseconds): the turn before's, retried by the server after the app posted a new turn of its own,
      * whose stamp is 0. at is in whole seconds, so followed is too.
      */
-    fun replaces(shownPhase: String?, shownSent: Long, followed: Long) =
-        shownPhase != DONE && shownPhase != FAILED && (sent == 0L || sent > shownSent) && !(ended && at < Math.floorDiv(followed, 1000L) * 1000)
+    fun replaces(shownEnded: Boolean, shownSent: Long, followed: Long) =
+        !shownEnded && (sent == 0L || sent > shownSent) && !(ended && at < Math.floorDiv(followed, 1000L) * 1000)
 
     /** How far its background agents are, while some run: finished of all. */
     val agents: Pair<Int, Int>? get() = if (running in 1..total) (total - running) to total else null
@@ -55,6 +58,8 @@ data class TurnState(
         const val NEEDS_YOU = "needsYou"
         const val DONE = "done"
         const val FAILED = "failed"
+        const val RESUME = "resume"
+        const val CONTINUE = "continue"
 
         /**
          * Its turn's state from the thread as read: its phase and when that began as the host decides them, and what the
@@ -63,12 +68,23 @@ data class TurnState(
         fun of(thread: Host.Thread): TurnState? = if (thread.phase !in PHASES) null else TurnState(
             thread.phase,
             if (thread.hasPhaseSince()) ms(thread.phaseSince) else 0, thread.backgroundAgents, thread.backgroundAgentsTotal,
-            when (val s = thread.state) {
+            if (thread.hasContinueAt() && !thread.hasResumeAt()) thread.continueText else when (val s = thread.state) {
                 is ThreadState.Working -> s.what
                 is ThreadState.Waiting -> s.what
                 else -> ""
             }.let(::oneLine),
             oneLine(thread.title),
+            // As the host's thread.state tells them: a resume first, as a planned send waits on none.
+            planned = when {
+                thread.hasResumeAt() -> RESUME
+                thread.hasContinueAt() -> CONTINUE
+                else -> ""
+            },
+            until = when {
+                thread.hasResumeAt() -> ms(thread.resumeAt)
+                thread.hasContinueAt() -> ms(thread.continueAt)
+                else -> 0
+            },
         )
 
         /** What the agent is doing on one line and short, as the server pushes it: a command can be pages long. */
@@ -90,6 +106,7 @@ data class TurnState(
         fun of(json: JSONObject) = TurnState(
             json.optString("phase"), json.optLong("at") * 1000, json.optInt("agentsRunning"), json.optInt("agentsTotal"), json.optString("activity"),
             json.optString("title"), json.optLong("sent"),
+            json.optString("planned").takeIf { it == RESUME || it == CONTINUE }.orEmpty(), json.optLong("until") * 1000,
         )
     }
 }
@@ -107,14 +124,23 @@ data class LiveLook(
     val stop: Boolean,
     /** A progress bar while it goes on: indeterminate, or the agents' finished of all; none once it needs the person or ends. */
     val progress: Boolean,
-    /** What the agent is doing or waits on, shown in place of words while it goes on and no agents' counts are. */
+    /** What the agent is doing or waits on, shown in place of words while it goes on and no agents' counts are; what is sent, counting down to a send. */
     val text: String? = null,
+    /** A countdown to what the host will do by itself (TurnState.planned), in place of the end. */
+    val countdown: Boolean = false,
 ) {
     companion object {
         /** In place of the timer while the host has not said when the phase began. */
         const val NO_TIME = "-:--"
 
         fun of(s: TurnState): LiveLook {
+            if (s.planned.isNotEmpty()) {
+                val resume = s.planned == TurnState.RESUME
+                return LiveLook(
+                    if (resume) R.string.quota_exceeded else R.string.live_continues, null, null, timer = false, stop = false, progress = false,
+                    text = s.activity.takeIf { !resume && it.isNotEmpty() }, countdown = true,
+                )
+            }
             val going = s.phase == TurnState.WORKING || s.phase == TurnState.WAITING
             val agents = s.agents?.takeIf { going }
             val words = when {
@@ -152,6 +178,8 @@ object LiveUpdates {
     private const val ACTIVITY = "inaba.activity"
     private const val SENT = "inaba.sent"
     private const val FOLLOWED = "inaba.followed"
+    private const val PLANNED = "inaba.planned"
+    private const val UNTIL = "inaba.until"
     private const val TAG = "live:"
 
     fun channel(context: Context) = NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
@@ -160,6 +188,9 @@ object LiveUpdates {
         .setSound(null, null)
         .setVibrationEnabled(false)
         .build()
+
+    /** Whether a shown one is a turn's end, with nothing planned after it to count down to. */
+    private fun ended(e: android.os.Bundle) = e.getString(PHASE).let { it == TurnState.DONE || it == TurnState.FAILED } && e.getString(PLANNED).isNullOrEmpty()
 
     private fun tag(hostId: String, threadId: String) = TAG + Uri.encode(hostId) + "/" + Uri.encode(threadId)
 
@@ -194,7 +225,7 @@ object LiveUpdates {
         val shown = find(context, hostId, threadId) ?: return
         if (state.phase !in TurnState.PHASES) return
         val e = shown.extras
-        if (!state.replaces(e.getString(PHASE), e.getLong(SENT), e.getLong(FOLLOWED))) return
+        if (!state.replaces(ended(e), e.getLong(SENT), e.getLong(FOLLOWED))) return
         post(context, hostId, threadId, state.title.ifEmpty { title(shown) }, state, e.getLong(SEQ), e.getLong(FOLLOWED))
     }
 
@@ -211,10 +242,11 @@ object LiveUpdates {
         if (state.ended && thread.activitySeq <= e.getLong(SEQ)) return
         val name = state.title.ifEmpty { title(shown) }
         if (state.phase == e.getString(PHASE) && state.at == e.getLong(AT) && state.running == e.getInt(RUNNING) && state.total == e.getInt(TOTAL) &&
-            state.activity == e.getString(ACTIVITY).orEmpty() && name == title(shown)
+            state.activity == e.getString(ACTIVITY).orEmpty() && name == title(shown) && state.planned == e.getString(PLANNED).orEmpty() &&
+            state.until == e.getLong(UNTIL)
         ) return
         // Brought back from its end by a turn after it: the server forgot it as it pushed the end, so it is asked again.
-        val back = !state.ended && e.getString(PHASE).let { it == TurnState.DONE || it == TurnState.FAILED }
+        val back = !state.ended && ended(e)
         val followed = if (back) System.currentTimeMillis() else e.getLong(FOLLOWED)
         if (post(context, hostId, thread.id, name, state, e.getLong(SEQ), followed) && back) follow(context.applicationContext as YokeApp, hostId, thread.id, followed)
     }
@@ -236,7 +268,7 @@ object LiveUpdates {
 
     /** Asks the server again for each one shown, as it keeps them in memory alone: once its connection or registration is made. */
     fun resume(app: YokeApp) {
-        for ((h, t, n) in shown(app)) if (n.extras.getString(PHASE).let { it != TurnState.DONE && it != TurnState.FAILED }) follow(app, h, t, n.extras.getLong(FOLLOWED))
+        for ((h, t, n) in shown(app)) if (!ended(n.extras)) follow(app, h, t, n.extras.getLong(FOLLOWED))
     }
 
     /**
@@ -245,7 +277,7 @@ object LiveUpdates {
      */
     fun restarted(app: YokeApp) {
         val inaba = app.inaba.value ?: return
-        val hosts = shown(app).filter { it.third.extras.getString(PHASE).let { p -> p != TurnState.DONE && p != TurnState.FAILED } }.map { it.first }.toSet()
+        val hosts = shown(app).filter { !ended(it.third.extras) }.map { it.first }.toSet()
         if (hosts.isEmpty()) return
         resume(app)
         for (h in hosts) app.scope.launch {
@@ -290,10 +322,18 @@ object LiveUpdates {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(Notifier.open(context, hostId to threadId))
             .setOnlyAlertOnce(true)
-            .addExtras(bundleOf(PHASE to s.phase, AT to s.at, SEQ to seq, RUNNING to s.running, TOTAL to s.total, ACTIVITY to s.activity, SENT to s.sent, FOLLOWED to followed))
+            .addExtras(bundleOf(PHASE to s.phase, AT to s.at, SEQ to seq, RUNNING to s.running, TOTAL to s.total, ACTIVITY to s.activity, SENT to s.sent, FOLLOWED to followed, PLANNED to s.planned, UNTIL to s.until))
         if (s.ended) {
             // Shown a moment, as the Live Activity's end is, then gone: the finished turn's own notification says the rest.
             b.setTimeoutAfter(END_SHOWN).setAutoCancel(true).setStyle(NotificationCompat.BigTextStyle().bigText(words))
+        } else if (look.countdown) {
+            // Counting down to the resume or the send; the host's next state, at work or called off, takes its place. Kept a
+            // while past it, should that state be lost.
+            b.setOngoing(true).setRequestPromotedOngoing(true).setStyle(NotificationCompat.BigTextStyle().bigText(words))
+                .setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true).setWhen(s.until)
+                .setTimeoutAfter(maxOf(s.until - System.currentTimeMillis(), 0) + 3_600_000L)
+            if (s.planned == TurnState.CONTINUE) b.addAction(0, context.getString(R.string.continue_send_now), action(context, SEND_NOW, hostId, threadId))
+            b.addAction(0, context.getString(R.string.cancel), action(context, if (s.planned == TurnState.RESUME) CANCEL_RESUME else CANCEL_CONTINUE, hostId, threadId))
         } else {
             // ProgressStyle while it goes on, as the turn has a start and an end; BigTextStyle while it needs the person,
             // where a bar would say it moves. Both may be promoted.
@@ -324,6 +364,9 @@ object LiveUpdates {
 
     private const val STOP = "me.alex4386.inaba.yoke.live.STOP"
     private const val UNPIN = "me.alex4386.inaba.yoke.live.UNPIN"
+    private const val SEND_NOW = "me.alex4386.inaba.yoke.live.SEND_NOW"
+    private const val CANCEL_CONTINUE = "me.alex4386.inaba.yoke.live.CANCEL_CONTINUE"
+    private const val CANCEL_RESUME = "me.alex4386.inaba.yoke.live.CANCEL_RESUME"
 
     private fun action(context: Context, action: String, hostId: String, threadId: String): PendingIntent {
         val i = Intent(context, LiveUpdateReceiver::class.java).setAction(action).putExtra("host", hostId).putExtra("thread", threadId)
@@ -343,25 +386,35 @@ object LiveUpdates {
         }
     }
 
-    /** Stop and Unpin, from the notification: Stop through the app's client, the app started for it alone if need be. */
+    /**
+     * Stop, Unpin, and a countdown's Send Now and Cancel, from the notification: through the app's client, the app started for
+     * it alone if need be.
+     */
     class LiveUpdateReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val hostId = intent.getStringExtra("host") ?: return
             val threadId = intent.getStringExtra("thread") ?: return
             val app = context.applicationContext as YokeApp
-            when (intent.action) {
-                UNPIN -> NotificationManagerCompat.from(context).cancel(tag(hostId, threadId), 0)
-                STOP -> {
-                    val inaba = app.inaba.value ?: return
-                    val pending = goAsync()
-                    app.scope.launch {
-                        // The host lets one's own devices stop a turn whichever drives; someone else's seat refuses it, and
-                        // the turn goes on, shown as it is.
+            if (intent.action == UNPIN) {
+                NotificationManagerCompat.from(context).cancel(tag(hostId, threadId), 0)
+                return
+            }
+            val inaba = app.inaba.value ?: return
+            val threads = inaba.threads(hostId)
+            val pending = goAsync()
+            app.scope.launch {
+                // Someone else's seat refuses these, and the thread goes on, shown as it is; the host's next state moves the notification.
+                runCatching {
+                    when (intent.action) {
+                        // The host lets one's own devices stop a turn whichever drives.
                         // The turn only, as no question fits a notification: background work goes on, stopped from the thread.
-                        runCatching { inaba.threads(hostId).interrupt(Host.InterruptRequest.newBuilder().setThreadId(threadId).build()).getOrThrow() }
-                        pending.finish()
+                        STOP -> threads.interrupt(Host.InterruptRequest.newBuilder().setThreadId(threadId).build()).getOrThrow()
+                        SEND_NOW -> threads.sendContinueNow(Host.SendContinueNowRequest.newBuilder().setThreadId(threadId).build()).getOrThrow()
+                        CANCEL_CONTINUE -> threads.cancelContinue(Host.CancelContinueRequest.newBuilder().setThreadId(threadId).build()).getOrThrow()
+                        CANCEL_RESUME -> threads.cancelResume(Host.CancelResumeRequest.newBuilder().setThreadId(threadId).build()).getOrThrow()
                     }
                 }
+                pending.finish()
             }
         }
     }

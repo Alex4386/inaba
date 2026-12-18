@@ -178,6 +178,31 @@ private fun ResumePlan(vm: Conversation, at: Timestamp) {
 }
 
 /**
+ * How long until the host sends the agent's first suggestion by itself (auto-continue), counting down, with Send Now and
+ * Cancel for the driver, as the host holds them to the seat.
+ */
+@Composable
+private fun ContinuePlan(vm: Conversation, at: Timestamp) {
+    val until = ThreadLog.ms(at)
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(until) {
+        while (now < until) {
+            delay(1_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    val left = DateUtils.formatElapsedTime(maxOf(0, (until - now + 999) / 1000))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(Icons.Outlined.Schedule, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.continue_sends_in, left), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!vm.watching) {
+            TextButton(onClick = { vm.sendContinueNow() }) { Text(stringResource(R.string.continue_send_now)) }
+            TextButton(onClick = { vm.cancelContinue() }) { Text(stringResource(R.string.cancel)) }
+        }
+    }
+}
+
+/**
  * The queue, what the agent suggests saying next, the model and usage, then the box to write in with Stop and Send
  * beside it.
  */
@@ -205,9 +230,10 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
         // A compaction under way is said here, beside the background work, not in the conversation (threadlog.Blocks).
         val compacting = vm.log.items.any { it.hasCompaction() && it.compaction.status == "in_progress" }
         val chip = running.isNotEmpty() && onRunning != null
-        if (compacting || chip || steady.hasResumeAt()) {
+        if (compacting || chip || steady.hasResumeAt() || steady.hasContinueAt()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (steady.hasResumeAt()) ResumePlan(vm, steady.resumeAt)
+                if (steady.hasContinueAt()) ContinuePlan(vm, steady.continueAt)
                 if (compacting) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)

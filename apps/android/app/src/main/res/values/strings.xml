@@ -1448,6 +1448,14 @@
     <string name="auto_resume_detail">When the agent\'s usage limit stops a turn, the thread sends “continue” by itself once the limit resets.</string>
     <string name="auto_resume_follow_host">Follow the host\'s</string>
     <string name="continues_at">Continues at %1$s</string>
+    <string name="auto_continue_title">Continue with suggestions</string>
+    <string name="auto_continue_detail">When a turn ends with suggestions, the thread sends the first one by itself after the wait.</string>
+    <string name="auto_continue_wait">Wait</string>
+    <string name="auto_continue_minutes">%1$d min</string>
+    <string name="continue_sends_in">Sends in %1$s</string>
+    <string name="continue_send_now">Send Now</string>
+    <string name="quota_exceeded">Quota Exceeded</string>
+    <string name="live_continues">Sends the suggestion</string>
     <string name="usage_across_hosts_detail">Every host you use, added up. A host counts everyone\'s turns on it, not only yours.</string>
     <string name="usage_left_out">Not counted, as they are offline or could not say: %1$s</string>
     <plurals name="turns_count">

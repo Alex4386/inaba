@@ -1423,6 +1423,14 @@
     <string name="auto_resume_detail">エージェントの使用量の上限でターンが止まったとき、上限がリセットされたらスレッドが自動で「continue」を送信します。</string>
     <string name="auto_resume_follow_host">ホストの設定に従う</string>
     <string name="continues_at">%1$sに続行</string>
+    <string name="auto_continue_title">提案で自動的に続行</string>
+    <string name="auto_continue_detail">ターンが提案付きで終わると、待ち時間のあとにスレッドが最初の提案を自動で送信します。</string>
+    <string name="auto_continue_wait">待ち時間</string>
+    <string name="auto_continue_minutes">%1$d分</string>
+    <string name="continue_sends_in">%1$s後に送信</string>
+    <string name="continue_send_now">今すぐ送信</string>
+    <string name="quota_exceeded">使用量の上限に達しました</string>
+    <string name="live_continues">提案を送信予定</string>
     <string name="usage_across_hosts_detail">使っているすべてのホストの合計です。各ホストには自分の分だけでなく、そのホストの全員のターンが含まれます。</string>
     <string name="usage_left_out">オフラインまたは応答がなく含まれていないホスト: %1$s</string>
     <plurals name="turns_count">

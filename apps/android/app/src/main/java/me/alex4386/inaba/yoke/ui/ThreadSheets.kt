@@ -198,6 +198,7 @@ internal fun ThreadSettingsSheet(vm: Conversation, thread: Host.Thread, onDismis
         Footer(stringResource(if (thread.isWorking) R.string.language_wait else R.string.language_detail))
         // Held to the seat, as any change to the thread; the server checks it too.
         AutoResumeRow(vm.inaba, vm.hostId, threadId = thread.id, enabled = !vm.watching)
+        AutoContinueRow(vm.inaba, vm.hostId, threadId = thread.id, enabled = !vm.watching)
         Header(stringResource(R.string.session))
         Group(buildList<SheetRow> {
             add { shapes ->

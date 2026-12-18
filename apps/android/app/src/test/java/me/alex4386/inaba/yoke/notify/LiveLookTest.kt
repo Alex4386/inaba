@@ -69,23 +69,39 @@ class LiveLookTest {
     @Test
     fun aPushedStateReplacesOnlyAnOlderOneOfATurnGoingOn() {
         val pushed = TurnState(TurnState.WORKING, 1000, sent = 20)
-        assertEquals(true, pushed.replaces(TurnState.WORKING, 10, 0))
+        assertEquals(true, pushed.replaces(false, 10, 0))
         // One held up on the way, after a later one came.
-        assertEquals(false, pushed.replaces(TurnState.NEEDS_YOU, 20, 0))
-        assertEquals(false, pushed.replaces(TurnState.WAITING, 30, 0))
+        assertEquals(false, pushed.replaces(false, 20, 0))
+        assertEquals(false, pushed.replaces(false, 30, 0))
         // An ended turn comes back by the app's own read alone.
-        assertEquals(false, pushed.replaces(TurnState.DONE, 10, 0))
-        assertEquals(false, TurnState(TurnState.DONE, 1000, sent = 40).replaces(TurnState.FAILED, 10, 0))
+        assertEquals(false, pushed.replaces(true, 10, 0))
+        assertEquals(false, TurnState(TurnState.DONE, 1000, sent = 40).replaces(true, 10, 0))
+        // A countdown shown in place of the end is no end: what the host does next replaces it.
+        assertEquals(true, pushed.replaces(false, 10, 0))
         // The connection's states carry no stamp, and come in order.
-        assertEquals(true, TurnState(TurnState.WAITING, 1000).replaces(TurnState.WORKING, 30, 0))
+        assertEquals(true, TurnState(TurnState.WAITING, 1000).replaces(false, 30, 0))
         // The turn before's end, retried after the app posted a new turn (stamp 0, followed at 5.5 s): older than it.
-        assertEquals(false, TurnState(TurnState.DONE, 4000, sent = 50).replaces(TurnState.WORKING, 0, 5500))
+        assertEquals(false, TurnState(TurnState.DONE, 4000, sent = 50).replaces(false, 0, 5500))
         // The shown turn's own end, in the second it was followed.
-        assertEquals(true, TurnState(TurnState.DONE, 5000, sent = 50).replaces(TurnState.WORKING, 0, 5500))
+        assertEquals(true, TurnState(TurnState.DONE, 5000, sent = 50).replaces(false, 0, 5500))
     }
 
     @Test
     fun theThreadsTitleGoesOnOneLine() {
         assertEquals("a b", TurnState.of(Host.Thread.newBuilder().setPhase(TurnState.DONE).setTitle(" a\n b").build())?.title)
+    }
+
+    @Test
+    fun aPlannedResumeOrSendCountsDownInPlaceOfTheEnd() {
+        val resume = TurnState(TurnState.FAILED, 1000, planned = TurnState.RESUME, until = 5000)
+        assertEquals(false, resume.ended)
+        assertEquals(LiveLook(R.string.quota_exceeded, null, null, timer = false, stop = false, progress = false, countdown = true), LiveLook.of(resume))
+        val send = TurnState(TurnState.DONE, 1000, activity = "Run the tests", planned = TurnState.CONTINUE, until = 5000)
+        assertEquals("Run the tests", LiveLook.of(send).text)
+        assertEquals(true, TurnState(TurnState.DONE, 1000).ended)
+        // From the thread, as the host's thread.state tells it: a resume first.
+        val at = com.google.protobuf.Timestamp.newBuilder().setSeconds(9).build()
+        val th = TurnState.of(Host.Thread.newBuilder().setPhase(TurnState.DONE).setContinueAt(at).setContinueText("next").build())
+        assertEquals(Triple(TurnState.CONTINUE, 9000L, "next"), th?.let { Triple(it.planned, it.until, it.activity) })
     }
 }

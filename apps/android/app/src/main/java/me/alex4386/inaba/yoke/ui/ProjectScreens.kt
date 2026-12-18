@@ -657,6 +657,8 @@ internal fun ProjectSettingsScreen(store: Store, inaba: Inaba, workspace: HostWo
                 gap()
                 item { AutoResumeRow(inaba, workspace.hostId, projectId = project.id) }
                 gap()
+                item { AutoContinueRow(inaba, workspace.hostId, projectId = project.id) }
+                gap()
                 group(listOf<Row>(
                     { shapes ->
                         SegmentedListItem(
