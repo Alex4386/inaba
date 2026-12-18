@@ -120,7 +120,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { ownTabsOnly } from "@/lib/settings";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
@@ -1615,8 +1615,11 @@ function DockAdd({ group }: IDockviewHeaderActionsProps) {
   const [open, setOpen] = useState(false);
   const [threads, setThreads] = useState<Thread[]>();
   const [query, setQuery] = useState("");
+  // The thread picked first, whose conversation or surfaces are offered next.
+  const [picked, setPicked] = useState<Thread>();
   if (dock.locked || group.api.location.type === "popout") return null;
   const listed = query ? threads : threads?.slice(0, 8);
+  const done = () => setOpen(false);
   return (
     <div className="flex h-full items-center px-1">
       <Popover
@@ -1624,6 +1627,7 @@ function DockAdd({ group }: IDockviewHeaderActionsProps) {
         onOpenChange={(next) => {
           setOpen(next);
           setQuery("");
+          setPicked(undefined);
           if (next) dock.listThreads().then(setThreads, showError);
         }}
       >
@@ -1631,27 +1635,56 @@ function DockAdd({ group }: IDockviewHeaderActionsProps) {
           <PlusIcon />
         </PopoverTrigger>
         <PopoverContent className="w-72 p-0" align="start">
-          <Command>
-            <CommandInput placeholder={t("tabs.findThread")} value={query} onValueChange={setQuery} />
+          <Command key={picked?.id ?? ""}>
+            {!picked && <CommandInput placeholder={t("tabs.findThread")} value={query} onValueChange={setQuery} />}
             <CommandList>
-              {threads === undefined ? (
+              {picked ? (
+                <CommandGroup>
+                  <CommandItem value="back" onSelect={() => setPicked(undefined)}>
+                    <ChevronLeftIcon />
+                    <span className="text-muted-foreground truncate">{threadName(picked)}</span>
+                  </CommandItem>
+                  <CommandItem
+                    value="thread"
+                    onSelect={() => {
+                      dock.openThread(picked.id, group.id);
+                      done();
+                    }}
+                  >
+                    <BotIcon />
+                    {t("tabs.threadMenu")}
+                  </CommandItem>
+                  {dock.offerFor(picked.id).map((surface) => {
+                    const Icon = sideTabIcon[surface];
+                    return (
+                      <CommandItem
+                        key={surface}
+                        value={surface}
+                        onSelect={() => {
+                          dock.openFor(picked.id, surface, group.id);
+                          done();
+                        }}
+                      >
+                        <Icon />
+                        {t(sideTabTitle[surface])}
+                      </CommandItem>
+                    );
+                  })}
+                </CommandGroup>
+              ) : threads === undefined ? (
                 <Spinner className="text-muted-foreground mx-auto my-3" />
               ) : (
                 <>
                   <CommandEmpty>{t("search.none")}</CommandEmpty>
-                  {listed?.map((th) => (
-                    <CommandItem
-                      key={th.id}
-                      value={`${threadName(th)} ${th.id}`}
-                      onSelect={() => {
-                        dock.openThread(th.id, group.id);
-                        setOpen(false);
-                      }}
-                    >
-                      <BotIcon />
-                      <span className="truncate">{threadName(th)}</span>
-                    </CommandItem>
-                  ))}
+                  <CommandGroup>
+                    {listed?.map((th) => (
+                      <CommandItem key={th.id} value={`${threadName(th)} ${th.id}`} onSelect={() => setPicked(th)}>
+                        <BotIcon />
+                        <span className="truncate">{threadName(th)}</span>
+                        <ChevronRightIcon className="text-muted-foreground ml-auto" />
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
                 </>
               )}
             </CommandList>
