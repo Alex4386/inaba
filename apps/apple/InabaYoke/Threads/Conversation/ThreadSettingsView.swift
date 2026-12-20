@@ -60,8 +60,16 @@ struct ThreadSettingsView: View {
                         LabeledContent("Started") { Text(thread.createdAt.date, format: .dateTime) }
                     }
                 }
-                // Held to the seat, as any change to the thread; the server checks it too.
-                ReachSection(host: conversation.host, threadID: thread.id, disabled: watching)
+                // A page of its own, as in a project's settings: its host list would run into the rows above.
+                Section {
+                    NavigationLink {
+                        // Held to the seat, as any change to the thread; the server checks it too.
+                        Form { ReachSection(host: conversation.host, threadID: thread.id, disabled: watching) }
+                            .navigationTitle("Reach Other Threads")
+                    } label: {
+                        Label("Reach Other Threads", systemImage: "point.3.connected.trianglepath.dotted")
+                    }
+                }
             }
             .navigationTitle("Thread Settings")
             .navigationBarTitleDisplayMode(.inline)
