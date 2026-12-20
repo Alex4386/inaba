@@ -102,7 +102,7 @@ import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/compone
 import { WhereCard } from "@/components/where-card";
 import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, localOf, newTabId, ownerOf, shellIdOf, type Surface, surfaceOf, surfaces, HOST_TERMINAL_TAB, NEW_THREAD_TAB, PAGE_TAB, THREAD_TAB, type TabId } from "@/lib/tabs";
 import { NewThreadView } from "./NewThread";
-import { TabsIcon } from "@/components/tabs-icon";
+import { NewTabIcon, TabsIcon } from "@/components/tabs-icon";
 import { InTab, TabActions, TabMenu, type TabMenuItem, TabSlot } from "@/lib/in-tab";
 import { CONVERSATION, foldPopouts, type Layout, MAIN_GROUP, type Popouts, popoutsOf, readLayout, withMain } from "@/lib/dock";
 import { CLIENT, heldByOther, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
@@ -322,6 +322,23 @@ export function ThreadView({
     const active = api.activeGroup?.api.location.type === "grid" ? api.activeGroup : undefined;
     return active ?? api.getPanel(CONVERSATION)?.group ?? api.groups.find((g) => g.api.location.type === "grid") ?? api.addGroup();
   };
+  // Where a new tab opens wider than a phone: always to the conversation's right, in a group there (the active one if
+  // any is), made if none is, so a tab never takes the conversation's place. On a phone, or with the conversation not
+  // in the dock, where activeGroup says.
+  const sideGroup = () => {
+    const api = dock.current!;
+    const own = api.getPanel(CONVERSATION)?.group;
+    if (isMobile || !own || own.api.location.type !== "grid") return activeGroup();
+    const edge = own.element.getBoundingClientRect().right;
+    const beside = api.groups.filter((g) => g !== own && g.api.location.type === "grid" && g.element.getBoundingClientRect().left >= edge - 1);
+    return beside.find((g) => g === api.activeGroup) ?? beside[0] ?? api.addGroup({ referenceGroup: own, direction: "right" });
+  };
+  // The group a new tab asked into goes to: that one, but for the conversation's wider than a phone, which sends it to
+  // its right.
+  const intoGroup = (into?: string) => {
+    const asked = into ? groupById(into) : undefined;
+    return asked && (isMobile || !asked.panels.some((p) => p.id === CONVERSATION)) ? asked : sideGroup();
+  };
   // Every tab's id, those hidden too, so a new tab never takes a hidden one's (and its terminal or page).
   const taken = () => [...dockTabs(), ...now.current.hidden];
   // A tab already open comes to the front, its group shown.
@@ -355,7 +372,10 @@ export function ThreadView({
       for (const tab of list) dock.current?.getPanel(tab)?.api.close();
     });
   // The group a new tab of a surface goes to: the one with that surface's tabs already, else the right dock.
-  const groupFor = (surface: Surface) => dock.current?.panels.find((p) => p.id !== CONVERSATION && surfaceOf(p.id) === surface && p.group.api.location.type === "grid")?.group ?? activeGroup();
+  const groupFor = (surface: Surface) => {
+    const kin = dock.current?.panels.find((p) => p.id !== CONVERSATION && surfaceOf(p.id) === surface && p.group.api.location.type === "grid")?.group;
+    return kin ? intoGroup(kin.id) : sideGroup();
+  };
   // Opens a surface of the thread: another terminal, file tree or page each time, and the one diff brought to the
   // front, in the dock beside or below. What this browser opens, it shows: on a phone too.
   const openSurface = (where: string | undefined, surface: Surface) => {
@@ -363,7 +383,7 @@ export function ThreadView({
     if (!api) return;
     const tab = newTabId(surface, taken());
     if (show(tab)) return;
-    api.addPanel({ id: tab, component: "pane", position: { referenceGroup: (where && groupById(where)) || groupFor(surface) } });
+    api.addPanel({ id: tab, component: "pane", position: { referenceGroup: where ? intoGroup(where) : groupFor(surface) } });
     reveal();
   };
   // Another thread of the host opened here as a tab, from the sidebar or a tab bar's +: brought to the front if open
@@ -374,7 +394,7 @@ export function ThreadView({
     if (!api) return;
     if (hidden.includes(tab)) return unhide(tab);
     if (show(tab)) return;
-    const group = (into && groupById(into)) || activeGroup();
+    const group = intoGroup(into);
     api.addPanel({ id: tab, component: "pane", position: { referenceGroup: group } });
     reveal();
   };
@@ -1186,7 +1206,7 @@ export function ThreadView({
     // A thread's surface opened in a group: the viewed thread's as its own tabs are, another's as its tabs are named.
     openFor: (owner, surface, into) => {
       if (owner === threadId) return openSurface(into, surface);
-      dock.current?.addPanel({ id: newTabId(surface, taken(), owner), component: "pane", position: { referenceGroup: groupById(into) ?? activeGroup() } });
+      dock.current?.addPanel({ id: newTabId(surface, taken(), owner), component: "pane", position: { referenceGroup: intoGroup(into) } });
     },
     offerFor: (owner) => (owner === threadId ? available : surfaces.filter((x) => x === "changes" || modules.has(x))),
     locked: !driving,
@@ -1770,7 +1790,7 @@ function DockCorner({ group }: IDockviewHeaderActionsProps) {
  * Right after a group's last tab, as a browser's: for the driver, a search of the host's threads, the few latest shown
  * until something is typed; the one picked opens here as a tab.
  */
-function DockAdd({ group }: IDockviewHeaderActionsProps) {
+function DockAdd({ group, newTab }: Pick<IDockviewHeaderActionsProps, "group"> & { newTab?: boolean }) {
   const { t } = useI18n();
   const dock = useDock();
   const [open, setOpen] = useState(false);
@@ -1804,10 +1824,10 @@ function DockAdd({ group }: IDockviewHeaderActionsProps) {
           if (next) dock.listThreads().then(setThreads, showError);
         }}
       >
-        <PopoverTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("thread.openInNewTab")} title={t("thread.openInNewTab")} />}>
-          <PlusIcon />
+        <PopoverTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t(newTab ? "tabs.new" : "thread.openInNewTab")} title={t(newTab ? "tabs.new" : "thread.openInNewTab")} />}>
+          {newTab ? <NewTabIcon /> : <PlusIcon />}
         </PopoverTrigger>
-        <PopoverContent className="w-72 p-0" align="start">
+        <PopoverContent className="w-72 p-0" align={newTab ? "end" : "start"}>
           <Command key={picked?.id ?? (projects ? "projects" : "")}>
             {!picked && !projects && <CommandInput placeholder={t("tabs.findThread")} value={query} onValueChange={setQuery} />}
             <CommandList>
@@ -1919,6 +1939,8 @@ function DockMore({ group, activePanel, containerApi }: IDockviewHeaderActionsPr
       {/* The tab in front's own buttons (TabActions), keyed so the slot moves with it. */}
       <DockOverflow group={group} />
       {front && <TabSlotHost key={front} tab={front} />}
+      {/* With nothing open beside the conversation, a new tab from beside it: it opens to the conversation's right. */}
+      {thread && !dock.threads.some((x) => x.tabs.some((tab) => tab.on && tab.tab !== CONVERSATION)) && <DockAdd group={group} newTab />}
       {/* This thread's tabs, from a button of their own: not for a tab of no thread. */}
       {!(front && isThreadless(front)) && (
         <DropdownMenu>
