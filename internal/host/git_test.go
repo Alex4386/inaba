@@ -800,3 +800,46 @@ func TestCreateProjectNewFolder(t *testing.T) {
 		t.Fatalf("a missing parent was made: %v", err)
 	}
 }
+
+// A folder that is no repository has no branches and no changes, as its status says, and a repository without a commit
+// yet shows its files as added: neither is an error, which the web's every new thread there showed.
+func TestGitReadsOutsideARepositoryAndBeforeTheFirstCommit(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
+	ctx := Trusted(context.Background())
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	if err := h.OpenData(filepath.Join(testdir.New(t), "inaba.db")); err != nil {
+		t.Fatal(err)
+	}
+
+	plain, _ := h.CreateProject(ctx, &inabav1.CreateProjectRequest{Cwd: t.TempDir()})
+	if b, err := h.ListBranches(ctx, &inabav1.ListBranchesRequest{ProjectId: plain.Id}); err != nil || len(b.Branches) != 0 || b.Current != "" {
+		t.Fatalf("branches outside a repository: %v %v", b, err)
+	}
+	if d, err := h.GetDiff(ctx, &inabav1.GetGitDiffRequest{ProjectId: plain.Id}); err != nil || d.Diff != "" {
+		t.Fatalf("diff outside a repository: %v %v", d, err)
+	}
+
+	fresh := filepath.Join(t.TempDir(), "fresh")
+	p, err := h.CreateProject(ctx, &inabav1.CreateProjectRequest{Cwd: fresh, Create: true, GitInit: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fresh, "a.txt"), []byte("hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := git(ctx, fresh, "add", "a.txt"); err != nil {
+		t.Fatal(err, out)
+	}
+	d, err := h.GetDiff(ctx, &inabav1.GetGitDiffRequest{ProjectId: p.Id})
+	if err != nil || !strings.Contains(d.Diff, "+hello") {
+		t.Fatalf("diff before the first commit: %v %v", d, err)
+	}
+	if b, err := h.ListBranches(ctx, &inabav1.ListBranchesRequest{ProjectId: p.Id}); err != nil {
+		t.Fatalf("branches before the first commit: %v %v", b, err)
+	}
+}

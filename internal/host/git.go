@@ -149,9 +149,15 @@ func (h *Host) GetStatus(ctx context.Context, req *inabav1.GetGitStatusRequest) 
 
 // gitStatus describes the working tree. A folder outside any repository, or a machine
 // without git, reads as "not a repository" rather than an error.
+// inRepository is whether dir is in a git work tree.
+func inRepository(ctx context.Context, dir string) bool {
+	out, err := git(ctx, dir, "rev-parse", "--is-inside-work-tree")
+	return err == nil && strings.TrimSpace(out) == "true"
+}
+
 func gitStatus(ctx context.Context, dir string) *inabav1.GitStatus {
 	st := &inabav1.GitStatus{}
-	if out, err := git(ctx, dir, "rev-parse", "--is-inside-work-tree"); err != nil || strings.TrimSpace(out) != "true" {
+	if !inRepository(ctx, dir) {
 		return st
 	}
 	st.Repository = true
@@ -238,7 +244,17 @@ func (h *Host) GetDiff(ctx context.Context, req *inabav1.GetGitDiffRequest) (*in
 	if err != nil {
 		return nil, err
 	}
+	// Not a repository: no changes to show, as GetStatus says, where git's error came back.
+	if !inRepository(ctx, dir) {
+		return &inabav1.GetGitDiffResponse{}, nil
+	}
 	args := []string{"HEAD"}
+	// A repository without a commit yet: its changes are against the empty tree.
+	if _, err := git(ctx, dir, "rev-parse", "--verify", "-q", "HEAD"); err != nil {
+		if empty, err := git(ctx, dir, "hash-object", "-t", "tree", os.DevNull); err == nil {
+			args = []string{strings.TrimSpace(empty)}
+		}
+	}
 	between := req.From != "" || req.To != ""
 	if between {
 		if !commitID.MatchString(req.From) || !commitID.MatchString(req.To) {
@@ -396,6 +412,10 @@ func (h *Host) ListBranches(ctx context.Context, req *inabav1.ListBranchesReques
 	dir, err := h.gitDir(req)
 	if err != nil {
 		return nil, err
+	}
+	// Not a repository: no branches, as GetStatus says, where git's error came back.
+	if !inRepository(ctx, dir) {
+		return &inabav1.ListBranchesResponse{}, nil
 	}
 	out, err := git(ctx, dir, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads")
 	if err != nil {
