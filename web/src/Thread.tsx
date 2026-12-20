@@ -1245,9 +1245,6 @@ export function ThreadView({
             </WorkflowReader>
           </WhereCard>
         )}
-        {/* Watching rather than driving: said over the conversation, with the way in when there is one. */}
-        {/* At the top: the tab bar above is the conversation's header. */}
-        {seat && !driving && <WatchingBanner className="top-2" driver={driver} other={other} onTake={mayTake ? () => askToTake(driver ?? "") : undefined} />}
 
         {/* The sidebar's copy is shown, but the host keeps failing to say more. */}
         {!fresh && failures > 1 && loadError && (
@@ -1337,6 +1334,8 @@ export function ThreadView({
     <DockContext value={dockCtx}>
       <div className="flex min-h-0 min-w-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {/* Watching rather than driving: said above the tabs, with the way in when there is one. */}
+          {seat && !driving && <WatchingBanner driver={driver} other={other} onTake={mayTake ? () => askToTake(driver ?? "") : undefined} />}
           <DockviewReact
             className="min-h-0 flex-1"
             theme={inabaTheme}

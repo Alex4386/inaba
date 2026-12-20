@@ -186,23 +186,21 @@ export function heldByOther(driver: string, clients: string[] | undefined, other
   return !clients?.includes(driver) || others.some((p) => p.clients.includes(driver));
 }
 
-/** Watching rather than driving: said over what is watched, with the way in when there is one. Sits in a relative parent, below its header. */
-export function WatchingBanner({ driver, other, onTake, className }: { driver?: string; /** Someone else holds the seat, not oneself in another tab. */ other?: boolean; onTake?: () => Promise<unknown>; /** Its place, where its parent has no header to sit below. */ className?: string }) {
+/** Watching rather than driving: said in a strip across the top, where Reconnecting… shows, with the way in when there is one. */
+export function WatchingBanner({ driver, other, onTake }: { driver?: string; /** Someone else holds the seat, not oneself in another tab. */ other?: boolean; onTake?: () => Promise<unknown> }) {
   const { t } = useI18n();
   // Held while the seat is asked for, so a second press does not ask again.
   const [taking, setTaking] = useState(false);
   return (
-    <div className={cn("pointer-events-none absolute inset-x-0 top-14 z-10 flex justify-center px-3", className)}>
-      <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-100/95 py-1 pr-1 pl-3 text-sm text-amber-950 shadow-sm dark:bg-amber-950/90 dark:text-amber-100">
-        <EyeIcon className="size-4 shrink-0" />
-        <span className="py-0.5">{!driver ? t("drive.bannerFree") : other ? t("drive.bannerOther") : t("drive.bannerOwnTab")}</span>
-        {onTake && (
-          <Button size="xs" variant="outline" className="border-amber-500/50 bg-transparent" disabled={taking} onClick={() => { setTaking(true); void onTake().finally(() => setTaking(false)); }}>
-            {taking && <Spinner data-icon="inline-start" />}
-            {t(driver ? "drive.take" : "drive.claim")}
-          </Button>
-        )}
-      </div>
+    <div role="status" className="bg-warning/15 text-foreground flex h-8 shrink-0 items-center justify-center gap-2 border-b px-3 text-xs">
+      <EyeIcon className="size-3.5 shrink-0" />
+      <span className="truncate">{!driver ? t("drive.bannerFree") : other ? t("drive.bannerOther") : t("drive.bannerOwnTab")}</span>
+      {onTake && (
+        <Button size="xs" variant="outline" className="h-6 bg-transparent" disabled={taking} onClick={() => { setTaking(true); void onTake().finally(() => setTaking(false)); }}>
+          {taking && <Spinner data-icon="inline-start" />}
+          {t(driver ? "drive.take" : "drive.claim")}
+        </Button>
+      )}
     </div>
   );
 }
