@@ -379,7 +379,16 @@ export function ThreadView({
     reveal();
   };
   const focusing = useRef<(id: string) => boolean>(undefined);
-  focusing.current = (id) => now$.current.driving && show(id === threadId ? CONVERSATION : isHostTerminalTab(id) ? id : THREAD_TAB + id);
+  focusing.current = (id) => {
+    if (!now$.current.driving) return false;
+    const tab = id === threadId ? CONVERSATION : isHostTerminalTab(id) ? id : THREAD_TAB + id;
+    // A hidden one comes back: the sidebar is where one goes for it once a host terminal opened alone hid the rest.
+    if (hidden.includes(tab)) {
+      unhide(tab);
+      return true;
+    }
+    return show(tab);
+  };
   if (focusTab) focusTab.current = focusing.current;
   // Gone, it brings nothing to the front; the next thread's, set while this one unmounts, is kept.
   useEffect(() => () => void (focusTab && focusTab.current === focusing.current && (focusTab.current = undefined)), []); // eslint-disable-line react-hooks/exhaustive-deps
