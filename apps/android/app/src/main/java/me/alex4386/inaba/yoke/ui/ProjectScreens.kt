@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFolderUpload
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.FormatQuote
@@ -206,10 +207,11 @@ internal fun ProblemDialog(title: String, text: String, onDismiss: () -> Unit) {
 // Adding a project
 
 /**
- * Adding a project: Local Directory or Clone Repository first, as on the web and the iPhone (AddProjectView). Local
+ * Adding a project: Local Directory, Clone Repository or New Project first, as on the web and the iPhone (AddProjectView). Local
  * Directory is the host's folders, from its home, gone into one at a time or reached by a path typed; the folder on
  * screen becomes the project (ProjectFolderPicker). Clone Repository takes a git URL and the path to clone to, which
- * follows the URL into the host's clone folder, or one picked with Browse… in the same folders (CloneProjectForm).
+ * follows the URL into the host's clone folder, or one picked with Browse… in the same folders (CloneProjectForm). New
+ * Project takes a name and the folder its new folder goes in, and makes it a git repository unless turned off.
  * Either way a new thread in the project opens. The system's back goes to the page before; the bar's Close leaves.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -219,7 +221,7 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
     val scope = rememberCoroutineScope()
     // The folders gone through; none is the home folder. Absolute, or from ~.
     var stack by rememberSaveable { mutableStateOf(listOf<String>()) }
-    // Which page: null the choice, then LOCAL, CLONE, or PICK (the folders, for the clone's).
+    // Which page: null the choice, then LOCAL, CLONE, NEW, or PICK or PICK_NEW (the folders, for the clone's or the new one's).
     var mode by rememberSaveable { mutableStateOf<String?>(null) }
     // The clone's form, kept here as Browse… takes its place: the URL, the path, whether the person edited it, and the
     // folder Browse… picked (empty is the host's clone folder).
@@ -227,6 +229,10 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
     var target by rememberSaveable { mutableStateOf("") }
     var edited by rememberSaveable { mutableStateOf(false) }
     var parent by rememberSaveable { mutableStateOf("") }
+    // The new project's form: its name, the folder Browse… picked (empty is the host's clone folder), and git init.
+    var newName by rememberSaveable { mutableStateOf("") }
+    var newParent by rememberSaveable { mutableStateOf("") }
+    var newGit by rememberSaveable { mutableStateOf(true) }
     val path = stack.lastOrNull().orEmpty()
     var listing by remember(path) { mutableStateOf<Host.ListDirectoryResponse?>(null) }
     var error by remember(path) { mutableStateOf<String?>(null) }
@@ -256,7 +262,7 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
             error = Problem.describe(e)
         }
     }
-    BackHandler(enabled = mode != null && stack.isEmpty()) { mode = if (mode == PICK) CLONE else null }
+    BackHandler(enabled = mode != null && stack.isEmpty()) { mode = when (mode) { PICK -> CLONE; PICK_NEW -> NEW; else -> null } }
     BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
     val go = { p: String -> stack = stack + p }
     val add = {
@@ -281,7 +287,15 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
     if (mode == null) {
         AddProjectChoice(background, to) { picked ->
             stack = emptyList()
+            if (picked == NEW) newName = ""
             mode = picked
+        }
+        return
+    }
+    if (mode == NEW) {
+        NewProjectForm(api, workspace, to, background, newName, { newName = it }, newParent, newGit, { newGit = it }, back = { mode = null }) {
+            stack = emptyList()
+            mode = PICK_NEW
         }
         return
     }
@@ -304,10 +318,14 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
             )
         },
         bottomBar = {
-            val picking = mode == PICK
+            val picking = mode == PICK || mode == PICK_NEW
             Button(
                 onClick = {
-                    if (picking && shown != null) {
+                    if (mode == PICK_NEW && shown != null) {
+                        newParent = shown.path
+                        stack = emptyList()
+                        mode = NEW
+                    } else if (picking && shown != null) {
                         // Back to the form, the path following the URL into the folder picked.
                         parent = shown.path
                         edited = false
@@ -371,8 +389,10 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
 private const val LOCAL = "local"
 private const val CLONE = "clone"
 private const val PICK = "pick"
+private const val NEW = "new"
+private const val PICK_NEW = "picknew"
 
-/** Add Project's first page: a folder already on the host, or a repository cloned to it. */
+/** Add Project's first page: a folder already on the host, a repository cloned to it, or a new folder made on it. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AddProjectChoice(background: Color, to: HostRoutes, pick: (String) -> Unit) {
@@ -394,6 +414,7 @@ private fun AddProjectChoice(background: Color, to: HostRoutes, pick: (String) -
             group(listOf(
                 { shapes -> ActionRow(stringResource(R.string.local_directory), Icons.Outlined.Folder, shapes, more = true) { pick(LOCAL) } },
                 { shapes -> ActionRow(stringResource(R.string.clone_repository), Icons.Outlined.Download, shapes, more = true) { pick(CLONE) } },
+                { shapes -> ActionRow(stringResource(R.string.new_project), Icons.Outlined.CreateNewFolder, shapes, more = true) { pick(NEW) } },
             ))
         }
     }
@@ -484,6 +505,95 @@ private fun CloneProjectForm(
         }
     }
     problem?.let { ProblemDialog(stringResource(R.string.cant_clone_repository), it) { problem = null } }
+}
+
+/**
+ * New Project: a name, and the folder its new folder goes in, the host's clone folder until Browse… picks another; the
+ * host makes the folder, a git repository of it unless turned off, and adds it as a project (NewProjectForm in
+ * AddProjectView.swift).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewProjectForm(
+    api: ProjectServiceClient, workspace: HostWorkspace, to: HostRoutes, background: Color, name: String, setName: (String) -> Unit,
+    parent: String, git: Boolean, setGit: (Boolean) -> Unit, back: () -> Unit, browse: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var making by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var cloneFolder by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        cloneFolder = try {
+            api.getCloneTarget(Host.GetCloneTargetRequest.getDefaultInstance()).getOrThrow().folder
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return@LaunchedEffect
+        }
+    }
+    val folder = parent.ifEmpty { cloneFolder }
+    val trimmed = name.trim()
+    val ok = trimmed.isNotEmpty() && folder.isNotEmpty() && '/' !in trimmed && '\\' !in trimmed
+    val make = {
+        if (!making && ok) {
+            making = true
+            scope.launch {
+                try {
+                    val req = Host.CreateProjectRequest.newBuilder().setCwd(joinPath(folder, trimmed)).setCreate(true).setGitInit(git).build()
+                    val made = api.createProject(req).getOrThrow()
+                    workspace.refresh()
+                    to.added(made)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    problem = Problem.describe(e)
+                } finally {
+                    making = false
+                }
+            }
+        }
+    }
+    val mono = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr)
+    Scaffold(
+        containerColor = background,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.new_project)) },
+                navigationIcon = { IconButton(onClick = back, enabled = !making) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = background, scrolledContainerColor = background),
+            )
+        },
+        bottomBar = {
+            Button(
+                onClick = { make() }, enabled = !making && ok,
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp),
+            ) {
+                if (making) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.create))
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).padding(horizontal = 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                name, setName, Modifier.fillMaxWidth(), singleLine = true, enabled = !making,
+                label = { Text(stringResource(R.string.name)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+            )
+            OutlinedTextField(
+                folder, {}, Modifier.fillMaxWidth(), singleLine = true, readOnly = true, enabled = !making, textStyle = mono,
+                label = { Text(stringResource(R.string.location)) },
+            )
+            OutlinedButton(onClick = browse, enabled = !making) {
+                Icon(Icons.Outlined.Folder, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.browse))
+            }
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.create_git_repository), Modifier.weight(1f))
+                Switch(git, setGit, enabled = !making)
+            }
+        }
+    }
+    problem?.let { ProblemDialog(stringResource(R.string.cant_create_project), it) { problem = null } }
 }
 
 // A project's settings

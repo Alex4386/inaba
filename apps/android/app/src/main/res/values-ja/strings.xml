@@ -429,6 +429,10 @@
     <string name="browse">参照…</string>
     <string name="choose_this_folder">このフォルダを選択</string>
     <string name="cant_clone_repository">このリポジトリをクローンできません</string>
+    <string name="new_project">新規プロジェクト</string>
+    <string name="location">場所</string>
+    <string name="create_git_repository">Gitリポジトリを作成</string>
+    <string name="cant_create_project">このプロジェクトを作成できません</string>
     <string name="name">名前</string>
     <string name="save_name">名前を保存</string>
     <string name="name_detail">全員のスレッド一覧に表示される名前です。</string>

@@ -429,6 +429,10 @@
     <string name="browse">찾아보기…</string>
     <string name="choose_this_folder">이 폴더 선택</string>
     <string name="cant_clone_repository">이 저장소를 복제할 수 없음</string>
+    <string name="new_project">새 프로젝트</string>
+    <string name="location">위치</string>
+    <string name="create_git_repository">Git 저장소 생성</string>
+    <string name="cant_create_project">이 프로젝트를 생성할 수 없음</string>
     <string name="name">이름</string>
     <string name="save_name">이름 저장</string>
     <string name="name_detail">모두의 스레드 목록에 보이는 이름입니다.</string>

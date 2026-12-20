@@ -444,6 +444,10 @@
     <string name="browse">Browse…</string>
     <string name="choose_this_folder">Choose This Folder</string>
     <string name="cant_clone_repository">Can’t Clone This Repository</string>
+    <string name="new_project">New Project</string>
+    <string name="location">Location</string>
+    <string name="create_git_repository">Create Git Repository</string>
+    <string name="cant_create_project">Can’t Create This Project</string>
     <string name="name">Name</string>
     <string name="save_name">Save Name</string>
     <string name="name_detail">What the threads list calls it, for everyone.</string>
