@@ -57,6 +57,7 @@ struct RootView: View {
     @State private var joining: String?
     /// Bumped to read the lists again: ⌘R, and coming back to the app.
     @State private var reload = 0
+    @State private var opener = ThreadOpener()
     /// The app went to the background since it was last active.
     @State private var backgrounded = false
     /// What was picked when the window was last open has been set aside, on iPhone.
@@ -98,7 +99,7 @@ struct RootView: View {
         }
         // A host removed from its settings or its row: this window leaves it if it was on it.
         .environment(\.hostRemoved) { id in hostRemoved(id) }
-        .environment(\.openThread) { host, thread in open(host: host, thread: thread) }
+        .environment(\.openThread, opener.doing { host, thread in open(host: host, thread: thread) })
         .onChange(of: session.user?.id, initial: true) { _, id in
             guard let id, let server = session.inaba?.server.absoluteString else { return }
             let key = "\(server) \(id)"

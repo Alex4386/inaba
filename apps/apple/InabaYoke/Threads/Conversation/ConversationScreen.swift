@@ -83,7 +83,6 @@ struct ConversationScreen: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(Session.self) private var session
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
-    @Environment(\.openWindow) private var openWindow
     @Environment(InspectorSlot.self) private var slot: InspectorSlot?
     @State private var panel: Panel?
     @State private var renaming: Inaba_V1_Thread?
@@ -474,7 +473,7 @@ struct ConversationScreen: View {
                     // The panel in a window of its own, beside this one, where windows can be had (iPad, the Mac).
                     if supportsMultipleWindows, let link = PaneLink(host: conversation.host.id, thread: conversation.id, panel: panel) {
                         ToolbarItem(placement: .primaryAction) {
-                            Button("Open in New Window", systemImage: "macwindow.badge.plus") { openWindow(id: "pane", value: link) }
+                            OpenWindowButton(id: "pane", value: link)
                         }
                     }
                     if case .side(let fork) = panel {

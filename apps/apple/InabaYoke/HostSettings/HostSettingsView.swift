@@ -163,7 +163,22 @@ extension EnvironmentValues {
     /// Told the id of a host just removed, so the window showing it leaves it.
     @Entry var hostRemoved: (String) -> Void = { _ in }
     /// Opens a host's thread in this window, as if picked.
-    @Entry var openThread: (_ host: String, _ thread: String) -> Void = { _, _ in }
+    @Entry var openThread = ThreadOpener()
+}
+
+/// Opens a host's thread in the window: one for the window's life, its action set anew at each drawing. A closure
+/// made at each drawing was a new value each time the window was drawn, at each event of a running turn, and drew
+/// again every view reading it, the open thread's among them.
+final class ThreadOpener {
+    private var open: (_ host: String, _ thread: String) -> Void = { _, _ in }
+
+    func callAsFunction(_ host: String, _ thread: String) { open(host, thread) }
+
+    /// The same opener, now doing what open does.
+    func doing(_ open: @escaping (_ host: String, _ thread: String) -> Void) -> ThreadOpener {
+        self.open = open
+        return self
+    }
 }
 
 extension View {

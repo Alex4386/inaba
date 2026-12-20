@@ -53,14 +53,16 @@ struct Composer: View {
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
             }
             Spacer(minLength: 0)
-            if !conversation.thread.options.isEmpty || conversation.providers.count > 1 {
+            // The steady thread, not the thread: what the composer reads is drawn again at each event of a running
+            // turn otherwise, and with it its menus, which closed a submenu open in the More menu.
+            if !conversation.steady.options.isEmpty || conversation.providers.count > 1 {
                 OptionsButton(options: conversation.options, pending: Set(conversation.pendingOptions.keys),
                               switching: conversation.switchingProvider != nil,
-                              agent: conversation.providerName(conversation.thread.provider),
+                              agent: conversation.providerName(conversation.steady.provider),
                               pick: conversation.pick, showAll: { conversation.showingOptions = true })
                     .equatable()
             }
-            if conversation.thread.hasUsage { UsageMeter(usage: conversation.thread.usage) }
+            LiveUsageMeter(conversation: conversation)
             if length > ComposerInput.warnPromptChars {
                 Text(verbatim: "\(length.formatted(over ? .number : .number.notation(.compactName)))/\(ComposerInput.maxPromptChars.formatted(.number.notation(.compactName)))")
                     .font(.caption.monospacedDigit())
@@ -552,6 +554,16 @@ extension UIResponder {
     }
 
     @objc private func captureFirstResponder() { UIResponder.found = self }
+}
+
+/// The thread's usage meter, reading the usage itself, which the steady thread leaves out: only it is drawn again as
+/// the usage moves, not the composer around it.
+private struct LiveUsageMeter: View {
+    let conversation: Conversation
+
+    var body: some View {
+        if conversation.thread.hasUsage { UsageMeter(usage: conversation.thread.usage) }
+    }
 }
 
 /// How full the agent's context window is, as a ring, and a rate-limit window past 90%; tapped, the numbers.

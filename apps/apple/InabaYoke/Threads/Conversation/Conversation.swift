@@ -690,7 +690,7 @@ final class Conversation {
     private(set) var switchingProvider: String?
 
     var options: [Inaba_V1_SessionOption] {
-        thread.options.map { o in
+        steady.options.map { o in
             var o = o
             if let v = pendingOptions[o.id] { o.value = v }
             return o

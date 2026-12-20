@@ -84,15 +84,12 @@ struct ThreadMenu: View {
     /// may not change them.
     var onProjectSettings: ((Inaba_V1_Project) -> Void)?
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         // The whole thread in a window of its own, beside this one, where windows can be had (iPad, the Mac): it drives
         // as this window does, each window being its own client with its own sidebar (RootView).
         if supportsMultipleWindows {
-            Button("Open in New Window", systemImage: "macwindow.badge.plus") {
-                openWindow(id: "thread", value: ThreadLink(host: workspace.hostID, thread: thread.id))
-            }
+            OpenWindowButton(id: "thread", value: ThreadLink(host: workspace.hostID, thread: thread.id))
             // ⌥⌘O, as Finder's Open in New Window; the menu bar's Thread menu has it for the thread in front.
             .keyboardShortcut("o", modifiers: [.command, .option])
         }
@@ -251,6 +248,19 @@ struct ThreadMenu: View {
             await body(conversation?.report)
             await conversation?.refresh()
         }
+    }
+}
+
+/// Open in New Window, reading openWindow itself: the environment hands that a new value whenever a view above is
+/// drawn again, at each event of a running turn, and the thread's screen and More menu, reading it, were drawn again
+/// with it.
+struct OpenWindowButton<Value: Codable & Hashable>: View {
+    @Environment(\.openWindow) private var openWindow
+    let id: String
+    let value: Value
+
+    var body: some View {
+        Button("Open in New Window", systemImage: "macwindow.badge.plus") { openWindow(id: id, value: value) }
     }
 }
 
