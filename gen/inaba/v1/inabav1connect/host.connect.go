@@ -2071,6 +2071,8 @@ var (
 
 // ProjectServiceClient is a client for the inaba.v1.ProjectService service.
 type ProjectServiceClient interface {
+	// Adds a folder as a project, or with create makes a new folder for it first. Needs the
+	// permission to manage projects.
 	CreateProject(context.Context, *v1.CreateProjectRequest) (*v1.Project, error)
 	// Clones a git repository into a new folder and adds that folder as a project. The host clones
 	// with its own git, credentials and SSH keys, and never waits to be asked for any: a clone that
@@ -2100,6 +2102,8 @@ func NewProjectServiceClient(client *connect.Client) ProjectServiceClient {
 
 // ProjectServiceHandler is an implementation of the inaba.v1.ProjectService service.
 type ProjectServiceHandler interface {
+	// Adds a folder as a project, or with create makes a new folder for it first. Needs the
+	// permission to manage projects.
 	CreateProject(context.Context, *v1.CreateProjectRequest) (*v1.Project, error)
 	// Clones a git repository into a new folder and adds that folder as a project. The host clones
 	// with its own git, credentials and SSH keys, and never waits to be asked for any: a clone that

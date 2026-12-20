@@ -125,7 +125,18 @@ func (h *Host) CreateProject(ctx context.Context, req *inabav1.CreateProjectRequ
 	if h.projects == nil {
 		return nil, errNoProjects
 	}
-	project, err := h.projects.Add(req.Name, req.Cwd)
+	cwd := req.Cwd
+	if req.GitInit && !req.Create {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "git init is for a new folder")
+	}
+	if req.Create {
+		dir, err := h.newFolder(ctx, cwd, req.GitInit)
+		if err != nil {
+			return nil, err
+		}
+		cwd = dir
+	}
+	project, err := h.projects.Add(req.Name, cwd)
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeInvalidArgument {
 			return nil, err
@@ -133,6 +144,36 @@ func (h *Host) CreateProject(ctx context.Context, req *inabav1.CreateProjectRequ
 		return nil, connect.NewError(connect.CodeInternal, "could not save the project").WithCause(err)
 	}
 	return project.message(), nil
+}
+
+// newFolder makes path, a new folder in one that is there, for a project, and with gitInit a git repository of it.
+func (h *Host) newFolder(ctx context.Context, path string, gitInit bool) (string, error) {
+	if path = strings.TrimSpace(path); path == "" {
+		return "", connect.NewError(connect.CodeInvalidArgument, "say where the new folder goes")
+	}
+	dir := filepath.Clean(expandHome(path))
+	name, parent := filepath.Base(dir), filepath.Dir(dir)
+	if !filepath.IsAbs(dir) || !folderName(name) {
+		return "", connect.NewError(connect.CodeInvalidArgument, "the new folder needs a name of its own, in a folder given in full")
+	}
+	if err := checkDir(parent); err != nil {
+		return "", err
+	}
+	// Mkdir, not MkdirAll: one already there, made by someone else just now too, is refused, never taken over.
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return "", connect.NewError(connect.CodeAlreadyExists, fmt.Sprintf("there is already a %s in that folder", name))
+		}
+		return "", connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	}
+	if gitInit {
+		if _, err := commandWithin(ctx, time.Minute, dir, nil, "git", "init", "-q"); err != nil {
+			// Made just now, empty but for what git init left: the folder is this call's own to take back.
+			_ = os.RemoveAll(dir)
+			return "", connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		}
+	}
+	return dir, nil
 }
 
 // cloneTimeout bounds a clone: a large repository over a slow link takes a while.

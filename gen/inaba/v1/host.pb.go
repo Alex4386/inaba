@@ -8908,8 +8908,13 @@ func (x *SubscribeRequest) GetTail() uint32 {
 type CreateProjectRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Defaults to the folder's name.
-	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Cwd           string `protobuf:"bytes,2,opt,name=cwd,proto3" json:"cwd,omitempty"`
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Cwd  string `protobuf:"bytes,2,opt,name=cwd,proto3" json:"cwd,omitempty"`
+	// Make cwd as a new folder, in a folder that is there; one already there is refused. Without
+	// it, cwd is a folder that is there.
+	Create bool `protobuf:"varint,3,opt,name=create,proto3" json:"create,omitempty"`
+	// With create, make the new folder a git repository (git init).
+	GitInit       bool `protobuf:"varint,4,opt,name=git_init,json=gitInit,proto3" json:"git_init,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8956,6 +8961,20 @@ func (x *CreateProjectRequest) GetCwd() string {
 		return x.Cwd
 	}
 	return ""
+}
+
+func (x *CreateProjectRequest) GetCreate() bool {
+	if x != nil {
+		return x.Create
+	}
+	return false
+}
+
+func (x *CreateProjectRequest) GetGitInit() bool {
+	if x != nil {
+		return x.GitInit
+	}
+	return false
 }
 
 type CloneProjectRequest struct {
@@ -15974,10 +15993,12 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x10SubscribeRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x1b\n" +
 	"\tafter_seq\x18\x02 \x01(\x04R\bafterSeq\x12\x12\n" +
-	"\x04tail\x18\x03 \x01(\rR\x04tail\"<\n" +
+	"\x04tail\x18\x03 \x01(\rR\x04tail\"o\n" +
 	"\x14CreateProjectRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
-	"\x03cwd\x18\x02 \x01(\tR\x03cwd\";\n" +
+	"\x03cwd\x18\x02 \x01(\tR\x03cwd\x12\x16\n" +
+	"\x06create\x18\x03 \x01(\bR\x06create\x12\x19\n" +
+	"\bgit_init\x18\x04 \x01(\bR\agitInit\";\n" +
 	"\x13CloneProjectRequest\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\"A\n" +

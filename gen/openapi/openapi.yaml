@@ -3389,6 +3389,9 @@ paths:
         post:
             tags:
                 - ProjectService
+            description: |-
+                Adds a folder as a project, or with create makes a new folder for it first. Needs the
+                 permission to manage projects.
             operationId: ProjectService_CreateProject
             requestBody:
                 content:
@@ -8315,6 +8318,14 @@ components:
                     description: Defaults to the folder's name.
                 cwd:
                     type: string
+                create:
+                    type: boolean
+                    description: |-
+                        Make cwd as a new folder, in a folder that is there; one already there is refused. Without
+                         it, cwd is a folder that is there.
+                git_init:
+                    type: boolean
+                    description: With create, make the new folder a git repository (git init).
         CreateThreadRequest:
             type: object
             properties:

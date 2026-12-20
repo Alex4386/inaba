@@ -1584,6 +1584,8 @@ message SubscribeRequest {
 }
 
 service ProjectService {
+  // Adds a folder as a project, or with create makes a new folder for it first. Needs the
+  // permission to manage projects.
   rpc CreateProject(CreateProjectRequest) returns (Project) {
     option (google.api.http) = {
       post: "/v1/projects"
@@ -1637,6 +1639,11 @@ message CreateProjectRequest {
   // Defaults to the folder's name.
   string name = 1;
   string cwd = 2;
+  // Make cwd as a new folder, in a folder that is there; one already there is refused. Without
+  // it, cwd is a folder that is there.
+  bool create = 3;
+  // With create, make the new folder a git repository (git init).
+  bool git_init = 4;
 }
 
 message CloneProjectRequest {

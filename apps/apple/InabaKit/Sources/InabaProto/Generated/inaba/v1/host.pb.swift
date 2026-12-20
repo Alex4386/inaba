@@ -4120,6 +4120,13 @@ public struct Inaba_V1_CreateProjectRequest: Sendable {
 
   public var cwd: String = String()
 
+  /// Make cwd as a new folder, in a folder that is there; one already there is refused. Without
+  /// it, cwd is a folder that is there.
+  public var create: Bool = false
+
+  /// With create, make the new folder a git repository (git init).
+  public var gitInit: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -12590,7 +12597,7 @@ extension Inaba_V1_SubscribeRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 extension Inaba_V1_CreateProjectRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreateProjectRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}cwd\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}cwd\0\u{1}create\0\u{3}git_init\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -12600,6 +12607,8 @@ extension Inaba_V1_CreateProjectRequest: SwiftProtobuf.Message, SwiftProtobuf._M
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.name) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.cwd) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.create) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.gitInit) }()
       default: break
       }
     }
@@ -12612,12 +12621,20 @@ extension Inaba_V1_CreateProjectRequest: SwiftProtobuf.Message, SwiftProtobuf._M
     if !self.cwd.isEmpty {
       try visitor.visitSingularStringField(value: self.cwd, fieldNumber: 2)
     }
+    if self.create != false {
+      try visitor.visitSingularBoolField(value: self.create, fieldNumber: 3)
+    }
+    if self.gitInit != false {
+      try visitor.visitSingularBoolField(value: self.gitInit, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_CreateProjectRequest, rhs: Inaba_V1_CreateProjectRequest) -> Bool {
     if lhs.name != rhs.name {return false}
     if lhs.cwd != rhs.cwd {return false}
+    if lhs.create != rhs.create {return false}
+    if lhs.gitInit != rhs.gitInit {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

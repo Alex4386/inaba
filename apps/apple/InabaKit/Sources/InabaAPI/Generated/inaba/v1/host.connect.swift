@@ -485,6 +485,8 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
 
 public protocol Inaba_V1_ProjectServiceClientInterface: Sendable {
 
+    /// Adds a folder as a project, or with create makes a new folder for it first. Needs the
+    /// permission to manage projects.
     @available(iOS 13, *)
     func `createProject`(request: Inaba_V1_CreateProjectRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Project>
 

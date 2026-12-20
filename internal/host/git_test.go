@@ -2,7 +2,9 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -742,5 +744,59 @@ func TestGitDiffOfAFileInAnotherEncoding(t *testing.T) {
 		if path != "" && (!res.Sides || res.After == "") {
 			t.Fatalf("sides of %q: %v %q", path, res.Sides, res.After)
 		}
+	}
+}
+
+// A project made in a new folder: the folder is made, a git repository of it when asked, and one already there, a
+// parent not there or git init asked of a folder that is there are refused.
+func TestCreateProjectNewFolder(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
+	ctx := Trusted(context.Background())
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	if err := h.OpenData(filepath.Join(testdir.New(t), "inaba.db")); err != nil {
+		t.Fatal(err)
+	}
+	parent := t.TempDir()
+
+	repo := filepath.Join(parent, "repo")
+	p, err := h.CreateProject(ctx, &inabav1.CreateProjectRequest{Cwd: repo, Create: true, GitInit: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Name != "repo" || p.Cwd != repo {
+		t.Fatalf("the project = %v", p)
+	}
+	if _, err := os.Stat(filepath.Join(repo, ".git")); err != nil {
+		t.Fatalf("not a git repository: %v", err)
+	}
+
+	plain := filepath.Join(parent, "plain")
+	if _, err := h.CreateProject(ctx, &inabav1.CreateProjectRequest{Name: "Plain", Cwd: plain, Create: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(plain, ".git")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("git init without being asked: %v", err)
+	}
+
+	for name, req := range map[string]*inabav1.CreateProjectRequest{
+		"already there":       {Cwd: repo, Create: true},
+		"parent not there":    {Cwd: filepath.Join(parent, "missing", "x"), Create: true},
+		"not in full":         {Cwd: "relative", Create: true},
+		"git init, no create": {Cwd: plain, GitInit: true},
+	} {
+		if _, err := h.CreateProject(ctx, req); err == nil {
+			t.Errorf("%s: made a project", name)
+		}
+	}
+	if list, _ := h.ListProjects(ctx, &inabav1.ListProjectsRequest{}); len(list.Projects) != 2 {
+		t.Fatalf("%d projects, want 2", len(list.Projects))
+	}
+	if _, err := os.Stat(filepath.Join(parent, "missing")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("a missing parent was made: %v", err)
 	}
 }
