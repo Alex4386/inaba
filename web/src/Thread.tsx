@@ -787,6 +787,26 @@ export function ThreadView({
     found.current.set(key, text);
     return text;
   };
+  // Above the return for a thread not read yet: hooks are called in the same order at every render.
+  // With Settings' own-tabs option (on unless turned off), opening the thread hides the other threads' tabs its dock
+  // holds, once its own layout is in and this browser drives; the sidebar's Open in New Tab brings one back after.
+  const [placed, setPlaced] = useState(false);
+  const ownDone = useRef(false);
+  useEffect(() => {
+    if (ownDone.current || !placed || !driving || onlyTab) return;
+    ownDone.current = true;
+    // placed only once the thread is in, so bulk is this render's.
+    if (pickedThread(threadId) && ownTabsOnly()) bulk.hideOthers();
+  }, [placed, driving]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A phone has no room for a split: it shows the group in front alone, filling the screen, and the split again when wide.
+  useEffect(() => {
+    const api = dock.current;
+    if (!api) return;
+    const group = api.activeGroup;
+    const split = api.groups.filter((g) => g.api.location.type === "grid").length > 1;
+    if (isMobile && split && group?.api.location.type === "grid" && !group.api.isMaximized()) group.api.maximize();
+    else if ((!isMobile || !split) && api.hasMaximizedGroup()) api.exitMaximizedGroup();
+  }, [isMobile, dockRev]);
   if (!thread)
     return loadError ? (
       <div className="m-auto grid justify-items-center gap-2 p-4 text-center">
@@ -1002,24 +1022,6 @@ export function ThreadView({
     .filter((g) => g.api.location.type === "grid" && g.api.isVisible)
     .map((g) => ({ id: g.id, at: g.element.getBoundingClientRect() }))
     .sort((a, b) => a.at.top - b.at.top || a.at.left - b.at.left)[0]?.id;
-  // With Settings' own-tabs option (on unless turned off), opening the thread hides the other threads' tabs its dock
-  // holds, once its own layout is in and this browser drives; the sidebar's Open in New Tab brings one back after.
-  const [placed, setPlaced] = useState(false);
-  const ownDone = useRef(false);
-  useEffect(() => {
-    if (ownDone.current || !placed || !driving || onlyTab) return;
-    ownDone.current = true;
-    if (pickedThread(threadId) && ownTabsOnly()) bulk.hideOthers();
-  }, [placed, driving]); // eslint-disable-line react-hooks/exhaustive-deps
-  // A phone has no room for a split: it shows the group in front alone, filling the screen, and the split again when wide.
-  useEffect(() => {
-    const api = dock.current;
-    if (!api) return;
-    const group = api.activeGroup;
-    const split = api.groups.filter((g) => g.api.location.type === "grid").length > 1;
-    if (isMobile && split && group?.api.location.type === "grid" && !group.api.isMaximized()) group.api.maximize();
-    else if ((!isMobile || !split) && api.hasMaximizedGroup()) api.exitMaximizedGroup();
-  }, [isMobile, dockRev]);
   // The header's branch button shows the changes, or hides the first changes tab when one is open.
   const changesTab = tabs.find((x) => surfaceOf(x) === "changes" && mine(x));
   const toggleChanges = () => {
