@@ -71,3 +71,34 @@ func TestAutoContinueSendsTheFirstSuggestionAfterItsWait(t *testing.T) {
 		t.Fatal("sent with nothing planned")
 	}
 }
+
+// A turn that ends with background agents still at work plans nothing: the agent takes their results up in a
+// turn of its own, which plans from its own suggestions.
+func TestAutoContinueWaitsOutBackgroundAgents(t *testing.T) {
+	ctx := Trusted(context.Background())
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	if err := h.OpenData(filepath.Join(testdir.New(t), "inaba.db")); err != nil {
+		t.Fatal(err)
+	}
+	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	h.SetAutoContinue(ctx, &inabav1.SetAutoContinueRequest{Setting: &inabav1.AutoContinue{On: true}})
+	tr, _ := h.thread(th.Id)
+	workflow := func(done bool) *inabav1.Event {
+		return &inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "wf", Agents: []*inabav1.WorkflowAgent{{Id: "a", Done: done}}}}}
+	}
+	planned := func() bool {
+		got, _ := h.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: th.Id})
+		return got.ContinueAt != nil
+	}
+	tr.emit(workflow(false))
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_PromptSuggestions{PromptSuggestions: &inabav1.PromptSuggestions{Suggestions: []string{"next"}}}})
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{}}})
+	if planned() {
+		t.Fatal("planned with a background agent still at work")
+	}
+	tr.emit(workflow(true))
+	if planned() {
+		t.Fatal("planned as the background agent finished, ahead of the agent's own turn")
+	}
+}
