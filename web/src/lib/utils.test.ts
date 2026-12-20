@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { formatDuration, pathNames, shortPath } from "./utils";
+import { formatDuration, inFolder, pathNames, shortPath } from "./utils";
 
 test("a duration says its two largest units, in the reader's language", () => {
   expect(formatDuration(42, "en")).toBe("42s");
@@ -35,4 +35,12 @@ test("a path is cut to its last two names, with either slash", () => {
   expect(shortPath("/srv/inaba")).toBe("/srv/inaba");
   expect(shortPath("/")).toBe("/");
   expect(pathNames("C:\\Users/me")).toEqual(["C:", "Users", "me"]);
+});
+
+test("a path in a folder joins with the folder's own separator", () => {
+  expect(inFolder("/home/me", "app")).toBe("/home/me/app");
+  expect(inFolder("/", "app")).toBe("/app");
+  expect(inFolder("~", "app")).toBe("~/app");
+  expect(inFolder("C:\\Users\\me", "app")).toBe("C:\\Users\\me\\app");
+  expect(inFolder("C:\\", "app")).toBe("C:\\app");
 });

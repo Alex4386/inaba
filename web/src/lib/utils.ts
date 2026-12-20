@@ -58,3 +58,9 @@ export function formatDuration(seconds: number, locale: string, smallest: "minut
   }
   return new Intl.DurationFormat(locale, { style: "narrow" }).format(Object.fromEntries(counts.slice(first, first + 2)));
 }
+
+/** A path on the host in a folder, with the folder's own separator: a Windows host's has backslashes. */
+export const inFolder = (folder: string, name: string) => {
+  const sep = folder.includes("\\") && !folder.includes("/") ? "\\" : "/";
+  return folder.endsWith(sep) ? folder + name : folder + sep + name;
+};
