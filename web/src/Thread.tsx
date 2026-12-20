@@ -56,7 +56,7 @@ import {
   TriangleAlertIcon,
   Columns2Icon,
 } from "lucide-react";
-import { BackgroundIcon, WorkingIcon } from "@/components/active-icons";
+import { BackgroundIcon } from "@/components/active-icons";
 import { CompactingIcon } from "@/components/compacting-icon";
 import { pageTitle, useHead } from "@/lib/head";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
@@ -3209,7 +3209,7 @@ const agentRunning = (a: WorkflowAgentItem) => !a.done && !a.stopped;
 function AgentIcon({ agent, className }: { agent: WorkflowAgentItem; className: string }) {
   if (agent.done) return <CheckIcon className={cn("text-success", className)} />;
   if (agent.stopped) return <CircleStopIcon className={cn(agent.error ? "text-destructive" : "text-muted-foreground", className)} />;
-  return <WorkingIcon className={className} />;
+  return <Spinner className={className} />;
 }
 
 // laidOut() makes a new work list each render; the same steps in it need no new render.
