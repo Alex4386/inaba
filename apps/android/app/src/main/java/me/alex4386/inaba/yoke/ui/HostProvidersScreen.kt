@@ -92,6 +92,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.alex4386.inaba.yoke.Inaba
+import me.alex4386.inaba.yoke.Libinaba
 import me.alex4386.inaba.yoke.Problem
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.thread.HostWorkspace
@@ -214,6 +215,8 @@ private class ProviderDraft(saved: Host.ProviderConfig) {
     var command by mutableStateOf("")
     var terminal by mutableStateOf("")
     var resume by mutableStateOf("")
+    /** Lock Version turned on before a version is typed: the field stays until it is turned off. */
+    var locking by mutableStateOf(false)
     val env = mutableStateListOf<Pair<String, String>>()
 
     init {
@@ -492,10 +495,22 @@ private fun ProviderDetailPage(
                 item {
                     Group(buildList<SheetRow> {
                         commands(draft.command, draft.terminal, draft.resume, { draft.command = it }, { draft.terminal = it }, { draft.resume = it })
+                        val version = Libinaba.packageVersion(words(draft.command))
+                        if (version != null) {
+                            val lock = { v: String -> draft.command = Libinaba.withPackageVersion(words(draft.command), v).joinToString(" ") }
+                            add { shapes ->
+                                SwitchRow(stringResource(R.string.lock_version), draft.locking || version.isNotEmpty(), shapes) { on ->
+                                    draft.locking = on
+                                    // On, it keeps the version the agent last said it was, when the host checked it.
+                                    lock(if (on) saved.status.version else "")
+                                }
+                            }
+                            if (draft.locking || version.isNotEmpty()) add { shapes -> CodeField(R.string.version, version, "1.2.3", shapes, onChange = lock) }
+                        }
                         add { shapes -> SwitchRow(stringResource(R.string.prompt_suggestions), draft.suggestions, shapes) { draft.suggestions = it } }
                     })
                 }
-                item { Footer(stringResource(R.string.provider_runtime_detail)) }
+                item { Footer(stringResource(R.string.provider_runtime_detail) + "\n\n" + stringResource(R.string.lock_version_detail)) }
                 item { Header(stringResource(R.string.environment)) }
                 val rows = draft.env.size + 1
                 itemsIndexed(draft.env) { i, (key, value) ->

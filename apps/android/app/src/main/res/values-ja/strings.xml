@@ -1019,6 +1019,8 @@
     <string name="prompt_suggestions">プロンプトの提案</string>
     <string name="runtime">ランタイム</string>
     <string name="provider_runtime_detail">コマンドはACPで通信するエージェントを起動します。ターミナルコマンドはエージェント自身のCLIを起動し、再開コマンドはそこでセッションを続けます。{session}はセッションのIDに置き換わります。引数はスペースで区切られます。</string>
+    <string name="lock_version">バージョンを固定</string>
+    <string name="lock_version_detail">「バージョンを固定」をオンにすると、npxやuvxのエージェントはそのバージョンのままになります。オフにすると、起動するたびに最新バージョンを使います。</string>
     <string name="environment">環境変数</string>
     <string name="value">値</string>
     <string name="add_variable">変数を追加</string>

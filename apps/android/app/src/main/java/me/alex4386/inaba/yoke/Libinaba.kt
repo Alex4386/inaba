@@ -1,6 +1,8 @@
 package me.alex4386.inaba.yoke
 
 import inaba.v1.Embed
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * libinaba's yoke subset (cmd/libinaba, over JNI in jni.go): the business routines yoke shares with the host,
@@ -13,6 +15,23 @@ object Libinaba {
 
     /** A server's address from what was typed (internal/rules.ServerURL). */
     fun serverURL(typed: String): String = String(serverURL(typed.toByteArray()))
+
+    /**
+     * The version an agent's npx or uvx command is locked to, "" when it follows the newest; null when it runs no such
+     * package, so there is nothing to lock (internal/rules.PackageVersion).
+     */
+    fun packageVersion(command: List<String>): String? =
+        try {
+            String(packageVersion(JSONArray(command).toString().toByteArray()))
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+
+    /** The command with its package locked to version, or at @latest for an empty one (internal/rules.WithPackageVersion). */
+    fun withPackageVersion(command: List<String>, version: String): List<String> {
+        val out = JSONArray(String(withPackageVersion(JSONObject().put("command", JSONArray(command)).put("version", version).toString().toByteArray())))
+        return List(out.length()) { out.getString(it) }
+    }
 
     /**
      * The tabs a thread's layout (Thread.layout) says its driver uses in windows of their own on the web
@@ -63,6 +82,8 @@ object Libinaba {
     external fun peerReset()
 
     private external fun serverURL(typed: ByteArray): ByteArray
+    private external fun packageVersion(command: ByteArray): ByteArray
+    private external fun withPackageVersion(request: ByteArray): ByteArray
     private external fun pushWithdrawn(request: ByteArray): ByteArray
     private external fun layoutPopouts(layout: ByteArray): ByteArray
     private external fun trackpadFeed(pad: Long, event: ByteArray): ByteArray

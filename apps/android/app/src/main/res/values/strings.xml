@@ -1039,6 +1039,8 @@
     <string name="prompt_suggestions">Prompt Suggestions</string>
     <string name="runtime">Runtime</string>
     <string name="provider_runtime_detail">The command starts the agent speaking ACP. The terminal command starts its own CLI, and the resume command continues a session in it: {session} becomes the session’s id. Arguments are split at spaces.</string>
+    <string name="lock_version">Lock Version</string>
+    <string name="lock_version_detail">With Lock Version on, an npx or uvx agent stays at that version. Off, it starts the newest each time.</string>
     <string name="environment">Environment</string>
     <string name="value">Value</string>
     <string name="add_variable">Add Variable</string>

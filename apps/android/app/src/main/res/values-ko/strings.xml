@@ -1019,6 +1019,8 @@
     <string name="prompt_suggestions">프롬프트 제안</string>
     <string name="runtime">런타임</string>
     <string name="provider_runtime_detail">명령은 ACP로 통신하는 에이전트를 시작합니다. 터미널 명령은 에이전트 자체 CLI를 시작하고, 재개 명령은 그 CLI에서 세션을 이어 갑니다. {session}은 세션 ID로 바뀝니다. 인수는 공백으로 구분됩니다.</string>
+    <string name="lock_version">버전 고정</string>
+    <string name="lock_version_detail">버전 고정을 켜면 npx나 uvx 에이전트가 그 버전에 머뭅니다. 끄면 시작할 때마다 최신 버전을 씁니다.</string>
     <string name="environment">환경 변수</string>
     <string name="value">값</string>
     <string name="add_variable">변수 추가</string>
