@@ -19,6 +19,31 @@ import { cn } from "@/lib/utils";
 // shortcut: arguments split at spaces, so one holding a space cannot be written here; edit the config file for that.
 export const words = (text: string) => text.split(/\s+/).filter(Boolean);
 
+// Where the package an npx or uvx command runs sits in it, -1 when it runs none. Mirrors internal/rules.packageArg,
+// which the apps ask through libinaba.
+const packageArg = (command: string[]) => (command[0] === "npx" || command[0] === "uvx" ? command.findIndex((w, i) => i > 0 && !w.startsWith("-")) : -1);
+
+// An npx or uvx package spec as its name and version: @scope/name@1.2 and name==1.2 both name one, @latest or none is "".
+function splitPackage(spec: string): [name: string, version: string] {
+  const eq = spec.indexOf("==");
+  const at = spec.lastIndexOf("@");
+  const [name, version] = eq > 0 ? [spec.slice(0, eq), spec.slice(eq + 2)] : at > 0 ? [spec.slice(0, at), spec.slice(at + 1)] : [spec, ""];
+  return [name, version === "latest" ? "" : version];
+}
+
+/** The version an agent's npx or uvx command is locked to, "" when it follows the newest; undefined when it runs no such package. */
+export function packageVersion(command: string[]): string | undefined {
+  const i = packageArg(command);
+  return i < 0 ? undefined : splitPackage(command[i])[1];
+}
+
+/** The command with its package locked to version, or at @latest for "": npx and uvx run a bare name from their cache without asking for a newer one. */
+export function withPackageVersion(command: string[], version: string): string[] {
+  const i = packageArg(command);
+  if (i < 0) return command;
+  return command.map((w, j) => (j === i ? `${splitPackage(w)[0]}@${version.trim() || "latest"}` : w));
+}
+
 /** One setting in the detail: what it is on the left, its control on the right. */
 export function Setting({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
   return (
@@ -68,12 +93,33 @@ function EnvRows({ value, onChange }: { value: Record<string, string>; onChange:
 /** How a provider runs: the commands that start it and its environment. */
 export function RuntimeFields({ draft, onDraft }: { draft: ProviderConfig; onDraft: (c: ProviderConfig) => void }) {
   const { t } = useI18n();
+  const version = packageVersion(draft.command);
+  // Lock Version turned on before a version is typed: the field stays until it is turned off.
+  const [locking, setLocking] = useState(false);
+  const locked = locking || !!version;
+  const lock = (v: string) => onDraft({ ...draft, command: withPackageVersion(draft.command, v) });
   return (
     <>
       <h4 className="pt-5 pb-1 text-sm font-semibold">{t("providers.runtime")}</h4>
       <Setting title={t("providers.command")} help={t("providers.commandHelp")}>
         <Input required value={draft.command.join(" ")} onChange={(e) => onDraft({ ...draft, command: words(e.target.value) })} placeholder="npx -y @agentclientprotocol/claude-agent-acp" />
       </Setting>
+      {version !== undefined && (
+        <Setting title={t("providers.lockVersion")} help={t("providers.lockVersionHelp")}>
+          <div className="flex items-center gap-2">
+            <Switch
+              checked={locked}
+              aria-label={t("providers.lockVersion")}
+              onCheckedChange={(on) => {
+                setLocking(on);
+                // On, it keeps the version the agent last said it was, when the host checked it.
+                lock(on ? (draft.status?.version ?? "") : "");
+              }}
+            />
+            {locked && <Input className="font-mono" value={version} aria-label={t("providers.version")} placeholder="1.2.3" onChange={(e) => lock(e.target.value)} />}
+          </div>
+        </Setting>
+      )}
       <Setting title={t("providers.terminal")} help={t("providers.terminalHelp")}>
         <Input value={draft.terminal.join(" ")} onChange={(e) => onDraft({ ...draft, terminal: words(e.target.value) })} placeholder="claude" />
       </Setting>
