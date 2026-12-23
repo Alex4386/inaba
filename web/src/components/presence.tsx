@@ -187,13 +187,14 @@ export function heldByOther(driver: string, clients: string[] | undefined, other
 }
 
 /** Watching rather than driving: said in a strip across the top, where Reconnecting… shows, with the way in when there is one. */
-export function WatchingBanner({ driver, other, onTake }: { driver?: string; /** Someone else holds the seat, not oneself in another tab. */ other?: boolean; onTake?: () => Promise<unknown> }) {
+export function WatchingBanner({ name, driver, other, onTake }: { /** What is watched, where the strip is not that thing's own. */ name?: string; driver?: string; /** Someone else holds the seat, not oneself in another tab. */ other?: boolean; onTake?: () => Promise<unknown> }) {
   const { t } = useI18n();
   // Held while the seat is asked for, so a second press does not ask again.
   const [taking, setTaking] = useState(false);
   return (
     <div role="status" className="bg-warning/15 text-foreground flex h-8 shrink-0 items-center justify-center gap-2 border-b px-3 text-xs">
       <EyeIcon className="size-3.5 shrink-0" />
+      {name && <span className="min-w-0 truncate font-medium">{name}</span>}
       <span className="truncate">{!driver ? t("drive.bannerFree") : other ? t("drive.bannerOther") : t("drive.bannerOwnTab")}</span>
       {onTake && (
         <Button size="xs" variant="outline" className="h-6 bg-transparent" disabled={taking} onClick={() => { setTaking(true); void onTake().finally(() => setTaking(false)); }}>

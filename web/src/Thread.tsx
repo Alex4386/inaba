@@ -227,7 +227,15 @@ export function ThreadView({
     return s;
   };
   const grab = (from: string) => take(from).then(settled);
-  const askToTake = (from: string) => grab(from).then((s) => s && s.driver !== CLIENT && toast.error(t("drive.denied")));
+  // The strip above the tabs, which a terminal's tab puts its own in, and the Take Overs its terminals follow.
+  const [strip, setStrip] = useState<HTMLDivElement | null>(null);
+  const [took, setTook] = useState(0);
+  const askToTake = (from: string) =>
+    grab(from).then((s) => {
+      if (!s) return;
+      if (s.driver === CLIENT) setTook((n) => n + 1);
+      else toast.error(t("drive.denied"));
+    });
   const threadDialogs = useThreadDialogs({ link, onChanged: () => refresh(), onEnded });
   // The thread's settings, open at this section.
   const [settingsAt, setSettingsAt] = useState<ThreadSection>();
@@ -972,6 +980,7 @@ export function ThreadView({
             id={tab.slice(HOST_TERMINAL_TAB.length)}
             stealth={stealth}
             onClosed={() => closeTab(tab)}
+            inThread={{ strip, said: !!seat && !driving && !other, took }}
             onTitle={(title) => setTitleOf((n) => (n[tab] === title ? n : { ...n, [tab]: title }))}
           />
         </InTab.Provider>
@@ -1336,6 +1345,7 @@ export function ThreadView({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* Watching rather than driving: said above the tabs, with the way in when there is one. */}
           {seat && !driving && <WatchingBanner driver={driver} other={other} onTake={mayTake ? () => askToTake(driver ?? "") : undefined} />}
+          <div ref={setStrip} className="shrink-0" />
           <DockviewReact
             className="min-h-0 flex-1"
             theme={inabaTheme}
@@ -3122,16 +3132,6 @@ function Chat({
             header to say it): what the turn is doing or that it failed, a compaction under way (not a line in the
             conversation, threadlog.Blocks), when it goes on by itself after a usage limit, and the background work, which
             opens the agents. */}
-        {pill && (
-          <div className={cn("animate-in fade-in-0 slide-in-from-bottom-1 bg-background/90 absolute bottom-full left-4 z-10 flex min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur duration-150", behind ? "max-w-[calc(100%-4.5rem)]" : "max-w-[calc(100%-2rem)]")} role="status">
-            {stateShown && (
-              <span className={cn("flex h-6 min-w-0 items-center gap-1 px-2 text-xs", failed ? "text-destructive" : "text-muted-foreground")}>
-                {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <Spinner aria-hidden className="shrink-0" />}
-                <span className="truncate">{t(failed ? "thread.failed" : asking ? "thread.asks" : "thread.working")}</span>
-              </span>
-            )}
-            {resumeTime && (
-              <span className="text-muted-foreground flex h-6 min-w-0 items-center gap-1 pl-2 text-xs">
         {/* Back to the foot, as chat apps have it: a round glass button at the right end of the status pill's line. */}
         {behind && (
           <Button
@@ -3145,6 +3145,16 @@ function Chat({
             <ArrowDownIcon />
           </Button>
         )}
+        {pill && (
+          <div className={cn("animate-in fade-in-0 slide-in-from-bottom-1 bg-background/90 absolute bottom-full left-4 z-10 flex min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur duration-150", behind ? "max-w-[calc(100%-4.5rem)]" : "max-w-[calc(100%-2rem)]")} role="status">
+            {stateShown && (
+              <span className={cn("flex h-6 min-w-0 items-center gap-1 px-2 text-xs", failed ? "text-destructive" : "text-muted-foreground")}>
+                {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <Spinner aria-hidden className="shrink-0" />}
+                <span className="truncate">{t(failed ? "thread.failed" : asking ? "thread.asks" : "thread.working")}</span>
+              </span>
+            )}
+            {resumeTime && (
+              <span className="text-muted-foreground flex h-6 min-w-0 items-center gap-1 pl-2 text-xs">
                 <ClockIcon className="size-3.5 shrink-0" />
                 <span className="truncate">{t("chat.continuesAt", { time: resumeTime })}</span>
                 {/* Calling it off is the driver's, as the host holds it to the seat. */}

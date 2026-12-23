@@ -1,7 +1,8 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { Head, pageTitle } from "@/lib/head";
 import { ChevronRightIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, SquareTerminalIcon, Trash2Icon, UndoIcon, XIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import type { HostLink } from "@/api";
 import { ConfirmDialog, RenameDialog } from "@/components/dialogs";
@@ -12,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { SidebarGroup, SidebarGroupAction, SidebarGroupLabel, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import type { HostTerminal } from "@/gen/inaba/v1/terminal_pb";
+import { useSized } from "@/hooks/use-in-sight";
 import { errorText, showError, unreachable } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { poll } from "@/lib/poll";
@@ -181,9 +183,19 @@ export function TerminalTree({ link, selected, onOpen }: { link: HostLink; selec
   );
 }
 
+/** What the thread whose dock holds a terminal's tab says to it, so the two show one strip, across the top. */
+type InThread = {
+  /** Where the strip goes: above the thread's tabs. */
+  strip: HTMLElement | null;
+  /** The thread's own strip already says it is in use in another tab, and its Take Over takes the terminal too. */
+  said: boolean;
+  /** Counts the thread's Take Overs. */
+  took: number;
+};
+
 /** One terminal filling the main area. Leaving it leaves the shell running; coming back attaches again and replays recent output. */
 /** A host terminal as a tab of a thread's dock: its own seat, as the page is the thread's, and its name given to the tab. */
-export function HostTerminalTab(props: { link: HostLink; id: string; onClosed: () => void; stealth?: boolean; onTitle: (title: string | undefined) => void }) {
+export function HostTerminalTab(props: { link: HostLink; id: string; onClosed: () => void; stealth?: boolean; onTitle: (title: string | undefined) => void; inThread: InThread }) {
   const present = usePresence(props.link.hostId, undefined, undefined, props.id, TAB_CLIENT);
   return (
     <PresenceContext.Provider value={present}>
@@ -193,7 +205,7 @@ export function HostTerminalTab(props: { link: HostLink; id: string; onClosed: (
 }
 const TAB_CLIENT = ".terminal";
 
-export function HostTerminalPage({ link, id, onClosed, stealth, onTitle }: { link: HostLink; id: string; onClosed: () => void; /** Never takes a free seat by itself. */ stealth?: boolean; /** In a tab, which takes the name, where a page titles the browser's tab. */ onTitle?: (title: string | undefined) => void }) {
+export function HostTerminalPage({ link, id, onClosed, stealth, onTitle, inThread }: { link: HostLink; id: string; onClosed: () => void; /** Never takes a free seat by itself. */ stealth?: boolean; /** In a tab, which takes the name, where a page titles the browser's tab. */ onTitle?: (title: string | undefined) => void; inThread?: InThread }) {
   const { t } = useI18n();
   // One browser tab types and sizes the terminal, as a thread's driver does; every other tab watches.
   const { clients, seat, take, refresh } = usePresent();
@@ -227,6 +239,14 @@ export function HostTerminalPage({ link, id, onClosed, stealth, onTitle }: { lin
         channel.close();
       }
     });
+  const took = useRef(inThread?.took);
+  useEffect(() => {
+    if (took.current === inThread?.took) return;
+    took.current = inThread?.took;
+    if (!driving) void askToTake();
+  }, [inThread?.took]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const sized = useSized(root);
   const { terminals, error, askedAt, load } = useTerminals(link);
   const term = terminals?.find((x) => x.id === id);
   // A list from before this id was opened may not have it yet; only one asked for since says it is gone.
@@ -245,11 +265,14 @@ export function HostTerminalPage({ link, id, onClosed, stealth, onTitle }: { lin
     }),
     [link, id],
   );
+  const watching = seat && !driving && term && <WatchingBanner name={inThread && title} driver={driver} onTake={askToTake} />;
+  // In a window of its own the thread's strip is elsewhere, so it stays with the terminal.
+  const strip = root?.ownerDocument === document ? inThread?.strip : undefined;
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div ref={setRoot} className="relative flex min-h-0 flex-1 flex-col">
       {/* Only the owner's own tabs share a terminal's seat, so it is always theirs to take. */}
       <Head title={pageTitle(title, t("terminals.title"))} />
-      {seat && !driving && term && <WatchingBanner driver={driver} onTake={askToTake} />}
+      {strip ? sized && !inThread?.said && createPortal(watching, strip) : watching}
       <PageHeader>
         <PageTitle>
           <SquareTerminalIcon className="text-muted-foreground size-4 shrink-0" />

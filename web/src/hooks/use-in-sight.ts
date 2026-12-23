@@ -14,6 +14,11 @@ export function usePageShown() {
 /** Whether el is seen: it has a size (a panel behind another tab has none) and the browser tab is in front. */
 export function useInSight(el: HTMLElement | null) {
   const page = usePageShown();
+  return useSized(el) && page;
+}
+
+/** Whether el has a size: a panel behind another tab has none. */
+export function useSized(el: HTMLElement | null) {
   const [sized, setSized] = useState(false);
   useEffect(() => {
     if (!el) return setSized(false);
@@ -21,5 +26,5 @@ export function useInSight(el: HTMLElement | null) {
     observer.observe(el);
     return () => observer.disconnect();
   }, [el]);
-  return page && sized;
+  return sized;
 }
