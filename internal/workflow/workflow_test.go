@@ -205,6 +205,28 @@ func TestAnAgentStartedAgainOnResumeIsOne(t *testing.T) {
 	}
 }
 
+// An agent's transcript may open with messages of the conversation that started it, hours older: the agent began at
+// its own task, not at those.
+func TestAnAgentBeganAtItsTask(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "journal.jsonl", `{"type":"started","key":"v2:a","agentId":"a1","label":"speed:code"}`+"\n")
+	older := `{"type":"attachment","timestamp":"2026-12-23T00:39:01Z"}
+{"type":"user","timestamp":"2026-12-23T05:28:50Z","message":{"content":"earlier"}}
+`
+	write(t, dir, "agent-a1.jsonl", older+`{"type":"user","timestamp":"2026-12-23T05:29:56Z","message":{"content":"the task"}}
+{"type":"attachment","timestamp":"2026-12-23T05:29:57Z"}
+{"type":"assistant","timestamp":"2026-12-23T05:30:05Z","message":{"content":[]}}
+{"type":"user","timestamp":"2026-12-23T05:40:00Z","message":{"content":"a tool's result"}}
+`)
+	if got, want := Agents(dir, time.Time{})[0].StartedAt.AsTime(), time.Date(2026, 12, 23, 5, 29, 56, 0, time.UTC); !got.Equal(want) {
+		t.Errorf("began %v, want %v", got, want)
+	}
+	write(t, dir, "agent-a1.jsonl", `{"type":"attachment","timestamp":"2026-12-23T00:39:01Z"}`+"\n")
+	if got := Agents(dir, time.Time{})[0].StartedAt; got != nil {
+		t.Errorf("began %v before it had a task", got.AsTime())
+	}
+}
+
 // Right after a resume, before the resumed run starts a step again, the agent that died with the process before is
 // stopped: it wrote nothing since this one began. One that wrote since runs.
 func TestAnAgentQuietSinceTheProcessBeganIsStopped(t *testing.T) {

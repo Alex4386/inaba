@@ -193,8 +193,8 @@ func (x *Index) Read(find bool) (launched []Launch, ended []string) {
 		}
 		x.files = []*tailed{newTailed(path)}
 		x.since = time.Now()
-		if t := startedAt(path); t != nil {
-			x.since = t.AsTime()
+		if t := firstEntry(path); !t.IsZero() {
+			x.since = t
 		}
 	}
 	if time.Since(x.looked) > othersEvery {

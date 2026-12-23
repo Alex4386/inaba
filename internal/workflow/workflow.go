@@ -173,22 +173,52 @@ func Stop(dir string, agents []*inabav1.WorkflowAgent) []*inabav1.WorkflowAgent 
 	return out
 }
 
-// startedAt is when an agent began: the time of its transcript's first entry.
+// startedAt is when an agent began: the time of its task, the last message to it before its first answer; nil before
+// it has one. Not its transcript's first entry: Claude Code may put messages of the conversation that started it
+// first, at the times they were sent, which can be hours before.
 func startedAt(path string) *timestamppb.Timestamp {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil
 	}
 	defer f.Close()
-	// The first entry is the task, which can be long, but is one line.
+	var at time.Time
+	br := bufio.NewReaderSize(f, 64<<10)
+	for {
+		line, err := br.ReadBytes('\n')
+		var e struct {
+			Type      string    `json:"type"`
+			Timestamp time.Time `json:"timestamp"`
+		}
+		if json.Unmarshal(line, &e) == nil && !e.Timestamp.IsZero() {
+			if e.Type == "user" || e.Type == "assistant" && at.IsZero() {
+				at = e.Timestamp
+			}
+		}
+		if err != nil || e.Type == "assistant" {
+			break
+		}
+	}
+	if at.IsZero() {
+		return nil
+	}
+	return timestamppb.New(at)
+}
+
+// firstEntry is the time of a transcript's first entry; zero if it has none.
+func firstEntry(path string) time.Time {
+	f, err := os.Open(path)
+	if err != nil {
+		return time.Time{}
+	}
+	defer f.Close()
+	// It can be long, but is one line.
 	line, _ := bufio.NewReaderSize(f, 64<<10).ReadBytes('\n')
 	var e struct {
 		Timestamp time.Time `json:"timestamp"`
 	}
-	if json.Unmarshal(line, &e) != nil || e.Timestamp.IsZero() {
-		return nil
-	}
-	return timestamppb.New(e.Timestamp)
+	_ = json.Unmarshal(line, &e)
+	return e.Timestamp
 }
 
 // lastWrite is when an agent's transcript last changed, which for a finished agent is when it finished.
