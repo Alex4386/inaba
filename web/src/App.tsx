@@ -99,6 +99,11 @@ export function App() {
     sessionStorage.setItem(DEVICE_CODE_KEY, new URLSearchParams(location.search).get("code") ?? "");
     history.replaceState(null, "", import.meta.env.BASE_URL);
   }
+  // Inaba.app's first account on its own server: the machine's code waits through making the account too.
+  if (location.pathname === `${import.meta.env.BASE_URL}onboarding`) {
+    const code = new URLSearchParams(location.search).get("code");
+    if (code) sessionStorage.setItem(DEVICE_CODE_KEY, code);
+  }
   const deviceCode = sessionStorage.getItem(DEVICE_CODE_KEY);
   if (user && deviceCode !== null) {
     return (

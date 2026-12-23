@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -330,6 +331,7 @@ func ezmodeCommand() *cobra.Command {
 
 func serveCommand() *cobra.Command {
 	var logTo func() error
+	var whileStdin bool
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Serve the web UI and API, and accept hosts",
@@ -411,6 +413,12 @@ func serveCommand() *cobra.Command {
 			// Stop on a signal by returning, so the socket above is removed.
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
+			if whileStdin {
+				go func() {
+					_, _ = io.Copy(io.Discard, os.Stdin)
+					stop()
+				}()
+			}
 			go srv.KeepGeoIP(ctx)
 			// The apps' Live Activities were forgotten with the last run: they are woken to give them again.
 			srv.WakeApps()
@@ -437,8 +445,13 @@ func serveCommand() *cobra.Command {
 				}()
 				slog.Info("push relay listening", "address", cfg.Push.Relay.Serve.Listen)
 			}
+			// Bound before it says so: Inaba.app signs in once it reads this line.
+			ln, err := net.Listen("tcp", listen)
+			if err != nil {
+				return err
+			}
 			slog.Info("listening", "address", listen, "data", dataPath, "socket", socketPath())
-			if err := httpServer.ListenAndServe(); err != nil && ctx.Err() == nil {
+			if err := httpServer.Serve(ln); err != nil && ctx.Err() == nil {
 				return err
 			}
 			return nil
@@ -448,6 +461,9 @@ func serveCommand() *cobra.Command {
 	f := cmd.Flags()
 	f.String("listen", defaults.Listen, "address to serve on")
 	logTo = ezmode.LogFileFlag(cmd)
+	// Inaba.app holds the other end, so its server does not outlive it, however it ends.
+	f.BoolVar(&whileStdin, "while-stdin", false, "stop once standard input closes")
+	_ = f.MarkHidden("while-stdin")
 	f.String("public-url", "", "URL browsers use to reach this server, such as https://inaba.example.com")
 	f.StringSlice("ice-url", nil, "STUN URL for direct connections, such as stun:stun.example.com:3478; repeatable")
 	f.Bool("stun-enable", false, "run the built-in STUN server and offer it to browsers and hosts; its UDP port must be reachable from outside")

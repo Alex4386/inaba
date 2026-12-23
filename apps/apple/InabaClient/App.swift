@@ -16,6 +16,7 @@ struct InabaApp: App {
         Task { @MainActor in
             MoveToApplications.offer()
             CommandLineTool.shared.repair()
+            LocalServer.shared.startIfOn()
             Host.shared.start()
         }
     }
@@ -69,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if MainActor.assumeIsolated({ Host.shared.relaunching }) { return .terminateNow }
         Task.detached {
             inaba_stop()
+            await LocalServer.shared.stop()
             await MainActor.run { NSApp.reply(toApplicationShouldTerminate: true) }
         }
         return .terminateLater

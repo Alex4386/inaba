@@ -31,6 +31,10 @@ struct SetupView: View {
     @State private var steps: [Setup.Step] = []
     @State private var at = 0
     @State private var server = Host.shared.serverURL
+    /// The server is to be this Mac, not one elsewhere.
+    @State private var here = LocalServer.shared.on
+    @State private var starting = false
+    private let local = LocalServer.shared
 
     private var step: Setup.Step { steps.indices.contains(at) ? steps[at] : .finish }
 
@@ -118,17 +122,38 @@ struct SetupView: View {
         VStack(spacing: 22) {
             AppMark(size: 64)
             header("Connect to your server", "This Mac signs in to your inaba server. You approve it there, in the browser.")
+            Picker("Server", selection: $here) {
+                Text("I have a server").tag(false)
+                Text("Use this Mac").tag(true)
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .disabled(host.login != nil || starting)
             Panel {
-                PanelRow(symbol: "server.rack", title: "Server", subtitle: "Where you open inaba.") {
-                    TextField("Server", text: $server, prompt: Text(verbatim: "inaba.example.com"))
-                        .textFieldStyle(.roundedBorder).labelsHidden().frame(width: 240)
-                        .disabled(host.login != nil)
-                        .onChange(of: server) { host.serverURL = server }
-                        .onSubmit { if !server.isEmpty { host.signIn() } }
+                if here {
+                    PanelRow(symbol: "desktopcomputer", title: "Run a server on this Mac", subtitle: "It runs while Inaba does. You make its first account next.") {
+                        HStack {
+                            Text("Port").foregroundStyle(.secondary)
+                            LocalServerPort().textFieldStyle(.roundedBorder).disabled(host.login != nil || starting)
+                        }
+                    }
+                    PanelDivider()
+                    PanelRow(symbol: "network", title: "Allow other devices", subtitle: "Anyone on your network can reach its sign-in page, over unencrypted HTTP.") {
+                        Toggle("Allow other devices", isOn: Binding(get: { local.shared }, set: { on in Task { await local.set(shared: on) } }))
+                            .labelsHidden().toggleStyle(.switch).disabled(host.login != nil || starting)
+                    }
+                } else {
+                    PanelRow(symbol: "server.rack", title: "Server", subtitle: "Where you open inaba.") {
+                        TextField("Server", text: $server, prompt: Text(verbatim: "inaba.example.com"))
+                            .textFieldStyle(.roundedBorder).labelsHidden().frame(width: 240)
+                            .disabled(host.login != nil)
+                            .onChange(of: server) { host.serverURL = server }
+                            .onSubmit { if !server.isEmpty { host.signIn() } }
+                    }
                 }
                 // What the server or the library said, as the menu bar shows a failure.
-                if !host.lastError.isEmpty {
-                    Label(host.lastError, systemImage: "exclamationmark.triangle.fill")
+                let problem = here && local.state == .failed ? local.error : host.lastError
+                if !problem.isEmpty {
+                    Label(problem, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption).foregroundStyle(.red).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -145,8 +170,8 @@ struct SetupView: View {
                     }
                 }
             }
-            if host.login == nil {
-                Link("Don't have one? Set up inaba-server", destination: URL(string: "https://github.com/Alex4386/inaba#try-it")!)
+            if host.login == nil, !here {
+                Link("Or set up inaba-server on another machine", destination: URL(string: "https://github.com/Alex4386/inaba#try-it")!)
                     .font(.caption)
             }
         }
@@ -234,7 +259,8 @@ struct SetupView: View {
             if host.login != nil {
                 cta("Waiting…", nil, busy: true) {}.disabled(true)
             } else {
-                cta("Sign In", "arrow.right") { host.signIn() }.disabled(server.isEmpty)
+                cta("Sign In", "arrow.right", busy: starting) { here ? signInHere() : host.signIn() }
+                    .disabled(starting || (!here && server.isEmpty))
             }
         case .tools:
             cta("Continue", "arrow.right") {
@@ -282,6 +308,21 @@ struct SetupView: View {
         if step == .welcome { UserDefaults.standard.set(true, forKey: "setup.welcomed") }
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             withAnimation(.smooth) { at = min(at + 1, steps.count - 1) }
+        }
+    }
+
+    /// Starts the server on this Mac if it is not running yet, then signs this Mac in to it.
+    private func signInHere() {
+        starting = true
+        Task {
+            defer { starting = false }
+            // The port field saves as it is left; Return in it lands here first.
+            NSApp.keyWindow?.makeFirstResponder(nil)
+            if local.state != .running { await local.set(on: true) }
+            guard await local.ready() else { return }
+            server = local.url
+            host.serverURL = local.url
+            host.signIn(firstAccount: local.firstAccount)
         }
     }
 

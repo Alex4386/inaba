@@ -70,6 +70,10 @@ inaba-server serve --listen :8080 --public-url https://inaba.example.com
 
 This one also prints the one-time link when it starts for the first time.
 
+### Or on the Mac you code on
+
+Just the one Mac? Inaba.app can be the server too: pick **Use this Mac** when it first asks for a server, or turn on **Run a server on this Mac** in Settings › General. It runs while the app does, and only this Mac can reach it until you allow other devices.
+
 ### Then, on machines you code on
 
 Open your server in the browser and click **Add host**. It shows the one command to run on the machine, for macOS and Linux or for Windows, with your server's address already in it: copy, paste, done.

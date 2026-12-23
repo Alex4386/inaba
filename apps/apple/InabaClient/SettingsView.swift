@@ -211,6 +211,7 @@ struct GeneralSettings: View {
                 LanguagePicker()
                 OpenAtLoginToggle()
             }
+            LocalServerSettings()
             Updates()
             // Screen Recording and Accessibility are the desktop module's, asked for in Modules once it is on.
             Section("Permissions") {

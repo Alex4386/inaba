@@ -112,11 +112,13 @@ final class Host {
         Task {
             // Stopped before the new one opens: it would find this host still running and only attach to it.
             await Task.detached { inaba_stop() }.value
+            await LocalServer.shared.stop()
             NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: cfg) { _, err in
                 Task { @MainActor in
                     // Not relaunched (a bare binary in development, say): start again here instead.
                     if err != nil {
                         Host.shared.relaunching = false
+                        LocalServer.shared.startIfOn()
                         Host.shared.start()
                     } else {
                         NSApp.terminate(nil)
@@ -162,8 +164,9 @@ final class Host {
     @ObservationIgnored private var approval: ASWebAuthenticationSession?
     @ObservationIgnored private let anchor = SignInAnchor()
 
-    /// Opens the server's page that approves this machine, and waits for the approval.
-    func signIn() {
+    /// Opens the server's page that approves this machine, and waits for the approval. firstAccount is the link
+    /// that makes a new server's first account: that page comes first, and leads on to the approval.
+    func signIn(firstAccount: URL? = nil) {
         var req = Inaba_V1_EmbedLoginRequest()
         req.server = serverURL.trimmingCharacters(in: .whitespaces)
         req.dataDir = dataDir.path
@@ -175,7 +178,8 @@ final class Host {
         guard let begun = try? Inaba_V1_EmbedLogin(serializedBytes: res.data) else { return }
         login = begun
         lastError = ""
-        if let url = URL(string: begun.verificationUri) { showApproval(url, for: begun.deviceCode) }
+        let page = firstAccount?.appending(queryItems: [URLQueryItem(name: "code", value: begun.userCode)]) ?? URL(string: begun.verificationUri)
+        if let url = page { showApproval(url, for: begun.deviceCode) }
         Task { await poll(begun) }
     }
 
@@ -216,6 +220,7 @@ final class Host {
                 login = nil
                 start()
                 signIns += 1
+                if serverURL == LocalServer.shared.url { LocalServer.shared.accountMade() }
                 return
             }
         }

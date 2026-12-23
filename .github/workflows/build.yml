@@ -202,8 +202,8 @@ jobs:
           # The id is selfupdate.AppID, which inaba update checks an app build by.
           id=$(plutil -extract CFBundleIdentifier raw build/Inaba.app/Contents/Info.plist)
           grep -qxF "const AppID = \"$id\"" internal/selfupdate/selfupdate.go
-          # One app for every Mac: the app and the CLI in it each carry both architectures.
-          for bin in build/Inaba.app/Contents/MacOS/Inaba build/Inaba.app/Contents/Helpers/inaba; do
+          # One app for every Mac: the app and the CLI and server in it each carry both architectures.
+          for bin in build/Inaba.app/Contents/MacOS/Inaba build/Inaba.app/Contents/Helpers/inaba build/Inaba.app/Contents/Helpers/inaba-server; do
             lipo -info "$bin"
             # One architecture a call: Xcode 27's lipo takes a second one for another input file.
             for arch in arm64 x86_64; do lipo "$bin" -verify_arch "$arch"; done

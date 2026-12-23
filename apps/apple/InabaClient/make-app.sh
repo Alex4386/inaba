@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds Inaba.app: the menu bar app with libinaba linked in and the inaba CLI inside, signed
+# Builds Inaba.app: the menu bar app with libinaba linked in, and the inaba CLI and inaba-server inside, signed
 # so TCC grants Screen Recording and Accessibility to it. Needs `make libinaba` first.
 # SIGN_IDENTITY picks the certificate (default: the keychain's Developer ID Application, else its
 # Apple Development; - signs ad hoc, as CI does without the certificate's secrets).
@@ -21,17 +21,18 @@ xcodebuild -project "$here/../Inaba.xcodeproj" -scheme InabaClient -configuratio
   -destination 'generic/platform=macOS' -derivedDataPath "$root/build/xcode" -quiet \
   ONLY_ACTIVE_ARCH=NO ARCHS="$archs" CODE_SIGNING_ALLOWED=NO \
   PRODUCT_BUNDLE_IDENTIFIER="$id" MACOSX_DEPLOYMENT_TARGET="$macos_min" MARKETING_VERSION="${version:-0.0.0}" build
-# The CLI, for agents' MCP bridge and for the terminal; built without cgo, as released, once for each
+# The CLI, for agents' MCP bridge and for the terminal, and the server, for a Mac that is its own; built without cgo, as released, once for each
 # architecture and joined like the app.
 for a in $archs; do
-  (cd "$root" && GOARCH=$(echo "$a" | sed s/x86_64/amd64/) VERSION=$version sh scripts/release-build.sh -o "build/$a/inaba-cli" ./cmd/inaba)
+  (cd "$root" && GOARCH=$(echo "$a" | sed s/x86_64/amd64/) VERSION=$version sh scripts/release-build.sh -o "build/$a/helpers/" ./cmd/inaba ./cmd/inaba-server)
 done
-lipo -create $(for a in $archs; do echo "$root/build/$a/inaba-cli"; done) -output "$root/build/inaba-cli"
 app="$root/build/Inaba.app"
 rm -rf "$app"
 ditto "$root/build/xcode/Build/Products/Release/Inaba.app" "$app"
 mkdir -p "$app/Contents/Helpers"
-cp "$root/build/inaba-cli" "$app/Contents/Helpers/inaba"
+for h in inaba inaba-server; do
+  lipo -create $(for a in $archs; do echo "$root/build/$a/helpers/$h"; done) -output "$app/Contents/Helpers/$h"
+done
 # TCC remembers an app by its signature: signed by a certificate, the grants outlive rebuilds;
 # ad hoc, each build is a new app and asks again.
 # A Developer ID, when the keychain has one, is what Gatekeeper lets others open; Apple Development
@@ -47,5 +48,6 @@ case $identity in
 *) set -- ;;
 esac
 codesign --force "$@" --sign "$identity" --identifier "$id.cli" "$app/Contents/Helpers/inaba"
+codesign --force "$@" --sign "$identity" --identifier "$id.server" "$app/Contents/Helpers/inaba-server"
 codesign --force "$@" --sign "$identity" --identifier "$id" "$app"
 echo "$app"
