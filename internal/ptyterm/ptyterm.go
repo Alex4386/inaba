@@ -50,6 +50,7 @@ type Terminal struct {
 	mu      sync.Mutex
 	buf     []byte
 	base    int64 // stream offset of buf[0]
+	seen    int64 // stream offset up to which some viewer was sent the output
 	done    bool
 	changed chan struct{}
 	// The size last set, for viewers who draw at it rather than setting their own.
@@ -176,15 +177,22 @@ func (t *Terminal) Exited() bool {
 
 // Stream sends the recent output, then output as it comes, until the process exits
 // or ctx ends. Each send carries the terminal's size; it is non-zero on the first send
-// and whenever the size changed since the last one, and zero otherwise.
+// and whenever the size changed since the last one, and zero otherwise. What a viewer was sent
+// before comes as replay has it, so its questions are not answered twice.
 func (t *Terminal) Stream(ctx context.Context, send func(data []byte, cols, rows uint16) error) error {
-	var off int64
 	var sentCols, sentRows uint16
+	t.mu.Lock()
+	off := max(t.seen, t.base)
+	old := replay(t.buf[:off-t.base])
+	t.mu.Unlock()
 	for {
 		t.mu.Lock()
-		off = max(off, t.base)
+		rest := old
+		if len(old) == 0 {
+			off = max(off, t.base)
+			rest = t.buf[off-t.base:]
+		}
 		// In pieces, so a viewer draws the replay as it arrives rather than after all of it.
-		rest := t.buf[off-t.base:]
 		data := append([]byte(nil), rest[:min(len(rest), maxSend)]...)
 		done, changed := t.done, t.changed
 		cols, rows := t.cols, t.rows
@@ -200,7 +208,14 @@ func (t *Terminal) Stream(ctx context.Context, send func(data []byte, cols, rows
 			if resized {
 				sentCols, sentRows = cols, rows
 			}
+			if len(old) > 0 {
+				old = old[len(data):]
+				continue
+			}
 			off += int64(len(data))
+			t.mu.Lock()
+			t.seen = max(t.seen, off)
+			t.mu.Unlock()
 			continue
 		}
 		if done {
