@@ -3065,17 +3065,6 @@ function Chat({
           </div>
         </WorkflowReader>
       </div>
-      {behind && (
-        <Button
-          size="sm"
-          variant="secondary"
-          className="animate-in fade-in-0 slide-in-from-bottom-2 absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border shadow-sm duration-150"
-          onClick={() => bottom.current?.scrollIntoView({ block: "end", behavior: reducedMotion() ? "auto" : "smooth" })}
-        >
-          <ArrowDownIcon />
-          {t("chat.jumpLatest")}
-        </Button>
-      )}
       </div>
       {quoting && !locked && (
         <Button
@@ -3134,7 +3123,7 @@ function Chat({
             conversation, threadlog.Blocks), when it goes on by itself after a usage limit, and the background work, which
             opens the agents. */}
         {pill && (
-          <div className="animate-in fade-in-0 slide-in-from-bottom-1 bg-background/90 absolute bottom-full left-4 z-10 flex duration-150 max-w-[calc(100%-2rem)] min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur" role="status">
+          <div className={cn("animate-in fade-in-0 slide-in-from-bottom-1 bg-background/90 absolute bottom-full left-4 z-10 flex min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur duration-150", behind ? "max-w-[calc(100%-4.5rem)]" : "max-w-[calc(100%-2rem)]")} role="status">
             {stateShown && (
               <span className={cn("flex h-6 min-w-0 items-center gap-1 px-2 text-xs", failed ? "text-destructive" : "text-muted-foreground")}>
                 {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <Spinner aria-hidden className="shrink-0" />}
@@ -3143,6 +3132,19 @@ function Chat({
             )}
             {resumeTime && (
               <span className="text-muted-foreground flex h-6 min-w-0 items-center gap-1 pl-2 text-xs">
+        {/* Back to the foot, as chat apps have it: a round glass button at the right end of the status pill's line. */}
+        {behind && (
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t("chat.jumpLatest")}
+            title={t("chat.jumpLatest")}
+            className="animate-in fade-in-0 slide-in-from-bottom-1 bg-background/60 hover:bg-background/80 absolute right-4 bottom-full z-10 size-7.5 rounded-full border shadow-md backdrop-blur-md backdrop-saturate-150 duration-150"
+            onClick={() => bottom.current?.scrollIntoView({ block: "end", behavior: reducedMotion() ? "auto" : "smooth" })}
+          >
+            <ArrowDownIcon />
+          </Button>
+        )}
                 <ClockIcon className="size-3.5 shrink-0" />
                 <span className="truncate">{t("chat.continuesAt", { time: resumeTime })}</span>
                 {/* Calling it off is the driver's, as the host holds it to the seat. */}
