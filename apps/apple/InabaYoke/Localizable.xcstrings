@@ -215,6 +215,34 @@
         }
       }
     },
+    "Lock Version": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バージョンを固定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버전 고정"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "锁定版本"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鎖定版本"
+          }
+        }
+      }
+    },
     "New Project": {
       "localizations": {
         "ja": {
@@ -15885,6 +15913,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "頁面畫面（可點擊與輸入）"
+          }
+        }
+      }
+    },
+    "With Lock Version on, an npx or uvx agent stays at that version. Off, it starts the newest each time.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「バージョンを固定」をオンにすると、npxやuvxのエージェントはそのバージョンのままになります。オフにすると、起動するたびに最新バージョンを使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버전 고정을 켜면 npx나 uvx 에이전트가 그 버전에 머뭅니다. 끄면 시작할 때마다 최신 버전을 씁니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开“锁定版本”后，npx 或 uvx 智能体会停留在该版本。关闭时，每次启动都使用最新版本。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟「鎖定版本」後，npx 或 uvx 代理程式會停留在該版本。關閉時，每次啟動都使用最新版本。"
           }
         }
       }

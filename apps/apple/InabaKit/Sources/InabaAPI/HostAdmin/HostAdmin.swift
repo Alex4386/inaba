@@ -47,6 +47,22 @@ public enum HostAdmin {
     public static func validProviderID(_ id: String) -> Bool {
         (try? libinaba(Data(id.utf8), inaba_provider_id_check)) != nil
     }
+
+    /// The version an agent's npx or uvx command is locked to, "" when it follows the newest; nil when it runs no
+    /// such package, so there is nothing to lock (libinaba, internal/rules.PackageVersion).
+    public static func packageVersion(_ command: [String]) -> String? {
+        guard let json = try? JSONEncoder().encode(command), let b = try? libinaba(json, inaba_package_version) else { return nil }
+        return String(decoding: b, as: UTF8.self)
+    }
+
+    /// The command with its package locked to version, or at @latest for an empty one (internal/rules.WithPackageVersion).
+    public static func withPackageVersion(_ command: [String], _ version: String) -> [String] {
+        struct Request: Encodable { let command: [String], version: String }
+        guard let json = try? JSONEncoder().encode(Request(command: command, version: version)),
+              let b = try? libinaba(json, inaba_with_package_version),
+              let locked = try? JSONDecoder().decode([String].self, from: b) else { return command }
+        return locked
+    }
     #endif
 
     /// The code `inaba login` shows, as BCDF-GHJK, from what was typed; nil until it has its eight letters.

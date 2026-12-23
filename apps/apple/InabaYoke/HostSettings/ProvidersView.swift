@@ -172,6 +172,8 @@ struct ProviderDetailView: View {
     @State private var command = ""
     @State private var terminal = ""
     @State private var resume = ""
+    /// Lock Version turned on before a version is typed: the field stays until it is turned off.
+    @State private var locking = false
     @State private var env: [EnvRow] = []
     @State private var photo: PhotosPickerItem?
     @State private var busy = false
@@ -216,6 +218,17 @@ struct ProviderDetailView: View {
             if !draft.builtin {
                 Section {
                     field("Command", $command, prompt: "npx -y @agentclientprotocol/claude-agent-acp")
+                    if let version = HostAdmin.packageVersion(HostAdmin.words(command)) {
+                        Toggle("Lock Version", isOn: Binding(get: { locking || !version.isEmpty }, set: { on in
+                            locking = on
+                            // On, it keeps the version the agent last said it was, when the host checked it.
+                            lock(on ? saved.status.version : "")
+                        }))
+                        if locking || !version.isEmpty {
+                            TextField("Version", text: Binding(get: { version }, set: lock), prompt: Text(verbatim: "1.2.3"))
+                                .font(.body.monospaced()).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        }
+                    }
                     field("Terminal Command", $terminal, prompt: "claude")
                     field("Resume Command", $resume, prompt: "claude --resume {session}")
                     Toggle("Prompt Suggestions", isOn: Binding(get: { !draft.noPromptSuggestions }, set: { draft.noPromptSuggestions = !$0 }))
@@ -223,6 +236,8 @@ struct ProviderDetailView: View {
                     Text("Runtime")
                 } footer: {
                     Text("The command starts the agent speaking ACP. The terminal command starts its own CLI, and the resume command continues a session in it: {session} becomes the session's id. Arguments are split at spaces.")
+                        + Text(verbatim: "\n\n")
+                        + Text("With Lock Version on, an npx or uvx agent stays at that version. Off, it starts the newest each time.")
                 }
                 Section("Environment") {
                     ForEach($env) { $row in
@@ -275,6 +290,11 @@ struct ProviderDetailView: View {
         TextField(title, text: text, prompt: Text(verbatim: prompt), axis: .vertical)
             .font(.body.monospaced()).textInputAutocapitalization(.never).autocorrectionDisabled()
             .accessibilityLabel(Text(title))
+    }
+
+    /// The command with its package at version, or following the newest for "".
+    private func lock(_ version: String) {
+        command = HostAdmin.withPackageVersion(HostAdmin.words(command), version).joined(separator: " ")
     }
 
     private func take() {
