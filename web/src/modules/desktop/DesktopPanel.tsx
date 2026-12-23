@@ -105,15 +105,26 @@ export function DesktopPanel({ link, threadId, driving = true }: { link: HostLin
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const inSight = useInSight(root);
   const shownId = shown?.id;
-  const { attempt, dropped, setDropped, reconnect } = useReconnect();
+  const { attempt, dropped, setDropped, reconnect, trying } = useReconnect();
   // The pointer, sent apart from the picture so it is shown in its own shape, and its image, decoded once a serial;
   // unset from a host or desktop that draws it into the picture instead.
   const [remote, setRemote] = useState<DesktopCursor>();
   const [pointerImage, setPointerImage] = useState<{ serial: bigint; src: string; bitmap: ImageBitmap }>();
+  // The picture shown, kept while the stream is opened again (a try, Reconnect, the tab out of sight and back) so the
+  // last one stays up rather than a spinner flickering in its place; another display or thread starts afresh.
+  const picture = useRef<string>(undefined);
+  useEffect(
+    () => () => {
+      if (picture.current) URL.revokeObjectURL(picture.current);
+      picture.current = undefined;
+      setImage(undefined);
+      setDropped(false);
+    },
+    [desktop, threadId, shownId, setDropped],
+  );
   useEffect(() => {
     if (shownId === undefined || !inSight) return;
     const abort = new AbortController();
-    let current: string | undefined;
     let pointerSrc: string | undefined;
     let pointerSerial: bigint | undefined;
     void (async () => {
@@ -145,8 +156,8 @@ export function DesktopPanel({ link, threadId, driving = true }: { link: HostLin
             if (f.data.length === 0) continue;
             const next = URL.createObjectURL(new Blob([f.data as BlobPart], { type: "image/jpeg" }));
             setImage(next);
-            if (current) URL.revokeObjectURL(current);
-            current = next;
+            if (picture.current) URL.revokeObjectURL(picture.current);
+            picture.current = next;
           }
         } catch {
           // Retried below.
@@ -160,12 +171,9 @@ export function DesktopPanel({ link, threadId, driving = true }: { link: HostLin
     })();
     return () => {
       abort.abort();
-      if (current) URL.revokeObjectURL(current);
       if (pointerSrc) URL.revokeObjectURL(pointerSrc);
       setRemote(undefined);
       setPointerImage(undefined);
-      setImage(undefined);
-      setDropped(false);
     };
   }, [desktop, link, threadId, shownId, inSight, attempt, setDropped]);
 
@@ -452,7 +460,7 @@ export function DesktopPanel({ link, threadId, driving = true }: { link: HostLin
             }}
           />
         )}
-        {dropped && <ReconnectCard onReconnect={reconnect} />}
+        {dropped && <ReconnectCard onReconnect={reconnect} trying={trying} />}
         {/* The region a zoom looked at and the line of a drag, in the display's pixels, over the picture as it is scaled. */}
         {pointer && image && img.current && (pointer.region || pointer.action === "left_click_drag") && (
           <svg

@@ -275,7 +275,7 @@ export function BrowserPanel({
   }, []);
 
   // Watch the chosen page at the window size wanted, coming back after the stream breaks.
-  const { attempt, dropped, setDropped, reconnect } = useReconnect();
+  const { attempt, dropped, setDropped, reconnect, trying } = useReconnect();
   const pageShown = usePageShown();
   useEffect(() => {
     // Only while the panel is shown: behind another tab it has no size, and the picture is the costly part.
@@ -597,7 +597,7 @@ export function BrowserPanel({
             <AgentShape shape={shape} />
           </div>
         )}
-        {dropped && !error && <ReconnectCard onReconnect={reconnect} />}
+        {dropped && !error && <ReconnectCard onReconnect={reconnect} trying={trying} />}
         {dialog && (
           <PageDialogCard
             key={`${dialog.type}:${dialog.message}`}
