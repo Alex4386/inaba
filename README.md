@@ -106,6 +106,20 @@ $env:INABA_CHANNEL = 'pre-release'; irm https://raw.githubusercontent.com/Alex43
 </details>
 
 <details>
+<summary>Homebrew</summary>
+
+```sh
+brew tap alex4386/tap
+brew install inaba            # the host
+brew install inaba-server     # the server
+brew install --cask inaba-app # the Mac app (Inaba.app)
+```
+
+Each follows the newest release, pre-releases included. Update them with `brew upgrade`.
+
+</details>
+
+<details>
 <summary>Or do it by hand</summary>
 
 On a Mac? Grab the DMG from [Releases](https://github.com/Alex4386/inaba/releases/latest), drag Inaba to Applications and open it. It walks you through signing in, then connects by itself. No terminal needed.
