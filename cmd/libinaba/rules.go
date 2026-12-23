@@ -31,6 +31,43 @@ func inaba_provider_id_check(id *C.uint8_t, n C.size_t, out **C.uint8_t, outLen 
 	return answer(nil, rules.CheckProviderID(string(view(id, n))), out, outLen)
 }
 
+// packageVersion is inaba_package_version on the JSON array of an agent's command.
+func packageVersion(in []byte) ([]byte, error) {
+	var command []string
+	if err := json.Unmarshal(in, &command); err != nil {
+		return nil, err
+	}
+	v, ok := rules.PackageVersion(command)
+	if !ok {
+		return nil, errors.New("the command runs no npx or uvx package")
+	}
+	return []byte(v), nil
+}
+
+// withPackageVersion is inaba_with_package_version on the JSON {"command":[…],"version":"…"}.
+func withPackageVersion(in []byte) ([]byte, error) {
+	var req struct {
+		Command []string `json:"command"`
+		Version string   `json:"version"`
+	}
+	if err := json.Unmarshal(in, &req); err != nil {
+		return nil, err
+	}
+	return json.Marshal(rules.WithPackageVersion(req.Command, req.Version))
+}
+
+//export inaba_package_version
+func inaba_package_version(command *C.uint8_t, n C.size_t, out **C.uint8_t, outLen *C.size_t) C.int32_t {
+	b, err := packageVersion(view(command, n))
+	return answer(b, err, out, outLen)
+}
+
+//export inaba_with_package_version
+func inaba_with_package_version(in *C.uint8_t, n C.size_t, out **C.uint8_t, outLen *C.size_t) C.int32_t {
+	b, err := withPackageVersion(view(in, n))
+	return answer(b, err, out, outLen)
+}
+
 //export inaba_password_min
 func inaba_password_min() C.int32_t { return rules.MinPassword }
 

@@ -36,7 +36,7 @@ func TestOffer(t *testing.T) {
 		t.Fatalf("opencode: %v", o)
 	}
 	// Not in the registry: listed anyway, with inaba's command.
-	if k := by["kilo"]; k == nil || k.Name != "Kilo" || strings.Join(k.Command, " ") != "npx -y @kilocode/cli acp" || len(k.Terminal) != 0 {
+	if k := by["kilo"]; k == nil || k.Name != "Kilo" || strings.Join(k.Command, " ") != "npx -y @kilocode/cli@latest acp" || len(k.Terminal) != 0 {
 		t.Fatalf("kilo: %v", k)
 	}
 	if f := by["Fast-ACP"]; f.Featured || f.ProviderId != "fast-2" {

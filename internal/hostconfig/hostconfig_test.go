@@ -98,7 +98,7 @@ func TestSaveAppliesAndPersists(t *testing.T) {
 	}
 }
 
-// Registry entries become commands the host runs; a download-only agent gets none.
+// Registry entries become commands the host runs, at the newest version; a download-only agent gets none.
 func TestRegistryAgents(t *testing.T) {
 	agents, err := registryAgents([]byte(`{"agents":[
 		{"id":"codex-acp","name":"Codex","distribution":{"npx":{"package":"@agentclientprotocol/codex-acp@2.12.0"}}},
@@ -111,7 +111,7 @@ func TestRegistryAgents(t *testing.T) {
 	for _, a := range agents {
 		got[a.Id] = strings.Join(a.Command, " ")
 	}
-	want := map[string]string{"codex-acp": "npx -y @agentclientprotocol/codex-acp@2.12.0", "fast": "uvx fast-agent-acp==0.1 -x", "amp": ""}
+	want := map[string]string{"codex-acp": "npx -y @agentclientprotocol/codex-acp@latest", "fast": "uvx fast-agent-acp@latest -x", "amp": ""}
 	if fmt.Sprint(got) != fmt.Sprint(want) || agents[1].Env["M"] != "m" {
 		t.Fatalf("got %v", got)
 	}

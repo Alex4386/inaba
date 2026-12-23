@@ -504,6 +504,9 @@ func registryAgents(body []byte) ([]*inabav1.AcpAgent, error) {
 		case d.Uvx != nil:
 			m.Command, m.Env = append([]string{"uvx", d.Uvx.Package}, d.Uvx.Args...), d.Uvx.Env
 		}
+		// The registry names a version; a provider follows the newest instead, so a new model needs
+		// no edit. Locking one to a version is the provider's own setting.
+		m.Command = rules.WithPackageVersion(m.Command, "")
 		out = append(out, m)
 	}
 	return out, nil

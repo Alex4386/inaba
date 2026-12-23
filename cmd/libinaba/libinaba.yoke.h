@@ -38,6 +38,15 @@ int32_t inaba_server_url(const uint8_t *typed, size_t len, uint8_t **out, size_t
 // Fails unless id (UTF-8) can name an agent in a host's settings, as the host checks it.
 int32_t inaba_provider_id_check(const uint8_t *id, size_t len, uint8_t **out, size_t *out_len);
 
+// The version an agent's npx or uvx command is locked to (internal/rules.PackageVersion): takes the
+// JSON array of the command, answers UTF-8 text, empty when it follows the newest; fails when the
+// command runs no such package, so there is nothing to lock.
+int32_t inaba_package_version(const uint8_t *command, size_t len, uint8_t **out, size_t *out_len);
+
+// The command with its package locked to version, or at @latest for an empty one
+// (internal/rules.WithPackageVersion): takes the JSON {"command":[…],"version":"…"}, answers the JSON array.
+int32_t inaba_with_package_version(const uint8_t *in, size_t len, uint8_t **out, size_t *out_len);
+
 // The fewest characters a password has, as the server checks it: returned, not put in *out.
 int32_t inaba_password_min(void);
 

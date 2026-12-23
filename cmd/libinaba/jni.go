@@ -69,6 +69,22 @@ func Java_me_alex4386_inaba_yoke_Libinaba_serverURL(env *C.JNIEnv, _ C.jclass, t
 	return reply(env, []byte(s), err)
 }
 
+// See inaba_package_version.
+//
+//export Java_me_alex4386_inaba_yoke_Libinaba_packageVersion
+func Java_me_alex4386_inaba_yoke_Libinaba_packageVersion(env *C.JNIEnv, _ C.jclass, command C.jbyteArray) C.jbyteArray {
+	b, err := packageVersion(bytesOf(env, command))
+	return reply(env, b, err)
+}
+
+// See inaba_with_package_version.
+//
+//export Java_me_alex4386_inaba_yoke_Libinaba_withPackageVersion
+func Java_me_alex4386_inaba_yoke_Libinaba_withPackageVersion(env *C.JNIEnv, _ C.jclass, in C.jbyteArray) C.jbyteArray {
+	b, err := withPackageVersion(bytesOf(env, in))
+	return reply(env, b, err)
+}
+
 // See inaba_layout_popouts: a PoppedOutTabs.
 //
 //export Java_me_alex4386_inaba_yoke_Libinaba_layoutPopouts

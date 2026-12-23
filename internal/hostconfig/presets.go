@@ -17,17 +17,17 @@ type preset struct {
 }
 
 // presets are the agents most people want, first. Their commands come from the registry when it
-// answers, pinned to its version.
+// answers, at the newest version.
 var presets = []preset{
-	{"claude-acp", "claude", "Claude", []string{"npx", "-y", "@agentclientprotocol/claude-agent-acp"}, []string{"claude"}, []string{"claude", "--resume", "{session}"}},
-	{"codex-acp", "codex", "Codex", []string{"npx", "-y", "@agentclientprotocol/codex-acp"}, []string{"codex"}, []string{"codex", "resume", "{session}"}},
-	{"gemini", "gemini", "Gemini CLI", []string{"npx", "-y", "@google/gemini-cli", "--acp"}, []string{"gemini"}, nil},
-	{"github-copilot-cli", "copilot", "GitHub Copilot", []string{"npx", "-y", "@github/copilot", "--acp"}, []string{"copilot"}, nil},
+	{"claude-acp", "claude", "Claude", []string{"npx", "-y", "@agentclientprotocol/claude-agent-acp@latest"}, []string{"claude"}, []string{"claude", "--resume", "{session}"}},
+	{"codex-acp", "codex", "Codex", []string{"npx", "-y", "@agentclientprotocol/codex-acp@latest"}, []string{"codex"}, []string{"codex", "resume", "{session}"}},
+	{"gemini", "gemini", "Gemini CLI", []string{"npx", "-y", "@google/gemini-cli@latest", "--acp"}, []string{"gemini"}, nil},
+	{"github-copilot-cli", "copilot", "GitHub Copilot", []string{"npx", "-y", "@github/copilot@latest", "--acp"}, []string{"copilot"}, nil},
 	// Published in the registry only as a download; this runs the CLI already installed.
 	{"opencode", "opencode", "OpenCode", []string{"opencode", "acp"}, []string{"opencode"}, nil},
-	{"grok-build", "grok", "Grok", []string{"npx", "-y", "@xai-official/grok", "agent", "stdio"}, []string{"grok"}, nil},
-	{"qwen-code", "qwen", "Qwen Code", []string{"npx", "-y", "@qwen-code/qwen-code", "--acp"}, []string{"qwen"}, nil},
-	{"kilo", "kilo", "Kilo", []string{"npx", "-y", "@kilocode/cli", "acp"}, nil, nil},
+	{"grok-build", "grok", "Grok", []string{"npx", "-y", "@xai-official/grok@latest", "agent", "stdio"}, []string{"grok"}, nil},
+	{"qwen-code", "qwen", "Qwen Code", []string{"npx", "-y", "@qwen-code/qwen-code@latest", "--acp"}, []string{"qwen"}, nil},
+	{"kilo", "kilo", "Kilo", []string{"npx", "-y", "@kilocode/cli@latest", "acp"}, nil, nil},
 }
 
 // offer is the registry as a dialog that adds a provider shows it: the well-known agents first,
