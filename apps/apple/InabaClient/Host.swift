@@ -166,7 +166,8 @@ final class Host {
 
     /// Opens the server's page that approves this machine, and waits for the approval. firstAccount is the link
     /// that makes a new server's first account: that page comes first, and leads on to the approval.
-    func signIn(firstAccount: URL? = nil) {
+    /// approve approves the code without a page, for a server whose account the app was given.
+    func signIn(firstAccount: URL? = nil, approve: ((_ code: String) async throws -> Void)? = nil) {
         var req = Inaba_V1_EmbedLoginRequest()
         req.server = serverURL.trimmingCharacters(in: .whitespaces)
         req.dataDir = dataDir.path
@@ -178,6 +179,16 @@ final class Host {
         guard let begun = try? Inaba_V1_EmbedLogin(serializedBytes: res.data) else { return }
         login = begun
         lastError = ""
+        if let approve {
+            Task {
+                do { try await approve(begun.userCode) } catch {
+                    guard login?.deviceCode == begun.deviceCode else { return }
+                    (lastError, login) = (error.localizedDescription, nil)
+                }
+            }
+            Task { await poll(begun) }
+            return
+        }
         let page = firstAccount?.appending(queryItems: [URLQueryItem(name: "code", value: begun.userCode)]) ?? URL(string: begun.verificationUri)
         if let url = page { showApproval(url, for: begun.deviceCode) }
         Task { await poll(begun) }

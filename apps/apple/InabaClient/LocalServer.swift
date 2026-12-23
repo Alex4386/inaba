@@ -94,6 +94,35 @@ final class LocalServer {
     /// The account was made: the link is spent.
     func accountMade() { firstAccount = nil }
 
+    /// Signs this Mac's host in to the server with an account of it, made first while it has none; no browser.
+    func connect(_ host: Host, name: String, password: String) async throws {
+        // Its own cookies, gone with it: the account's sign-in lasts as long as this does.
+        let session = URLSession(configuration: .ephemeral)
+        if let token = firstAccount?.fragment()?.split(separator: "=", maxSplits: 1).last {
+            try await call(session, "AuthService/Onboard", ["token": String(token), "username": name, "password": password])
+            accountMade()
+        } else {
+            try await call(session, "AuthService/Login", ["username": name, "password": password])
+        }
+        host.serverURL = url
+        host.signIn { [self] code in
+            try await call(session, "HostService/ApproveHostLogin", ["userCode": code])
+            try? await call(session, "AuthService/Logout", [:])
+        }
+    }
+
+    /// One of the server's RPCs, as JSON; throws what the server says went wrong.
+    private func call(_ session: URLSession, _ method: String, _ body: [String: String]) async throws {
+        var req = URLRequest(url: URL(string: "\(url)/inaba.v1.\(method)")!)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(body)
+        let (data, res) = try await session.data(for: req)
+        guard (res as? HTTPURLResponse)?.statusCode != 200 else { return }
+        struct Failure: Decodable { var message: String? }
+        throw HostError(message: (try? JSONDecoder().decode(Failure.self, from: data))?.message ?? String(localized: "the call failed"))
+    }
+
     private func read(_ line: String) {
         if let m = line.firstMatch(of: /https?:\/\/[^"\s]+\/ui\/onboarding#token=[^"\s]+/) {
             // By the name this Mac uses for it: a browser keeps 127.0.0.1's sign-in apart from localhost's.
@@ -139,8 +168,10 @@ struct LocalServerPort: View {
 /// Settings › General's section for it.
 struct LocalServerSettings: View {
     @Environment(Host.self) private var host
-    @Environment(\.openWindow) private var openWindow
     private let server = LocalServer.shared
+
+    /// This Mac's host is signed in to this server, not to one elsewhere.
+    private var here: Bool { !host.status.signedOut && host.status.server.trimmingCharacters(in: ["/"]) == server.url }
 
     var body: some View {
         Section {
@@ -162,17 +193,90 @@ struct LocalServerSettings: View {
                     LabeledContent("Address") {
                         Text(verbatim: server.shared ? server.sharedURL : server.url).textSelection(.enabled)
                     }
-                    // Its first account is made as this Mac signs in to it.
-                    if server.firstAccount != nil || host.status.signedOut {
-                        Button("Sign This Mac In…") {
-                            host.askSignIn()
-                            openWindow(id: Setup.windowID)
-                        }
+                    if here {
+                        LabeledContent("This Mac") { StatusDot(on: host.status.connected, text: host.status.title, tint: host.status.tint) }
                     }
                 }
             }
         } header: {
             Text("Server")
+        }
+        if server.on, server.state == .running, !here { LocalServerSignIn() }
+    }
+}
+
+/// Makes the server's first account, or takes one it has, and signs this Mac in with it.
+private struct LocalServerSignIn: View {
+    @Environment(Host.self) private var host
+    @Environment(\.openWindow) private var openWindow
+    private let server = LocalServer.shared
+    @State private var name = NSUserName()
+    @State private var password = ""
+    @State private var again = ""
+    @State private var error = ""
+    @State private var working = false
+
+    private var first: Bool { server.firstAccount != nil }
+    private var busy: Bool { working || host.login != nil }
+    private var ready: Bool { !busy && !name.isEmpty && !password.isEmpty && (!first || password == again) }
+
+    var body: some View {
+        Section {
+            if host.status.attached {
+                SignInElsewhere()
+            } else {
+                Group {
+                    TextField("Username", text: $name).textContentType(.username)
+                    SecureField("Password", text: $password).textContentType(first ? .newPassword : .password)
+                    if first { SecureField("Confirm Password", text: $again).textContentType(.newPassword) }
+                }
+                .disabled(busy)
+                .onSubmit(submit)
+            }
+        } header: {
+            Text(first ? "Create the First Account" : "Connect This Mac")
+        } footer: {
+            if !host.status.attached {
+                HStack(alignment: .firstTextBaseline) {
+                    note.fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    if busy { ProgressView().controlSize(.small) }
+                    // An account with two-step sign-in, or one from single sign-on, signs in on the server's page.
+                    if !first {
+                        Button("Use Browser…") {
+                            host.askSignIn()
+                            openWindow(id: Setup.windowID)
+                        }
+                        .disabled(busy)
+                    }
+                    Button(first ? "Create and Connect" : "Connect", action: submit).disabled(!ready)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var note: some View {
+        let problem = error.isEmpty ? host.lastError : error
+        if !problem.isEmpty {
+            Text(verbatim: problem).foregroundStyle(.red).textSelection(.enabled)
+        } else if first, !again.isEmpty, password != again {
+            Text("The passwords do not match.").foregroundStyle(.red)
+        } else if !host.status.signedOut {
+            Text("This Mac leaves \(host.status.server) for this server.")
+        } else if first {
+            Text("It is the administrator, and this Mac is connected with it.")
+        }
+    }
+
+    private func submit() {
+        guard ready else { return }
+        (error, host.lastError, working) = ("", "", true)
+        Task {
+            do {
+                try await server.connect(host, name: name, password: password)
+                (password, again) = ("", "")
+            } catch { self.error = error.localizedDescription }
+            working = false
         }
     }
 }
