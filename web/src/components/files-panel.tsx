@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CaseSensitiveIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FilePlusIcon, FilesIcon, FolderIcon, FolderPlusIcon, MoreHorizontalIcon, PencilIcon, RefreshCwIcon, RegexIcon, SearchIcon, Trash2Icon, WholeWordIcon, XIcon } from "lucide-react";
-import { Fragment, lazy, type ReactNode, type Ref, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, type ReactNode, type Ref, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSavedLayout } from "@/hooks/use-saved-layout";
 import { ConfirmDialog } from "@/components/dialogs";
 import type { HostLink } from "@/api";
@@ -79,6 +79,8 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
     return () => ro.disconnect();
   }, []);
   const besideTree = !narrow && !treeHidden;
+  // Its own for each Files tab: two groups under one id take each other's panels.
+  const groupId = useId();
   const layout = useSavedLayout("inaba-files", besideTree ? ["tree", "editor"] : ["editor"]);
 
   const loadFolder = useCallback(
@@ -416,7 +418,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
           <XIcon />
         </Button>
       </header>
-      <ResizablePanelGroup id="inaba-files" orientation="horizontal" className="min-h-0 flex-1" defaultLayout={layout.defaultLayout} onLayoutChanged={layout.onLayoutChanged}>
+      <ResizablePanelGroup id={groupId} orientation="horizontal" className="min-h-0 flex-1" defaultLayout={layout.defaultLayout} onLayoutChanged={layout.onLayoutChanged}>
         {besideTree && (
           <>
             <ResizablePanel id="tree" defaultSize={220} minSize={140} maxSize="70" groupResizeBehavior="preserve-pixel-size">
