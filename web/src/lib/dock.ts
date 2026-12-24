@@ -1,5 +1,5 @@
 import type { SerializedDockview, SerializedGridObject } from "dockview-react";
-import { type Docks, oneChanges, type TabId } from "@/lib/tabs";
+import { type Docks, localOf, oneChanges, type TabId, THREAD_TAB, threadOf } from "@/lib/tabs";
 
 /**
  * The thread's screen as it is shared through the host (Thread.layout): dockview's layout, the page or device each
@@ -106,11 +106,58 @@ export function foldPopouts(dock: SerializedDockview): SerializedDockview {
   return next;
 }
 
-/** A dock with the conversation's group shown: a phone hides it in its own dock, as it shows the conversation apart. */
-export function withMain(dock: SerializedDockview): SerializedDockview {
-  const next = structuredClone(dock);
-  findGroup(next, (g) => g.views.includes(CONVERSATION));
-  return next;
+/**
+ * A thread's saved layout as a pane group has it: each tab named with its thread. Tabs that are not the thread's own,
+ * which layouts from before pane groups could hold, are left out.
+ */
+export const toGroup = (l: Layout, thread: string): Layout =>
+  renamed(l, (tab) => (tab === CONVERSATION ? THREAD_TAB + thread : threadOf(tab) || !SURFACE_TAB.test(tab) ? undefined : `${tab}@${thread}`));
+
+/** What a thread keeps of a pane group: its own tabs alone, named as its layout names them, where the group has them. */
+export const ofThread = (l: Layout, thread: string): Layout =>
+  renamed(l, (tab) => (threadOf(tab) !== thread ? undefined : tab === THREAD_TAB + thread ? CONVERSATION : localOf(tab)));
+
+// A thread's own surface, as shell-2; the tabs of no thread had other names (hostterm-, newthread-, page-).
+const SURFACE_TAB = /^(?!hostterm-|newthread-|page-)[a-z]+-\d+$/;
+
+/** A layout with each tab renamed, those given no name left out, and the groups that leaves empty gone. */
+function renamed(l: Layout, name: (tab: TabId) => TabId | undefined): Layout {
+  const names = (tabs: TabId[]) => tabs.flatMap((x) => name(x) ?? []);
+  const keys = <T>(r: Record<TabId, T>) => Object.fromEntries(Object.entries(r).flatMap(([k, v]) => (name(k) ? [[name(k)!, v]] : []))) as Record<TabId, T>;
+  const group = (g: GroupPanelViewState): GroupPanelViewState => {
+    const views = names(g.views);
+    const front = g.activeView && name(g.activeView);
+    return { ...g, views, activeView: front || views[0] };
+  };
+  const node = (n: Leaf): Leaf | undefined => {
+    if (n.type === "leaf") {
+      const data = group(n.data as GroupPanelViewState);
+      return data.views.length ? { ...n, data } : undefined;
+    }
+    const all = n.data as Leaf[];
+    const kept = all.flatMap((x) => node(x) ?? []);
+    if (!kept.length) return undefined;
+    // What is left fills the room of what went, in the same proportions.
+    const sum = (list: Leaf[]) => list.reduce((w, x) => w + (x.size ?? 0), 0);
+    const grow = sum(kept) ? sum(all) / sum(kept) : 1;
+    return { ...n, data: kept.map((x) => (x.size === undefined ? x : { ...x, size: x.size * grow })) } as Leaf;
+  };
+  const { grid, popoutGroups, activeGroup, ...rest } = l.dock;
+  const root = (node(grid.root as Leaf) ?? { ...grid.root, type: "branch", data: [] }) as typeof grid.root;
+  const popped = popoutGroups?.flatMap((p): NonNullable<SerializedDockview["popoutGroups"]> => {
+    if (p.data) return names(p.data.views).length ? [{ ...p, data: group(p.data) }] : [];
+    const inner = p.grid && node(p.grid.root as Leaf);
+    return inner ? [{ ...p, grid: { ...p.grid!, root: inner as typeof grid.root } }] : [];
+  });
+  const groups = leaves(root as Leaf).map((g) => g.id);
+  const panels = Object.fromEntries(Object.entries(l.dock.panels).flatMap(([id, p]) => (name(id) ? [[name(id)!, { ...p, id: name(id)! }]] : [])));
+  return {
+    ...l,
+    dock: { ...rest, grid: { ...grid, root }, panels, ...(popped?.length && { popoutGroups: popped }), ...(activeGroup && groups.includes(activeGroup) && { activeGroup }) },
+    pages: keys(l.pages),
+    popouts: keys(l.popouts),
+    hidden: names(l.hidden),
+  };
 }
 
 /** A group of the grid, by id or by what it holds, made visible with whatever holds it. */

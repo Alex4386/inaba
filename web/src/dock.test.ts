@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { SerializedDockview } from "dockview-react";
-import { foldPopouts, popoutsOf, readLayout, withMain } from "@/lib/dock";
+import { foldPopouts, popoutsOf, readLayout } from "@/lib/dock";
 
 const leafOf = (dock: SerializedDockview, id: string): { data: { id: string; views: string[]; activeView?: string }; visible?: boolean } | undefined => {
   const walk = (node: any): any => (node.type === "leaf" ? (node.data.id === id ? node : undefined) : node.data.map(walk).find(Boolean));
@@ -81,11 +81,4 @@ test("foldPopouts brings back a right group that is gone", () => {
   expect(folded.grid.orientation).toBe("HORIZONTAL");
   expect(leafOf(folded, "right")!.data.views).toEqual(["browser-1"]);
   expect(leafOf(folded, "main")).toBeDefined();
-});
-
-test("withMain shows the conversation's group that a phone hid for itself", () => {
-  const dock = readLayout("{}")!.dock;
-  leafOf(dock, "main")!.visible = false;
-  expect(leafOf(withMain(dock), "main")!.visible).toBeUndefined();
-  expect(leafOf(dock, "main")!.visible).toBe(false);
 });

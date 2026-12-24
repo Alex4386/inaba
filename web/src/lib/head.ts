@@ -22,20 +22,21 @@ export function projectFavicon(project: Project): { href: string; blob?: Blob } 
  * Sets the browser tab's title, and its icon to the project's while one is shown, for as long as
  * the calling view is; leaving puts back the app's. One view a time calls it: the page's own.
  */
-export function useHead(title: string, project?: Project) {
-  // A page in a tab of a thread's dock leaves the browser tab to the thread.
-  const inTab = useInTab();
+export function useHead(title: string, project?: Project, front?: boolean) {
+  // Of the tabs shown, only the one in front titles the browser's.
+  const tab = useInTab();
+  const behind = (front ?? tab) === false;
   useEffect(() => {
-    if (inTab) return;
+    if (behind) return;
     document.title = title;
     return () => {
       document.title = appName;
     };
-  }, [title, inTab]);
+  }, [title, behind]);
   const icon = project && (project.icon || `${project.id}\n${project.name}`);
   useEffect(() => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!link || !project || inTab) return;
+    if (!link || !project || behind) return;
     const before = { href: link.getAttribute("href") ?? "", type: link.type };
     const { href, blob } = projectFavicon(project);
     const url = blob ? URL.createObjectURL(blob) : href;
@@ -46,7 +47,7 @@ export function useHead(title: string, project?: Project) {
       link.type = before.type;
       if (blob) URL.revokeObjectURL(url);
     };
-  }, [icon, inTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [icon, behind]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** useHead for a view that is not a component of its own. */

@@ -276,21 +276,22 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
     a push never brings back an ended one.
 - **The web UI** (`web/`) is React + TypeScript (Vite, Tailwind, shadcn components in
   `web/src/components/ui`). It is embedded in the binaries (`internal/webui`).
-  - A thread's screen (`web/src/Thread.tsx`) is one [dockview](https://dockview.dev) dock: the conversation is
-    a locked group in the middle, and the docks beside and below it are the groups with ids `right` and `bottom`;
-    the driver drags tabs between groups, splits them and pops one out into a window of its own (dockview's
-    popout group, `web/public/popout.html`). The conversation and each pane are drawn once, into nodes the dock
-    only shows, so nothing is drawn again when the layout changes.
-  - The conversation is a tab like the others (`conversation`), which can be moved, split off or hidden, never
-    closed, and the thread has no header of its own: the top left tab bar starts with the sidebar's toggle, and each
-    tab bar has a + right after its tabs (a search of the host's threads, one picked opening there as a tab) and a
-    "…" at its end. The "…" has the actions of the tab in front of that group: for a conversation the thread's view
-    toggles (changes, info) and its menu (Thread ▸); then Open tabs ▸, the tabs of the
-    front tab's thread, checked while in the dock and hidden (kept, its terminal running) when unchecked, with New
-    tab ▸, Hide tabs ▸ (other threads / this thread) and Close all tabs. A tab's own menu is its right-click (on a
-    phone a ⋮ beside its ×), headed by its thread's name. `thread-<id>` is another thread's conversation (the
-    sidebar's Open in New Tab opens it in the active group), `<surface>-<n>@<thread>` another thread's surface, read
-    with that thread's own seat (`lib/tabs.ts`'s `ownerOf`); tabs without `@` are the viewed thread's.
+  - The page beside the sidebar is always a pane group (`web/src/PaneGroup.tsx`, its state in
+    `web/src/lib/pane-group.tsx`): one [dockview](https://dockview.dev) dock of tabs and splits. Everything on a host
+    is a tab of it, and nothing is a page of its own (the admin's page is no host's). Each tab is drawn once, into a
+    node the dock only shows, so nothing is drawn again when it moves; a tab can pop out into a window of its own
+    (dockview's popout group, `web/public/popout.html`).
+  - What is shown is opened by its address, `/hosts/{id}/{address}` (`web/src/HostPanes.tsx`). A thread's conversation is the
+    tab `thread-{id}` and its surfaces are `{surface}-{n}@{id}`; any other tab's id is its address (`projects/{id}`,
+    `terminals/{id}`, …) (`web/src/lib/tabs.ts`). A project's new thread page has surfaces too, `{surface}-{n}@projects/{id}`
+    (`ProjectPanes`): all but the browser, which is a thread's; its files by the requests' `project_id`, its terminal one of the host's. "Show only the opened thread's tabs" (`inaba.ownTabs`) is read
+    only in `HostPanes`: on, each address has a pane group of its own, switched whole; off, one group holds everything.
+  - `ThreadView` (`web/src/Thread.tsx`) draws one thread's tabs into whichever group it is in, with a driver seat of its own,
+    and saves its own tabs alone to `Thread.layout`, whatever else the group has. The whole group is kept in the browser
+    tab's sessionStorage for a reload.
+  - Each tab bar has a + after its tabs (a search of the host's threads, and a new thread), and at its end the front
+    tab's own buttons, This Thread's Tabs (the front tab's thread's, the hidden ones too; with none, the same button opens a
+    new one) and a "…" of its actions.
   - The layout is `Thread.layout`, shared through the host (`SetLayout`, `LayoutChanged`): JSON with `dock`
     (dockview's `toJSON`), `pages` (each browser or devices tab's page or device), `popouts` (each popped-out
     tab's window size, derived from `dock`), `hidden` (tabs out of the dock, kept) and `driver`. `web/src/lib/dock.ts` reads it, migrates the

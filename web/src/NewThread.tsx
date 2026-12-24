@@ -30,7 +30,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Picker } from "@/components/picker";
 import { OptionsBar } from "@/components/options-bar";
-import { PageHeader, PageTitle } from "@/components/page-header";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,7 +39,7 @@ import { uploadAttachments } from "@/lib/upload";
 import { cached, keep } from "@/lib/host-cache";
 import { useI18n } from "@/lib/i18n";
 import { agentLanguageChoice, agentLanguageTag } from "@/lib/settings";
-import { useInTab, useTabMenu } from "@/lib/in-tab";
+import { TabActions, useInTab, useTabMenu } from "@/lib/in-tab";
 import { cn, shortPath } from "@/lib/utils";
 
 /**
@@ -208,15 +207,7 @@ export function NewThreadView({
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <Head title={pageTitle(t("thread.new"), project.name)} project={project} />
-      <PageHeader>
-        <PageTitle>
-          <ProjectIcon project={project} />
-          <span className="text-muted-foreground truncate text-sm">
-            {project.name}
-          </span>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="truncate text-sm font-medium">{t("thread.new")}</h1>
-        </PageTitle>
+      <TabActions>
         {/* The same toggle a thread has, for the card saying where a thread here would run. */}
         <PeopleStack
           className="ml-auto"
@@ -224,24 +215,6 @@ export function NewThreadView({
             (p) => p.projectId === project.id && !p.threadId,
           )}
         />
-        {/* In a tab, it is in the tab's … (useTabMenu). */}
-        {!inTab && (
-        <Button
-          className={
-            people.some((p) => p.projectId === project.id && !p.threadId)
-              ? undefined
-              : "ml-auto"
-          }
-          size="sm"
-          variant="ghost"
-          disabled={!provider?.structured}
-          title={t("import.title")}
-          onClick={() => setImporting(true)}
-        >
-          <HistoryIcon data-icon="inline-start" />
-          <span className="hidden sm:inline">{t("import.title")}</span>
-        </Button>
-        )}
         <Button
           size="icon-sm"
           variant={info ? "secondary" : "ghost"}
@@ -252,7 +225,7 @@ export function NewThreadView({
         >
           <InfoIcon />
         </Button>
-      </PageHeader>
+      </TabActions>
       {importing && provider && (
         <ImportSessionDialog
           link={link}
@@ -268,8 +241,8 @@ export function NewThreadView({
           host={host}
           cwd={project.cwd}
           git={git}
-          // Under the header; in a tab, right under the tab bar, which has its buttons.
-          className={cn("animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-100 absolute right-3 z-10", inTab ? "top-2" : "top-14")}
+          // Right under the tab bar, which has its button.
+          className="animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-100 absolute top-2 right-3 z-10"
         />
       )}
       <form
@@ -325,7 +298,7 @@ export function NewThreadView({
           {structured ? (
             <Textarea
               name="text"
-              autoFocus
+              autoFocus={inTab !== false}
               disabled={starting}
               onPaste={(e) => {
                 if (e.clipboardData.files.length === 0) return;

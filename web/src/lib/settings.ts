@@ -284,19 +284,10 @@ export const useThemePrefs = () => useSyncExternalStore(theme.subscribe, themePr
 // main.tsx imports this module before it renders, so the saved look is on before anything draws.
 if (typeof document !== "undefined") applyTheme();
 
-// Opening a thread hides the tabs in its dock that are other threads': only its own show, and another thread's come
-// back through Open Tabs or the sidebar's Open in New Tab. On unless turned off.
+// Each thread, or page of a host, has a pane group of its own (HostPanes); off, one group takes them all. On unless turned off.
 const ownTabs = localPref("inaba.ownTabs");
 export const setOwnTabs = (on: boolean) => ownTabs.set(on ? "on" : "off");
-export const ownTabsOnly = () => ownTabs.get() !== "off";
-// The thread just picked to open, as a click does, not one shown again by a reload: only that hides the others' tabs.
-let picked: string | undefined;
-export const pickThread = (id: string) => void (picked = id);
-export const pickedThread = (id: string) => {
-  const was = picked === id;
-  if (was) picked = undefined;
-  return was;
-};
+const ownTabsOnly = () => ownTabs.get() !== "off";
 export const useOwnTabs = () => useSyncExternalStore(ownTabs.subscribe, ownTabsOnly);
 
 // Motion cut down to none: turned on here, or asked for by the system (prefers-reduced-motion), either one. The CSS

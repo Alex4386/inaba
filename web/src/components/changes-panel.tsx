@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import type { FolderOf } from "@/components/files-panel";
 import type { GitStatus } from "@/gen/inaba/v1/host_pb";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -41,18 +42,18 @@ const DEFAULT_BASE = ":default";
 
 /** Added and removed line counts, in the colors diffs use for them. */
 /** A thread's branches, and switching to one: for the changes panel and the card saying where it runs. */
-export function useBranches(link: HostLink, threadId: string, current: string | undefined, onStatus: (status?: GitStatus) => unknown) {
+export function useBranches(link: HostLink, of: FolderOf, current: string | undefined, onStatus: (status?: GitStatus) => unknown) {
   const [branches, setBranches] = useState<string[]>([]);
   const [switching, setSwitching] = useState<string>();
   // Read again whenever the current branch changes, which is when the list can have grown.
   useEffect(() => {
-    link.git.listBranches({ threadId }).then((r) => setBranches(r.branches), () => setBranches([]));
-  }, [link, threadId, current]);
+    link.git.listBranches({ ...of }).then((r) => setBranches(r.branches), () => setBranches([]));
+  }, [link, of, current]);
   const checkout = (branch: string) => {
     if (switching) return;
     setSwitching(branch);
     link.git
-      .checkout({ threadId, branch, create: false })
+      .checkout({ ...of, branch, create: false })
       .then(onStatus, showError)
       .finally(() => setSwitching(undefined));
   };
@@ -79,7 +80,7 @@ export type TurnScope = { before: string; after: string; files: number; addition
  */
 export function ChangesPanel({
   link,
-  threadId,
+  of,
   status,
   onStatus,
   onClose,
@@ -102,7 +103,7 @@ export function ChangesPanel({
   /** Watching a thread someone else drives: its changes are read, not committed. */
   readOnly?: boolean;
   link: HostLink;
-  threadId: string;
+  of: FolderOf;
   status: GitStatus;
   /** Reloads the status, or takes the one a commit returned. */
   onStatus: (status?: GitStatus) => void;
@@ -143,7 +144,7 @@ export function ChangesPanel({
   const [reload, setReload] = useState(0);
   const refresh = useCallback(() => (setReload((n) => n + 1), onStatus()), [onStatus]);
   const signature = statusSignature(status);
-  const { branches, switching, checkout } = useBranches(link, threadId, status.branch, onStatus);
+  const { branches, switching, checkout } = useBranches(link, of, status.branch, onStatus);
 
   const before = turn?.before;
   const after = turn?.after;
@@ -152,10 +153,10 @@ export function ChangesPanel({
   useEffect(() => {
     setDiff(undefined);
     setFolded(new Set());
-  }, [link, threadId, before, after, ignoreWhitespace]);
+  }, [link, of, before, after, ignoreWhitespace]);
   useEffect(() => {
     let current = true;
-    (after ? link.git.getDiff({ threadId, from: before, to: after, ignoreWhitespace }) : link.git.getDiff({ threadId, path: "", ignoreWhitespace })).then(
+    (after ? link.git.getDiff({ ...of, from: before, to: after, ignoreWhitespace }) : link.git.getDiff({ ...of, path: "", ignoreWhitespace })).then(
       (r) => current && setDiff({ text: r.diff, truncated: r.truncated }),
       (e) => current && (showError(e), setDiff({ text: "", truncated: false })),
     );
@@ -164,13 +165,13 @@ export function ChangesPanel({
     };
     // The status is read again on every turn's start and end; its files, not the object, say whether the diff changed.
     // shortcut: an edit that keeps a file's line counts goes unseen until refresh; key on the host's index stat if that bites.
-  }, [link, threadId, signature, reload, before, after, ignoreWhitespace]);
+  }, [link, of, signature, reload, before, after, ignoreWhitespace]);
   // One file whole, from the same two points as the diff shown, for expanding context around its hunks.
   const loadSides = useCallback(
     async (path: string) => {
       // The same whitespace setting as the whole diff, so the one-path diff matches its part of it.
-      if (after) return link.git.getDiff({ threadId, path, from: before, to: after, ignoreWhitespace });
-      const r = await link.git.getDiff({ threadId, path, ignoreWhitespace });
+      if (after) return link.git.getDiff({ ...of, path, from: before, to: after, ignoreWhitespace });
+      const r = await link.git.getDiff({ ...of, path, ignoreWhitespace });
       // An agent may have edited the file since the diff was read, and its newer contents would not line up
       // with the hunks shown; the host's one-path diff is the same text as that file's part of the whole.
       if (!r.diff || !diff?.text.includes(r.diff)) {
@@ -180,13 +181,15 @@ export function ChangesPanel({
       }
       return r;
     },
-    [link, threadId, before, after, ignoreWhitespace, diff, refresh, t],
+    [link, of, before, after, ignoreWhitespace, diff, refresh, t],
   );
   // The files in the diff shown, to fold them all at once.
   const names = [...(diff?.text ?? "").matchAll(/^diff --git a\/.+ b\/(.+)$/gm)].map((m) => m[1]);
   const restore = () =>
     turn &&
-    link.git.restore({ threadId, commit: turn.before }).then((res) => {
+    // Only a thread has turns.
+    "threadId" in of &&
+    link.git.restore({ ...of, commit: turn.before }).then((res) => {
       onStatus(res.status);
       onScope?.(undefined);
       // The files as they were are kept; offer the way back while it is fresh.
@@ -194,7 +197,7 @@ export function ChangesPanel({
         duration: 15000,
         action: {
           label: t("changes.undo"),
-          onClick: () => void link.git.restore({ threadId, commit: res.undo }).then((r) => (onStatus(r.status), toast.success(t("changes.undone"))), showError),
+          onClick: () => void link.git.restore({ ...of, commit: res.undo }).then((r) => (onStatus(r.status), toast.success(t("changes.undone"))), showError),
         },
       });
     }, showError);
@@ -205,7 +208,7 @@ export function ChangesPanel({
     const push = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "push";
     setBusy(push ? "commitPush" : "commit");
     try {
-      const res = await link.git.commit({ threadId, message: String(new FormData(form).get("message")), push });
+      const res = await link.git.commit({ ...of, message: String(new FormData(form).get("message")), push });
       form.reset();
       toast.success(t(push ? "git.pushed" : "git.committed"));
       onStatus(res.status);
@@ -220,8 +223,8 @@ export function ChangesPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PullRequestDialog open={opening} onClose={() => setOpening(false)} link={link} threadId={threadId} status={status} onStatus={onStatus} branches={branches} />
-      <RenameDialog open={naming} onClose={() => setNaming(false)} title={t("git.newBranch")} name="" onRename={(branch) => link.git.checkout({ threadId, branch, create: true }).then(onStatus)} />
+      <PullRequestDialog open={opening} onClose={() => setOpening(false)} link={link} of={of} status={status} onStatus={onStatus} branches={branches} />
+      <RenameDialog open={naming} onClose={() => setNaming(false)} title={t("git.newBranch")} name="" onRename={(branch) => link.git.checkout({ ...of, branch, create: true }).then(onStatus)} />
       <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
         {/* Branching, pushing and pull requests are the driver's; close and refresh stay. */}
         <fieldset disabled={readOnly} className="contents">
@@ -260,7 +263,7 @@ export function ChangesPanel({
           onClick={() => {
             setBusy("fetch");
             link.git
-              .fetch({ threadId })
+              .fetch({ ...of })
               .then((res) => (toast.success(t("git.fetched", { ahead: String(res.status?.ahead ?? 0), behind: String(res.status?.behind ?? 0) })), onStatus(res.status)), showError)
               .finally(() => setBusy(undefined));
           }}
@@ -278,7 +281,7 @@ export function ChangesPanel({
             onClick={() => {
               setBusy("pull");
               link.git
-                .pull({ threadId })
+                .pull({ ...of })
                 .then((res) => (toast.success(t("git.pulled")), onStatus(res.status)), showError)
                 .finally(() => setBusy(undefined));
             }}
@@ -296,7 +299,7 @@ export function ChangesPanel({
             onClick={() => {
               setBusy("push");
               link.git
-                .push({ threadId })
+                .push({ ...of })
                 .then((res) => (toast.success(t("git.pushDone")), onStatus(res.status)), showError)
                 .finally(() => setBusy(undefined));
             }}
@@ -435,7 +438,7 @@ function PullRequestDialog({
   open,
   onClose,
   link,
-  threadId,
+  of,
   status,
   onStatus,
   branches,
@@ -443,7 +446,7 @@ function PullRequestDialog({
   open: boolean;
   onClose: () => void;
   link: HostLink;
-  threadId: string;
+  of: FolderOf;
   status: GitStatus;
   onStatus: (known?: GitStatus) => void;
   /** The repository's branches, to merge into. */
@@ -461,7 +464,7 @@ function PullRequestDialog({
     const form = new FormData(event.currentTarget);
     setSending(true);
     try {
-      const res = await link.git.createPullRequest({ threadId, title: String(form.get("title")), body: String(form.get("body")), base: chosen === DEFAULT_BASE ? "" : chosen, draft });
+      const res = await link.git.createPullRequest({ ...of, title: String(form.get("title")), body: String(form.get("body")), base: chosen === DEFAULT_BASE ? "" : chosen, draft });
       onClose();
       onStatus(res.status);
       toast.success(t(res.existing ? "pr.existing" : "pr.created"), {

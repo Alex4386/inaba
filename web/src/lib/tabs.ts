@@ -21,34 +21,34 @@ export function newTabId(surface: Surface, open: TabId[], owner?: string): TabId
 
 /** Another thread's conversation as a tab of this one's dock: thread-{id}. */
 export const THREAD_TAB = "thread-";
-/** One of the host's own terminals, from the sidebar, as a tab: hostterm-{id}. Not any thread's. */
-export const HOST_TERMINAL_TAB = "hostterm-";
-/** A new thread being started in a project, as a tab: newthread-{project id}. Not any thread's. */
-export const NEW_THREAD_TAB = "newthread-";
-/** One of the app's pages, as a tab: page-projects, page-project.{id}, page-automations. Not any thread's. */
-export const PAGE_TAB = "page-";
+/** The host's start page as a tab: the tab of its empty address. */
+export const HOME = "home";
+const THREADS = "threads/";
+const PROJECT = /^projects\/[^/]+$/;
+/** The tab an address of a host opens, under /hosts/{id}/: a thread's conversation, or a tab named by the address itself. */
+export const tabOf = (address: string): TabId => (address.startsWith(THREADS) ? THREAD_TAB + address.slice(THREADS.length) : address || HOME);
+/** Where a tab is on its host: any tab of a thread is at the thread. */
+export const addressOf = (tab: TabId): string => (threadOf(tab) ? THREADS + threadOf(tab) : tab === HOME ? "" : atOf(tab).slice(1) || tab);
+/** Whether a tab is a surface, of a thread or of a project's new thread page, not a conversation or a page of the host. */
+export const isSurface = (tab: TabId) => atOf(tab) !== "";
+/** Whose surfaces a tab is among, as newTabId takes it: its thread's, or projects/{id} for a project's new thread page and
+ * the surfaces opened beside it. Undefined for the host's other pages. */
+export const ownerOf = (tab: TabId): string | undefined => threadOf(tab) ?? (PROJECT.test(addressOf(tab)) ? addressOf(tab) : undefined);
 /** What a tab shows: its surface, or thread for a thread's conversation. */
 export const surfaceOf = (tab: TabId) => tab.split("-")[0] as Surface;
 const atOf = (tab: TabId) => (tab.includes("@") ? tab.slice(tab.indexOf("@")) : "");
 
-/**
- * The thread a tab is of: a dock shows other threads' surfaces too, as {surface}-{n}@{thread}, and their
- * conversations as thread-{id}; any other tab is the viewed thread's own.
- */
-export function ownerOf(tab: TabId, viewed: string): string {
+/** The thread a tab in a pane group is of: its conversation (thread-{id}) or a surface of it ({surface}-{n}@{id}).
+ * Undefined for a tab of no thread: a page of the host, whose id is its address there (projects/{id}, terminals/{id}), or
+ * a surface of a project ({surface}-{n}@projects/{id}). */
+export const threadOf = (tab: TabId): string | undefined => {
   if (tab.startsWith(THREAD_TAB)) return tab.slice(THREAD_TAB.length);
-  return atOf(tab).slice(1) || viewed;
-}
+  const at = atOf(tab).slice(1);
+  return at && !PROJECT.test(at) ? at : undefined;
+};
 
 /** A tab's id without the thread it is of, as its own thread's dock would name it: shell-1@T is shell-1. */
 export const localOf = (tab: TabId) => tab.split("@")[0];
-
-/**
- * The id a terminal tab's shell has in its own thread. Another thread's, opened in the viewed thread's dock, is named
- * after that dock (shell-1_{viewed}): never one of its own thread's dock's shells, nor another dock's, and in what the
- * host takes (up to 32 letters, digits, - and _), which @ is not.
- */
-export const shellIdOf = (tab: TabId, viewed: string) => (tab.includes("@") ? `${localOf(tab)}_${viewed}` : tab);
 
 /** A dock of before dockview (lib/dock.ts reads them into groups): whether it shows, its tabs in order, and the one in front. */
 export type DockState = { open: boolean; tabs: TabId[]; active?: TabId };

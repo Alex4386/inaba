@@ -23,9 +23,12 @@ import { cn } from "@/lib/utils";
 
 const TREE_KEY = "inaba.files.tree";
 
-/** A file of the thread's folder whole, through the server: saved as a download, or a picture shown with inline. */
-export const rawUrl = (link: HostLink, threadId: string, path: string, inline = false) => link.relayed(rawPath(threadId, path, inline));
-const rawPath = (threadId: string, path: string, inline = false) => `/v1/threads/${threadId}/raw?${new URLSearchParams({ path, ...(inline && { inline: "1" }) })}`;
+/** Whose folder is shown: a thread's, or a project's own where there is no thread yet. */
+export type FolderOf = { threadId: string } | { projectId: string };
+
+/** A file of that folder whole, through the server: saved as a download, or a picture shown with inline. */
+export const rawUrl = (link: HostLink, of: FolderOf, path: string, inline = false) => link.relayed(rawPath(of, path, inline));
+const rawPath = (of: FolderOf, path: string, inline = false) => `/v1/${"threadId" in of ? `threads/${of.threadId}` : `projects/${of.projectId}`}/raw?${new URLSearchParams({ path, ...(inline && { inline: "1" }) })}`;
 // Pictures the host's raw route shows inline, by name; it still checks the bytes before it does.
 const RASTER = /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i;
 // Audio and video up to this size are fetched whole to play; larger ones are only downloaded (Android's SHOWN_MAX).
@@ -35,7 +38,7 @@ const loadCodeEditor = () => import("@/components/code-editor");
 const NARROW = 480;
 
 /** The files of a thread's folder: a tree beside them, and the files open in tabs, each kept as it was left. */
-export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyDirty, onActive, readOnly = false, request }: { link: HostLink; threadId: string; /** What the path's first step is called: the project, or the folder. */ root: string; /** The thread's folder on the host, for copying a full path. */ cwd: string; onClose: () => void; /** Says whether any open file has unsaved edits, so whoever closes or moves the panel can ask first. */ onDirty: (dirty: boolean) => void; /** Says which file is shown, if any. */ onActive?: (path?: string) => void; /** Watching a thread someone else drives: files are read, not changed. */ readOnly?: boolean; /** A file to show, at a line, from a link in an answer: a new one each time it is asked. */ request?: { path: string; line?: number; folder?: boolean; outside?: boolean } }) {
+export function FilesPanel({ link, of, root, cwd, onClose, onDirty: onAnyDirty, onActive, readOnly = false, request }: { link: HostLink; of: FolderOf; /** What the path's first step is called: the project, or the folder. */ root: string; /** The thread's folder on the host, for copying a full path. */ cwd: string; onClose: () => void; /** Says whether any open file has unsaved edits, so whoever closes or moves the panel can ask first. */ onDirty: (dirty: boolean) => void; /** Says which file is shown, if any. */ onActive?: (path?: string) => void; /** Watching a thread someone else drives: files are read, not changed. */ readOnly?: boolean; /** A file to show, at a line, from a link in an answer: a new one each time it is asked. */ request?: { path: string; line?: number; folder?: boolean; outside?: boolean } }) {
   const { t } = useI18n();
   // Each folder's entries once read, or why it could not be; "" is the root.
   const [folders, setFolders] = useState<Record<string, ListFolderResponse_Entry[] | string>>({});
@@ -86,10 +89,10 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
   const loadFolder = useCallback(
     (path: string) =>
       link.files
-        .listFolder({ threadId, path })
+        .listFolder({ ...of, path })
         .then((r) => r.entries, (e) => errorText(e))
         .then((v) => setFolders((f) => ({ ...f, [path]: v }))),
-    [link, threadId],
+    [link, of],
   );
   useEffect(() => {
     setFolders({});
@@ -206,7 +209,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
     if (renaming === undefined) return Promise.resolve(false);
     const from = renaming;
     const to = parentOf(from) ? `${parentOf(from)}/${name}` : name;
-    return link.files.renameFile({ threadId, path: from, newPath: to }).then(
+    return link.files.renameFile({ ...of, path: from, newPath: to }).then(
       () => {
         setRenaming(undefined);
         relocate(from, to);
@@ -218,7 +221,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
   const create = (name: string) => {
     if (!creating) return Promise.resolve(false);
     const path = creating.in ? `${creating.in}/${name}` : name;
-    return link.files.createFile({ threadId, path, folder: creating.folder }).then(
+    return link.files.createFile({ ...of, path, folder: creating.folder }).then(
       () => {
         setCreating(undefined);
         // Every folder it went in or made is read again and opened, down to the new one.
@@ -322,7 +325,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
               <FileIcon />
               {t("files.open")}
             </ContextMenuItem>
-            <ContextMenuItem render={<a href={rawUrl(link, threadId, target.path)} download />}>
+            <ContextMenuItem render={<a href={rawUrl(link, of, target.path)} download />}>
               <DownloadIcon />
               {t("files.download")}
             </ContextMenuItem>
@@ -404,7 +407,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
             <MoreHorizontalIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
-            <DropdownMenuItem disabled={active === undefined} render={<a href={active && rawUrl(link, threadId, active)} download />}>
+            <DropdownMenuItem disabled={active === undefined} render={<a href={active && rawUrl(link, of, active)} download />}>
               <DownloadIcon />
               {t("files.download")}
             </DropdownMenuItem>
@@ -452,7 +455,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
               {/* Every open file stays mounted, hidden when not shown, so its edits, undo, view and scroll wait for it. */}
               {tabs.map((p) => (
                 <div key={p} className={cn("absolute inset-0 flex flex-col", p !== active && "invisible")}>
-                  <FileView link={link} threadId={threadId} path={p} size={listedSize(folders[parentOf(p)], p)} onDirty={onDirty} readOnly={readOnly} onOpen={(path, outside) => reveal(path, { outside })} at={revealOf[p]} active={p === active} />
+                  <FileView link={link} of={of} path={p} size={listedSize(folders[parentOf(p)], p)} onDirty={onDirty} readOnly={readOnly} onOpen={(path, outside) => reveal(path, { outside })} at={revealOf[p]} active={p === active} />
                 </div>
               ))}
               {tabs.length === 0 && (
@@ -469,7 +472,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
             </div>
             {narrow && overlay && <div className="absolute inset-0 z-20">{tree}</div>}
             {/* Mounted while closed, so the query and its results wait for the next look. */}
-            <SearchPanel link={link} threadId={threadId} focus={search} full={narrow} onPick={pick} onClose={closeSearch} />
+            <SearchPanel link={link} of={of} focus={search} full={narrow} onPick={pick} onClose={closeSearch} />
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>
@@ -495,7 +498,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
         cancel={t("project.keep")}
         confirm={t("files.deleteConfirm")}
         destructive
-        onConfirm={() => deleting && link.files.deleteFile({ threadId, path: deleting.path }).then(() => relocate(deleting.path))}
+        onConfirm={() => deleting && link.files.deleteFile({ ...of, path: deleting.path }).then(() => relocate(deleting.path))}
       />
     </div>
   );
@@ -570,7 +573,7 @@ function NameEntry({ inputRef, folder, name: was = "", label, style, onSubmit, o
 /** A file's content: text with line numbers, an image as itself, anything else described. */
 const CodeEditor = lazy(loadCodeEditor);
 
-function FileView({ link, threadId, path, size, onDirty, readOnly: watching, onOpen, at, active }: { link: HostLink; threadId: string; path: string; /** The size the tree listed, for a picture shown before it is read. */ size?: bigint; onDirty: (path: string, dirty: boolean) => void; readOnly: boolean; /** Opens another file, from a link in a preview of one outside the thread's folder or not. */ onOpen: (path: string, outside: boolean) => void; /** A line to show, from a search result. */ at?: Reveal; /** Its tab is the one shown. */ active: boolean }) {
+function FileView({ link, of, path, size, onDirty, readOnly: watching, onOpen, at, active }: { link: HostLink; of: FolderOf; path: string; /** The size the tree listed, for a picture shown before it is read. */ size?: bigint; onDirty: (path: string, dirty: boolean) => void; readOnly: boolean; /** Opens another file, from a link in a preview of one outside the thread's folder or not. */ onOpen: (path: string, outside: boolean) => void; /** A line to show, from a search result. */ at?: Reveal; /** Its tab is the one shown. */ active: boolean }) {
   const { t } = useI18n();
   const [file, setFile] = useState<ReadFileResponse>();
   // A file outside the thread's folder, as the host says, is only viewed.
@@ -609,7 +612,7 @@ function FileView({ link, threadId, path, size, onDirty, readOnly: watching, onO
     setError("");
     setStale(false);
     setForceText(false);
-    link.files.readFile({ threadId, path }).then(
+    link.files.readFile({ ...of, path }).then(
       (f) => {
         setFile(f);
         setVersion(f.version);
@@ -617,10 +620,10 @@ function FileView({ link, threadId, path, size, onDirty, readOnly: watching, onO
       },
       (e) => setError(errorText(e)),
     );
-  }, [link, threadId, path, pictured]);
+  }, [link, of, path, pictured]);
   useEffect(load, [load]);
   // From the host whole, as a picture can be larger than what readFile sends; the version keeps a changed one fresh.
-  const image = file?.mimeType.startsWith("image/") ? `${rawUrl(link, threadId, path, true)}&v=${file.version}` : undefined;
+  const image = file?.mimeType.startsWith("image/") ? `${rawUrl(link, of, path, true)}&v=${file.version}` : undefined;
   const text = useMemo(() => (file && (forceText || file.mimeType.startsWith("text/") || file.mimeType.includes("json")) ? new TextDecoder().decode(file.data) : undefined), [file, forceText]);
   const media = file && /^(audio|video)\/|^application\/ogg$/.test(file.mimeType) && file.size <= MEDIA_MAX ? file.mimeType : undefined;
   const dirty = draft !== undefined && draft !== text;
@@ -634,7 +637,7 @@ function FileView({ link, threadId, path, size, onDirty, readOnly: watching, onO
     const saved = draft;
     const data = new TextEncoder().encode(saved);
     link.files
-      .writeFile({ threadId, path, data, baseVersion: version })
+      .writeFile({ ...of, path, data, baseVersion: version })
       .then(
         (r) => {
           setVersion(r.version);
@@ -649,7 +652,7 @@ function FileView({ link, threadId, path, size, onDirty, readOnly: watching, onO
   if (error) return <p className="text-destructive p-4 text-sm">{error}</p>;
   if (pictured)
     return (
-      <ImageView src={`${rawUrl(link, threadId, path, true)}&v=${opened}`} alt={path} size={size} onError={() => setNotPicture(true)} />
+      <ImageView src={`${rawUrl(link, of, path, true)}&v=${opened}`} alt={path} size={size} onError={() => setNotPicture(true)} />
     );
   if (!file) return <Spinner className="m-4" />;
   return (
@@ -710,7 +713,7 @@ function FileView({ link, threadId, path, size, onDirty, readOnly: watching, onO
           )}
         </>
       ) : media ? (
-        <MediaView key={file.version} link={link} path={rawPath(threadId, path)} type={media} active={active} />
+        <MediaView key={file.version} link={link} path={rawPath(of, path)} type={media} active={active} />
       ) : (
         <Empty>
           <EmptyHeader>
@@ -721,7 +724,7 @@ function FileView({ link, threadId, path, size, onDirty, readOnly: watching, onO
             <Button size="sm" variant="outline" onClick={() => (setForceText(true), setEditorShown(true))}>
               {t("files.openAnyway")}
             </Button>
-            <Button size="sm" variant="outline" nativeButton={false} render={<a href={rawUrl(link, threadId, path)} download />}>
+            <Button size="sm" variant="outline" nativeButton={false} render={<a href={rawUrl(link, of, path)} download />}>
               <DownloadIcon data-icon="inline-start" />
               {t("files.download")}
             </Button>
@@ -781,7 +784,7 @@ function MediaView({ link, path, type, active }: { link: HostLink; path: string;
 type Found = { files?: string[]; matches?: GrepFilesResponse_Match[]; truncated: boolean };
 
 /** Finding files by name and lines by content, floating over the editor; it stays open to go through the results. */
-function SearchPanel({ link, threadId, focus, full, onPick, onClose }: { link: HostLink; threadId: string; /** 0 while closed; changes when the search is asked for again, to take the focus. */ focus: number; /** Covers the whole panel, as on a phone. */ full: boolean; onPick: (path: string, at?: Reveal) => void; onClose: () => void }) {
+function SearchPanel({ link, of, focus, full, onPick, onClose }: { link: HostLink; of: FolderOf; /** 0 while closed; changes when the search is asked for again, to take the focus. */ focus: number; /** Covers the whole panel, as on a phone. */ full: boolean; onPick: (path: string, at?: Reveal) => void; onClose: () => void }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
@@ -813,14 +816,14 @@ function SearchPanel({ link, threadId, focus, full, onPick, onClose }: { link: H
             (e) => !signal.aborted && setFound(errorText(e)),
           )
           .finally(() => !signal.aborted && --left === 0 && setBusy(false));
-      settle(link.files.searchFiles({ threadId, query }, { signal }), (r, f) => ({ ...f, files: r.paths.slice(0, 5) }));
-      settle(link.files.grepFiles({ threadId, query, caseSensitive, wholeWord, regex }, { signal }), (r, f) => ({ ...f, matches: r.matches, truncated: r.truncated }));
+      settle(link.files.searchFiles({ ...of, query }, { signal }), (r, f) => ({ ...f, files: r.paths.slice(0, 5) }));
+      settle(link.files.grepFiles({ ...of, query, caseSensitive, wholeWord, regex }, { signal }), (r, f) => ({ ...f, matches: r.matches, truncated: r.truncated }));
     }, 250);
     return () => {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [link, threadId, query, caseSensitive, wholeWord, regex]);
+  }, [link, of, query, caseSensitive, wholeWord, regex]);
   // The host sends them in path order, so each file's lines are together.
   const byFile = useMemo(() => {
     const files = new Map<string, GrepFilesResponse_Match[]>();

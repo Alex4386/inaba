@@ -1,4 +1,4 @@
-import { ArchiveIcon, BotIcon, CircleAlertIcon, MoreHorizontalIcon, PinIcon, PlusIcon, SquareTerminalIcon } from "lucide-react";
+import { ArchiveIcon, BotIcon, CircleAlertIcon, FolderIcon, MoreHorizontalIcon, PinIcon, PlusIcon, SquareTerminalIcon } from "lucide-react";
 import { pageTitle, useHead } from "@/lib/head";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { HostLink } from "@/api";
@@ -8,12 +8,12 @@ import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { PageHeader, PageTitle } from "@/components/page-header";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type Project, type Thread, ThreadMode } from "@/gen/inaba/v1/host_pb";
 import { errorText } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
+import { useTabFace } from "@/lib/in-tab";
 import { useSnoozes } from "@/lib/snooze";
 
 /** The host's projects and threads, read once for a page that lists them. */
@@ -108,16 +108,12 @@ export function ProjectsPage({
   const snoozes = useSnoozes(link.hostId);
   const dialogs = useProjectDialogs({ link, onChanged: reload });
   useHead(pageTitle(t("project.projects")));
+  useTabFace(t("project.projects"), FolderIcon);
   const [filter, setFilter] = useState("");
   const q = filter.trim().toLowerCase();
   const shown = projects?.filter((p) => !q || p.name.toLowerCase().includes(q) || p.cwd.toLowerCase().includes(q)).sort((a, b) => Number(b.pinned) - Number(a.pinned));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader>
-        <PageTitle>
-          <h1 className="text-sm font-medium">{t("project.projects")}</h1>
-        </PageTitle>
-      </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 p-6">
           <div className="flex items-center gap-2">
@@ -213,21 +209,12 @@ export function ProjectThreadsPage({
   const [filter, setFilter] = useState("");
   const project = projects?.find((p) => p.id === projectId);
   useHead(pageTitle(project?.name), project);
+  useTabFace(project?.name, FolderIcon);
   const q = filter.trim().toLowerCase();
   // Pinned first, then newest first, as in the sidebar.
   const listed = pinnedFirst(newest(threads.filter((th) => th.projectId === projectId && (!q || threadName(th).toLowerCase().includes(q)))));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader>
-        <PageTitle>
-          <button type="button" className="text-muted-foreground hover:text-foreground text-sm" onClick={onProjects}>
-            {t("project.projects")}
-          </button>
-          <span className="text-muted-foreground">/</span>
-          {project && <ProjectIcon project={project} />}
-          <h1 className="truncate text-sm font-medium">{project?.name}</h1>
-        </PageTitle>
-      </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-4 p-6">
           <div className="flex items-center gap-2">

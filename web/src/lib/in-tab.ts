@@ -1,10 +1,17 @@
-import { createContext, type ReactNode, useContext, useEffect } from "react";
+import { type ComponentType, createContext, type ReactNode, useContext, useEffect } from "react";
 import { createPortal } from "react-dom";
 
-/** Inside a tab of a thread's dock: a page drawn there leaves the page's title, the sidebar's toggle and its own
- * name (which the tab says) to the dock. */
-export const InTab = createContext(false);
+/** Inside a tab, whether it is the one in front, whose title the browser's tab takes; undefined on a page of its own, as
+ * the admin's. A tab leaves the sidebar's toggle and its own name to its tab bar. */
+export const InTab = createContext<boolean | undefined>(undefined);
 export const useInTab = () => useContext(InTab);
+
+/** Names the tab a page is drawn in, set by the page. */
+export const TabFaceSlot = createContext<((face: { title?: string; icon?: ComponentType<{ className?: string }> }) => void) | undefined>(undefined);
+export function useTabFace(title: string | undefined, icon?: ComponentType<{ className?: string }>) {
+  const set = useContext(TabFaceSlot);
+  useEffect(() => set?.({ title, icon }), [set, title, icon]);
+}
 
 /** Where a tab's own buttons go: beside its group's …, while it is the tab in front. */
 export const TabSlot = createContext<HTMLElement | null | undefined>(undefined);

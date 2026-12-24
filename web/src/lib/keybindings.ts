@@ -26,7 +26,7 @@ export interface Shortcut {
   scope: Scope;
 }
 
-// Every surface gets a "dock.<surface>" shortcut that opens it from an empty dock; a Record so a new surface cannot miss one.
+// Every surface gets a "dock.<surface>" shortcut that opens it from the new tab menu; a Record so a new surface cannot miss one.
 const dockKeys: Record<Surface, [binding: string, label: MessageKey]> = {
   browser: ["b", "keys.dockBrowser"],
   shell: ["t", "keys.dockShell"],

@@ -9,14 +9,12 @@ import { useLocation, useRoute } from "wouter";
 import { HostLink, auth, hosts as hostsApi } from "./api";
 import { type GetConfigResponse, type Host, HostSchema, Permission, type User } from "./gen/inaba/v1/server_pb";
 import type { Project } from "./gen/inaba/v1/host_pb";
-import { NewThreadView } from "./NewThread";
-import { ThreadView } from "./Thread";
+import { HostPanes, ThreadWindow } from "./HostPanes";
 import { CommandPalette, type PalettePage } from "@/components/command-palette";
 import { ConfirmDialog } from "@/components/dialogs";
 import { AddHostDialog, DEVICE_CODE_KEY, DeviceApproval } from "@/components/host-login";
 import { HostSettingsDialog, type HostSection } from "@/components/host-settings-dialog";
 import { InviteDialog } from "@/components/invite-dialog";
-import { ProjectsPage, ProjectThreadsPage } from "@/components/projects-pages";
 import { HostSwitcher } from "@/components/host-switcher";
 import { PresenceContext, usePresence } from "@/components/presence";
 import { Logo } from "@/components/logo";
@@ -24,10 +22,7 @@ import { RecentThreads } from "@/components/recent-threads";
 import { Welcome } from "@/components/onboarding";
 import { Alert, AlertDescription } from "@/components/reui/alert";
 import { UpdateBanner } from "@/components/update-banner";
-import { AutomationsView } from "./modules/automations/AutomationsView";
-import { HostTerminalPage, TerminalTree } from "./components/terminals";
-import { HOST_TERMINAL_TAB, NEW_THREAD_TAB, PAGE_TAB } from "@/lib/tabs";
-import { ProjectSchema } from "@/gen/inaba/v1/host_pb";
+import { TerminalTree } from "./components/terminals";
 import { AdminNav, AdminPage, type AdminSection } from "@/components/admin-dialog";
 import { SettingsDialog, type SettingsSection } from "@/components/settings-dialog";
 import { ProjectTree } from "@/components/project-tree";
@@ -46,7 +41,9 @@ import { poll } from "@/lib/poll";
 import { disablePush, syncPush, withdrawNotifications } from "@/lib/push";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { type Locale, localeNames, useI18n } from "@/lib/i18n";
-import { ownTabsOnly, pickThread, themeOptions } from "@/lib/settings";
+import { themeOptions } from "@/lib/settings";
+import type { PaneGroupState } from "@/lib/pane-group";
+import { tabOf } from "@/lib/tabs";
 import { minPassword } from "@/lib/utils";
 import { useTheme } from "next-themes";
 import { Picker } from "@/components/picker";
@@ -358,13 +355,10 @@ function Onboarding({ onDone }: { onDone: (user: User) => void }) {
 
 const HOST_KEY = "inaba.host";
 
-// The addresses Workspace's routes match, for what moves to them. The server links a push notification to a
-// thread's too, with the router's base in front (internal/server/notify.go).
-const paths = {
-  thread: (host: string | undefined, thread: string) => `/hosts/${host}/threads/${thread}`,
-  projectThreads: (host: string | undefined, project: string) => `/hosts/${host}/projects/${project}/threads`,
-  terminal: (host: string | undefined, terminal: string) => `/hosts/${host}/terminals/${terminal}`,
-};
+// Where an address of a host is: threads/{id}, projects, projects/{id} (its new thread), projects/{id}/threads,
+// terminals/{id}, automations, or empty for its start page. The server links a push notification to a thread's too, with
+// the router's base in front (internal/server/notify.go).
+const at = (host: string | undefined, address = "") => `/hosts/${host}${address && `/${address}`}`;
 
 function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigResponse; user: User; onUser: (user: User) => void; onSignedOut: () => void }) {
   const { t } = useI18n();
@@ -375,29 +369,20 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   const [hostList, setHostList] = useState(() => cached(hostsCache, "hosts", HostSchema));
   const [listed, setListed] = useState(false);
   // Where one is lives in the address, so it can be shared, reloaded and gone back to:
-  // /hosts/:host, and under it threads/:thread, projects/:project or automations; or /admin/:section.
-  const [, navigate] = useLocation();
-  const [, onThread] = useRoute<{ host: string; thread: string }>("/hosts/:host/threads/:thread");
+  // /hosts/:host and an address under it (at), or /admin/:section.
+  const [path, navigate] = useLocation();
+  const [, onHost] = useRoute<{ host: string; "*"?: string }>("/hosts/:host/*?");
+  const address = onHost?.["*"] ?? "";
+  const [kind, openId, sub] = address.split("/");
   // A tab of a thread alone, in a window of its own: what someone watching opens of a tab the driver popped out.
   const [, onTab] = useRoute<{ host: string; thread: string; tab: string }>("/hosts/:host/threads/:thread/tabs/:tab");
-  const [, onProject] = useRoute<{ host: string; project: string }>("/hosts/:host/projects/:project");
-  const [onAutomations, automationsAt] = useRoute<{ host: string }>("/hosts/:host/automations");
-  // Every project, and every thread of one: pages for what the sidebar keeps short.
-  const [onProjects, projectsAt] = useRoute<{ host: string }>("/hosts/:host/projects");
-  // The host's terminals, apart from its projects and threads.
-  const [, onTerminal] = useRoute<{ host: string; terminal: string }>("/hosts/:host/terminals/:terminal");
-  const [, onProjectThreads] = useRoute<{ host: string; project: string }>("/hosts/:host/projects/:project/threads");
-  const [, onHost] = useRoute<{ host: string }>("/hosts/:host");
   const [onAdmin, adminAt] = useRoute<{ section?: string; item?: string; tab?: string }>("/admin/:section?/:item?/:tab?");
   const [onInvite, inviteAt] = useRoute<{ token: string }>("/invite/:token");
   // The host in the address, else the one used last, like a workspace switcher reopens on; that one
   // only if it is in this account's list, as the browser may last have been used by another account.
   const remembered = localStorage.getItem(HOST_KEY);
-  const hostId = onThread?.host ?? onTab?.host ?? onProject?.host ?? automationsAt?.host ?? projectsAt?.host ?? onTerminal?.host ?? onProjectThreads?.host ?? onHost?.host ?? (hostList?.some((h) => h.id === remembered) ? remembered! : undefined);
-  const threadId = onThread?.thread ?? onTab?.thread;
-  // A thread the sidebar opens in a new tab of the thread shown (Thread.tsx's openTab).
-  const [tabAsk, setTabAsk] = useState<{ id: string; n: number; alone?: boolean }>();
-  const automating = onAutomations;
+  const hostId = onHost?.host ?? (hostList?.some((h) => h.id === remembered) ? remembered! : undefined);
+  const threadId = kind === "threads" ? openId : undefined;
   const administering = onAdmin ? ((adminAt?.section || "overview") as AdminSection) : undefined;
   const [addingHost, setAddingHost] = useState(false);
   // Bumped when About sets the automatic update check, so the banner asks again at once rather than within the hour.
@@ -441,12 +426,6 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, []);
-  // The project a new thread is being started in, while that screen is open: the one picked, or
-  // for an address opened directly, looked up on the host.
-  const draftId = onProject?.project;
-  const [picked, setPicked] = useState<Project>();
-  const [looked, setLooked] = useState<Project>();
-  const draft = draftId ? ([picked, looked].find((p) => p?.id === draftId)) : undefined;
   // What the caller may do on a host, as the server lists it with the host (see grantsOn).
   const canOn = (h: Host | undefined, permission: Permission) => (h ? h.grants.includes(permission) : user.admin);
   // A host's settings are for whoever may change them (the server's manageable).
@@ -523,48 +502,25 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
     if (!offline) link?.wake();
   }, [link, offline]);
   useEffect(() => () => link?.close(), [link]);
-  const draftKnown = Boolean(draft);
-  useEffect(() => {
-    if (!link || !draftId || draftKnown) return;
-    link.projects.listProjects({}).then((r) => setLooked(r.projects.find((p) => p.id === draftId)), showError);
-  }, [link, draftId, draftKnown]);
   // The address names its host, so a reload or a shared link opens the same place; the host used last is remembered.
   const shownHost = activeId;
   useEffect(() => {
     if (!shownHost) return;
     // A host looked into from the admin panel is not the one to reopen on.
     if (hostList?.some((h) => h.id === shownHost)) localStorage.setItem(HOST_KEY, shownHost);
-    if (!onThread && !onTab && !onProject && !onAutomations && !onProjects && !onTerminal && !onProjectThreads && !onHost && !onAdmin && !onInvite) navigate(`/hosts/${shownHost}`, { replace: true });
-  }, [shownHost, hostList, onThread, onTab, onProject, onAutomations, onProjects, onTerminal, onProjectThreads, onHost, onAdmin, onInvite, navigate]);
+    if (!onHost && !onAdmin && !onInvite) navigate(at(shownHost), { replace: true });
+  }, [shownHost, hostList, onHost, onAdmin, onInvite, navigate]);
   const home = (h = shownHost) => navigate(h ? `/hosts/${h}` : "/");
-  // A thread already open as a tab of the thread shown is brought to the front there, not opened over it.
-  const focusTab = useRef<(id: string) => boolean>(undefined);
-  // A host terminal as a thread is opened: a tab beside, or under Only This Thread's Tabs its page in place of the thread.
-  // A tab of the dock either way; with Only This Thread's Tabs on, the dock shows it alone.
-  const openTerminal = (id: string) => focusTab.current?.(HOST_TERMINAL_TAB + id) || (threadId ? setTabAsk((a) => ({ id: HOST_TERMINAL_TAB + id, n: (a?.n ?? 0) + 1, alone: ownTabsOnly() })) : navigate(paths.terminal(shownHost, id)));
-  const openThread = (id: string) => focusTab.current?.(id) || (pickThread(id), navigate(paths.thread(shownHost, id)));
-  const threadSettings = (id: string) => navigate(`${paths.thread(shownHost, id)}?settings`);
+  // Everything on a host is opened by its address; whether that is a tab beside or a group of its own is HostPanes' to say.
+  const open = (address: string, opts?: { replace?: boolean }) => {
+    navigate(at(shownHost, address), opts);
+    // Already there, the address says nothing new: its tab, hidden or behind another, still comes to the front.
+    if (at(shownHost, address) === path) group.current?.openTab(tabOf(address));
+  };
+  const openThread = (id: string) => open(`threads/${id}`);
+  const openProject = (p: { id: string }) => open(`projects/${p.id}`);
+  const group = useRef<PaneGroupState>(undefined);
   const projectSettings = host && mayManage(host) ? (p: Project) => setHostSettings({ host, section: "projects", project: p.id }) : undefined;
-  const startIn = (project: Project) => {
-    setPicked(project);
-    navigate(`/hosts/${shownHost}/projects/${project.id}`);
-  };
-  // The app's pages that open as tabs while a thread shows, by tab: page-projects, page-project.{id}, page-automations.
-  const pageUrl = (tab: string) => {
-    const page = tab.slice(PAGE_TAB.length);
-    if (page.startsWith("project.")) return paths.projectThreads(shownHost, page.slice("project.".length));
-    return `/hosts/${shownHost}/${page}`;
-  };
-  const openPage = (tab: string) => (threadId ? setTabAsk((a) => ({ id: tab, n: (a?.n ?? 0) + 1 })) : navigate(pageUrl(tab)));
-  const projectPage = (p: { id: string }) => openPage(`${PAGE_TAB}project.${p.id}`);
-  // While a thread shows, its new thread opens as a tab of its dock (ThreadView sends a browser that does not drive to
-  // the page instead).
-  // A new thread's page: in place of the thread viewed under Only This Thread's Tabs, else a tab beside it.
-  const openProject = (project: Project) => {
-    if (!threadId || ownTabsOnly()) return startIn(project);
-    setPicked(project);
-    setTabAsk((a) => ({ id: NEW_THREAD_TAB + project.id, n: (a?.n ?? 0) + 1 }));
-  };
   // The host's optional parts that are on; what belongs to the others stays hidden.
   const [modulesOn, setModulesOn] = useState<Set<string>>(new Set());
   const refreshModules = useCallback(() => {
@@ -581,39 +537,13 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
 
   // Who else is on this host, and where; this tab says where it is as it goes. A tab's own window is not on the
   // thread for presence: it neither counts as someone there nor takes the seat.
-  const present = usePresence(host?.id, onTab ? undefined : threadId, draftId, onTerminal?.terminal);
-
-  // A page drawn as a tab of the thread's dock, as it is drawn on its own below.
-  const pageTab = (tab: string) => {
-    if (!link) return null;
-    const page = tab.slice(PAGE_TAB.length);
-    if (page === "projects")
-      return <ProjectsPage link={link} onOpen={projectPage} onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("add") : undefined} onNewThread={openProject} onProjectSettings={projectSettings} canManage={canOn(host, Permission.MANAGE_PROJECTS)} />;
-    if (page.startsWith("project."))
-      return (
-        <ProjectThreadsPage
-          link={link}
-          projectId={page.slice("project.".length)}
-          onProjects={() => openPage(`${PAGE_TAB}projects`)}
-          // A thread picked here is opened as from the sidebar under Only This Thread's Tabs, else in a tab beside.
-          onOpen={(id) => (ownTabsOnly() ? openThread(id) : setTabAsk((a) => ({ id, n: (a?.n ?? 0) + 1 })))}
-          onNewThread={openProject}
-          onProjectSettings={projectSettings}
-          onThreadSettings={threadSettings}
-          canManage={canOn(host, Permission.MANAGE_PROJECTS)}
-        />
-      );
-    if (page === "automations" && modulesOn.has("automations")) return <AutomationsView link={link} onOpenThread={openThread} />;
-    return null;
-  };
-  const pageNames: Record<string, string> = { [`${PAGE_TAB}projects`]: t("project.projects"), [`${PAGE_TAB}automations`]: t("auto.title") };
-  for (const p of (link && cached(link.hostId, "projects", ProjectSchema)) || []) pageNames[`${PAGE_TAB}project.${p.id}`] = p.name;
+  const present = usePresence(host?.id, undefined, kind === "projects" && !sub ? openId : undefined);
 
   if (onTab)
     return (
       <PresenceContext.Provider value={present}>
         {link ? (
-          <ThreadView key={onTab.tab} link={link} host={host} threadId={onTab.thread} onEnded={() => {}} onOpen={() => {}} modules={modulesOn} onlyTab={onTab.tab} />
+          <ThreadWindow key={onTab.tab} link={link} host={host} threadId={onTab.thread} modules={modulesOn} tab={onTab.tab} />
         ) : (
           <Spinner className="text-muted-foreground fixed inset-0 m-auto" />
         )}
@@ -621,6 +551,39 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
     );
 
   const selectHost = (next: Host) => home(next.id);
+  const start = (
+    <>
+      <Head title={pageTitle(host?.name)} />
+            <Welcome
+              key={activeId}
+              link={link}
+              hostId={activeId}
+              onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("add") : undefined}
+              onProviders={host && mayManage(host) ? () => setHostSettings({ host, section: "providers" }) : undefined}
+            >
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">{offline && !away ? <ServerOffIcon /> : <Logo />}</EmptyMedia>
+                <EmptyTitle className={homePage ? "text-lg" : undefined}>{!hostList || (!host && !listed) ? t("empty.loading") : hostList.length === 0 ? t("empty.firstHost") : !host ? t("empty.chooseHost") : offline && !away ? t("empty.offline", { name: host.name }) : "inaba"}</EmptyTitle>
+                <EmptyDescription>
+                  {hostList?.length === 0 ? t("empty.firstHostHelp") : !host ? t("empty.chooseHostHelp") : offline && !away ? t("empty.offlineHelp") : t("empty.noThreadHelp")}
+                </EmptyDescription>
+              </EmptyHeader>
+              {hostList?.length === 0 && (
+                <EmptyContent>
+                  <Button onClick={() => setAddingHost(true)}>{t("host.add")}</Button>
+                </EmptyContent>
+              )}
+              {/* On a host to work on: the threads last at work, to go back to one. */}
+              {homePage && link && (
+                <EmptyContent className="max-w-md">
+                  <RecentThreads link={link} onOpen={openThread} />
+                </EmptyContent>
+              )}
+            </Empty>
+            </Welcome>
+    </>
+  );
 
   return (
     <PresenceContext.Provider value={present}>
@@ -656,20 +619,20 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         <SidebarContent>
           {link && canOn(host, Permission.THREADS_ANYWHERE) && modulesOn.has("terminal") && (
             // Not the host's id alone, which the project tree beside it is keyed by: two children with one key are not told apart, and each host change left another of these behind.
-            <TerminalTree key={`terminals:${activeId}`} link={link} selected={onTerminal?.terminal} onOpen={openTerminal} />
+            <TerminalTree key={`terminals:${activeId}`} link={link} selected={kind === "terminals" ? openId : undefined} onOpen={(id) => open(`terminals/${id}`)} />
           )}
           {link && <ProjectTree
               key={activeId}
               link={link}
               selected={threadId}
-              openProject={draft?.id}
+              openProject={kind === "projects" && !sub ? openId : undefined}
               onSelect={(id) => (id ? openThread(id) : home())}
-              onThreadSettings={threadSettings}
-              onOpenTab={threadId ? (id) => setTabAsk((a) => ({ id, n: (a?.n ?? 0) + 1 })) : undefined}
+              onThreadSettings={(id) => open(`threads/${id}?settings`)}
+              onOpenTab={(id) => group.current?.openTab(tabOf(`threads/${id}`))}
               onNewThread={openProject}
               onAddProject={() => setPalette("add")}
-              onAllProjects={() => openPage(`${PAGE_TAB}projects`)}
-              onProjectThreads={projectPage}
+              onAllProjects={() => open("projects")}
+              onProjectThreads={(p) => open(`projects/${p.id}/threads`)}
               onProjectSettings={projectSettings}
               canManage={canOn(host, Permission.MANAGE_PROJECTS)}
             />}</SidebarContent>
@@ -683,7 +646,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             onSettings={() => setSettings("profile")}
             onAutomations={
               canOn(host, Permission.AUTOMATIONS) && link && modulesOn.has("automations")
-                ? () => openPage(`${PAGE_TAB}automations`)
+                ? () => open("automations")
                 : undefined
             } onAdmin={user.admin ? () => navigate("/admin/overview") : undefined} onSignOut={() => {
               // Calls refused once the session is gone are this sign-out's own doing, not news to show.
@@ -722,81 +685,28 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             onHostSettings={(h) => setHostSettings({ host: h, section: "about" })}
           />
           </>
-        ) : link && onProjects ? (
-          <ProjectsPage
-            link={link}
-            onOpen={projectPage}
-            onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("add") : undefined}
-            onNewThread={openProject}
-            onProjectSettings={projectSettings}
-            canManage={canOn(host, Permission.MANAGE_PROJECTS)}
-          />
-        ) : link && onTerminal ? (
-          <HostTerminalPage key={onTerminal.terminal} link={link} id={onTerminal.terminal} onClosed={() => home()} stealth={user.admin && user.stealth} />
-        ) : link && onProjectThreads ? (
-          <ProjectThreadsPage
-            key={onProjectThreads.project}
-            link={link}
-            projectId={onProjectThreads.project}
-            onProjects={() => openPage(`${PAGE_TAB}projects`)}
-            onOpen={openThread}
-            onNewThread={openProject}
-            onProjectSettings={projectSettings}
-            onThreadSettings={threadSettings}
-            canManage={canOn(host, Permission.MANAGE_PROJECTS)}
-          />
-        ) : link && draft ? (
-          <NewThreadView
-            key={draft.id}
+        ) : link ? (
+          <HostPanes
+            key={link.hostId}
             link={link}
             host={host}
-            project={draft}
-            onCreated={openThread}
+            address={address}
+            open={open}
+            modules={modulesOn}
+            takesSeats={!!host?.takesSeats || user.admin}
+            stealth={user.admin && !!user.stealth}
+            canManage={canOn(host, Permission.MANAGE_PROJECTS)}
+            onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("add") : undefined}
+            onProjectSettings={projectSettings}
+            home={start}
+            group={group}
           />
-        ) : link && automating && !threadId && modulesOn.has("automations") ? (
-          <>
-            <Head title={pageTitle(t("auto.title"))} />
-            <AutomationsView
-              link={link}
-              onOpenThread={openThread}
-            />
-          </>
-        ) : link && threadId ? (
-          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={projectPage} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} openTab={tabAsk} focusTab={focusTab} onTerminal={(id) => navigate(paths.terminal(shownHost, id))} onNewThread={(id) => navigate(`/hosts/${shownHost}/projects/${id}`)} renderPage={pageTab} pageNames={pageNames} onPage={(tab) => navigate(pageUrl(tab))} />
         ) : (
           <>
-            <Head title={pageTitle(host?.name)} />
             <header className="flex h-12 shrink-0 items-center px-3">
               <SidebarTrigger />
             </header>
-            <Welcome
-              key={activeId}
-              link={link}
-              hostId={activeId}
-              onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("add") : undefined}
-              onProviders={host && mayManage(host) ? () => setHostSettings({ host, section: "providers" }) : undefined}
-            >
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">{offline && !away ? <ServerOffIcon /> : <Logo />}</EmptyMedia>
-                <EmptyTitle className={homePage ? "text-lg" : undefined}>{!hostList || (!host && !listed) ? t("empty.loading") : hostList.length === 0 ? t("empty.firstHost") : !host ? t("empty.chooseHost") : offline && !away ? t("empty.offline", { name: host.name }) : "inaba"}</EmptyTitle>
-                <EmptyDescription>
-                  {hostList?.length === 0 ? t("empty.firstHostHelp") : !host ? t("empty.chooseHostHelp") : offline && !away ? t("empty.offlineHelp") : t("empty.noThreadHelp")}
-                </EmptyDescription>
-              </EmptyHeader>
-              {hostList?.length === 0 && (
-                <EmptyContent>
-                  <Button onClick={() => setAddingHost(true)}>{t("host.add")}</Button>
-                </EmptyContent>
-              )}
-              {/* On a host to work on: the threads last at work, to go back to one. */}
-              {homePage && link && (
-                <EmptyContent className="max-w-md">
-                  <RecentThreads link={link} onOpen={openThread} />
-                </EmptyContent>
-              )}
-            </Empty>
-            </Welcome>
+            {start}
           </>
         )}
       </SidebarInset>
@@ -823,7 +733,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         onNewThread={openProject}
         onSettings={() => setSettings("profile")}
         terminals={!!link && canOn(host, Permission.THREADS_ANYWHERE) && modulesOn.has("terminal")}
-        onOpenTerminal={openTerminal}
+        onOpenTerminal={(id) => open(`terminals/${id}`)}
       />
       <SettingsDialog
         section={settings}
@@ -855,7 +765,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         onOpenThread={(id) => {
           const h = hostSettings?.host.id;
           setHostSettings(undefined);
-          if (h) navigate(paths.thread(h, id));
+          if (h) navigate(at(h, `threads/${id}`));
         }}
       />
       <ConfirmDialog

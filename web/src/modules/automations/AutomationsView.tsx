@@ -18,7 +18,6 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PageHeader, PageTitle } from "@/components/page-header";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,6 +25,7 @@ import { copyText } from "@/lib/clipboard";
 import { showError } from "@/lib/errors";
 import { cached } from "@/lib/host-cache";
 import { type MessageKey, useI18n } from "@/lib/i18n";
+import { TabActions } from "@/lib/in-tab";
 import { agentLanguageChoice, agentLanguageTag } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
@@ -105,16 +105,12 @@ export function AutomationsView({ link, onOpenThread }: { link: HostLink; onOpen
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <PageHeader>
-        <PageTitle>
-          <ZapIcon className="text-muted-foreground size-4" />
-          <h1 className="text-sm font-medium">{t("auto.title")}</h1>
-        </PageTitle>
+      <TabActions>
         <Button className="ml-auto" size="sm" onClick={() => setEditing(create(AutomationSchema, { enabled: true }))}>
           <PlusIcon data-icon="inline-start" />
           {t("auto.new")}
         </Button>
-      </PageHeader>
+      </TabActions>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {!list ? (
           <Spinner className="text-muted-foreground mx-auto my-8" />

@@ -6,6 +6,7 @@ import type { HostLink } from "./api";
 import type { TerminalShare } from "@/gen/inaba/v1/host_pb";
 import { Spinner } from "@/components/ui/spinner";
 import { inputLine } from "@/modules/browser/input-line";
+import { useInTab } from "@/lib/in-tab";
 import { useI18n } from "@/lib/i18n";
 import { codeFontStack, type TerminalTheme, terminalFontSize, terminalTheme, useCodeFont, useTerminalFontSize, useTerminalTheme } from "@/lib/settings";
 import { useTheme } from "next-themes";
@@ -67,6 +68,9 @@ export function TerminalView({ link, threadId = "", shell, io, driving = true, p
   // Read live by the attached terminal: taking or losing the seat changes it in place rather than attaching again.
   const drivingRef = useRef(driving);
   drivingRef.current = driving;
+  // Behind another tab it does not take the keys, which would bring it to the front.
+  const behind = useRef(false);
+  behind.current = useInTab() === false;
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
   // The code font, changed in settings while the terminal runs: it redraws in place, without attaching again.
@@ -92,7 +96,7 @@ export function TerminalView({ link, threadId = "", shell, io, driving = true, p
     fit.fit();
     resize({ cols: term.cols, rows: term.rows });
     settle(true);
-    term.focus();
+    if (!behind.current) term.focus();
   }, [driving, pending]);
 
   useEffect(() => {
@@ -157,7 +161,7 @@ export function TerminalView({ link, threadId = "", shell, io, driving = true, p
     const observer = new ResizeObserver(() => drivingRef.current && fit.fit());
     observer.observe(el.current!);
     if (drivingRef.current) fit.fit();
-    if (drivingRef.current || pendingRef.current) term.focus();
+    if (!behind.current && (drivingRef.current || pendingRef.current)) term.focus();
 
     // A hidden tab has no size to fit; wait until it shows, so the program starts at the width it is seen at.
     const sized = () =>
