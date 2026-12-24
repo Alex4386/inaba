@@ -168,6 +168,7 @@ enum LiveActivities {
         _ = try await inaba.host(hostID).threads.interrupt(request: .with { $0.threadID = threadID }).value()
     }
 
+    #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
     /// The Live Activity's buttons for what the host will do by itself, run here as stop is.
     static func plan(hostID: String, threadID: String, action: PlanIntent.Action) async throws {
         guard let inaba = Pusher.shared.signedIn else { return }
@@ -178,6 +179,7 @@ enum LiveActivities {
         case .cancelContinue: _ = try await threads.cancelContinue(request: .with { $0.threadID = threadID }).value()
         }
     }
+    #endif
 
     /// Signed out: the key is gone, so nothing pushed could be opened.
     static func endAll() {
