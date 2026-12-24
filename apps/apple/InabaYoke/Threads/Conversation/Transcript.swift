@@ -2,22 +2,23 @@ import InabaAPI
 import InabaUI
 import SwiftUI
 
-/// The conversation, from the bottom: it follows new events while the reader is at the end, offers a jump
-/// back once they have scrolled up, and reads older turns in as they near the top.
+/// The conversation, from the bottom: it follows new events while the reader is at the end, offers a way
+/// back whenever they have scrolled up, and reads older turns in as they near the top.
 struct Transcript: View {
     @Environment(Conversation.self) private var conversation
     @State private var near = true
     /// The reader is at the top, where older turns are read in. The spinner there stays drawn a little past the
     /// screen, so its being drawn does not say the reader is there.
     @State private var top = false
-    @State private var behind = false
+    /// Where the reader last was from the top: only going up leaves the bottom.
+    @State private var at: CGFloat = 0
     @State private var height: CGFloat = 0
     @State private var seen: CGFloat = 0
-    @State private var followed: UInt64 = 0
     /// Where the conversation is scrolled to. Set to a view, it is placed once that view is laid out, so older turns
     /// read in above can be laid out first and the reader put back where they were.
     @State private var position = ScrollPosition(idType: String.self)
     @State private var scrolling = false
+    @State private var glide = Glide()
 
     private struct Geometry: Equatable {
         var height: CGFloat
@@ -62,12 +63,12 @@ struct Transcript: View {
                     .id(b.key)
                 }
                 ForEach(conversation.sending) { SendingBubble(sending: $0) }
-                Color.clear.frame(height: 1).id(Self.bottom)
             }
             .scrollTargetLayout()
             .padding()
             .frame(maxWidth: 780)
             .frame(maxWidth: .infinity)
+            .background { GlideFinder(glide: glide) }
         }
         .scrollPosition($position, anchor: .top)
         .defaultScrollAnchor(.bottom)
@@ -82,28 +83,26 @@ struct Transcript: View {
                             fromBottom: g.contentSize.height - (v.maxY - i.bottom), fromTop: v.minY + i.top)
         } action: { _, g in
             top = g.fromTop < 300
+            defer { at = g.fromTop }
             // What grows after it is drawn (an image fetched, a long answer), and less of it seen (the keyboard, a
-            // taller composer), keep a reader at the bottom there, rather than leave them "behind" without scrolling.
+            // taller composer), keep a reader at the bottom there.
             if g.height != height || g.seen != seen {
                 (height, seen) = (g.height, g.seen)
-                if near { position.scrollTo(id: Self.bottom, anchor: .bottom) }
+                if near { position.scrollTo(edge: .bottom) }
                 return
             }
             // A conversation shorter than the screen is all in view: its bottom is always seen, whatever the offset.
-            near = g.fromBottom < 80 || g.height <= g.seen
-            if near { behind = false }
+            // Going down to the end, what comes in below meanwhile does not leave the reader behind.
+            near = g.fromBottom < 80 || g.height <= g.seen || (near && g.fromTop >= at)
         }
         .onChange(of: near, initial: true) { _, near in conversation.following = near }
-        .onChange(of: conversation.log.lastSeq) { _, seq in
-            // Older turns read in above are not news.
-            let grew = seq != followed
-            followed = seq
-            if near { position.scrollTo(id: Self.bottom, anchor: .bottom) } else if grew { behind = true }
+        .onChange(of: conversation.log.lastSeq) {
+            if near { position.scrollTo(edge: .bottom) }
         }
         .onChange(of: conversation.sending.count) { _, n in
             if n > 0 {
                 near = true
-                position.scrollTo(id: Self.bottom, anchor: .bottom)
+                position.scrollTo(edge: .bottom)
             }
         }
         .onChange(of: conversation.findTarget) { _, key in
@@ -114,24 +113,25 @@ struct Transcript: View {
             guard let key else { return }
             withAnimation { position.scrollTo(id: key, anchor: .center) }
         }
-        .overlay(alignment: .bottom) {
-            if behind {
-                Button {
-                    withAnimation { position.scrollTo(id: Self.bottom, anchor: .bottom) }
-                    behind = false
-                } label: {
-                    Label("Jump to Latest", systemImage: "arrow.down")
+        // Whenever the reader is up from the end, as chat apps have it.
+        .overlay(alignment: .bottomTrailing) {
+            if !near {
+                Button("Jump to Latest", systemImage: "arrow.down") {
+                    near = true
+                    glide.stop()
+                    // Once the scroll view has settled: a scroll asked for in the same turn is dropped with the glide.
+                    Task { withAnimation { position.scrollTo(edge: .bottom) } }
                 }
+                .labelStyle(.iconOnly)
                 .glassButton()
-                .buttonBorderShape(.capsule)
-                .padding(.bottom, 8)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+                .padding([.trailing, .bottom], 12)
+                .transition(.scale.combined(with: .opacity))
             }
         }
-        .animation(.snappy, value: behind)
+        .animation(.snappy, value: near)
     }
-
-    private static let bottom = "bottom"
 
     @ViewBuilder private var empty: some View {
         let c = conversation
@@ -161,4 +161,29 @@ struct Transcript: View {
                 .padding(.top, 60)
         }
     }
+}
+
+/// Ends the glide a flick leaves the scroll view in. SwiftUI drops a scroll asked for meanwhile and has no way to end it.
+@MainActor private final class Glide {
+    weak var inside: UIView?
+
+    func stop() {
+        var view = inside?.superview
+        while let v = view, !(v is UIScrollView) { view = v.superview }
+        guard let scroll = view as? UIScrollView else { return }
+        scroll.setContentOffset(scroll.contentOffset, animated: false)
+    }
+}
+
+private struct GlideFinder: UIViewRepresentable {
+    let glide: Glide
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        glide.inside = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
 }

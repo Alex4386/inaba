@@ -2531,7 +2531,6 @@ function Chat({
     (toolCallId: string, agentId: string, signal: AbortSignal) => link.threads.watchWorkflowAgent({ threadId, toolCallId, agentId }, { signal }),
     [link, threadId],
   );
-  const bottom = useRef<HTMLDivElement>(null);
   const thread$ = useRef(onThread);
   thread$.current = onThread;
   const tools$ = useRef(onTools);
@@ -2616,16 +2615,15 @@ function Chat({
     if (loaded && el.scrollHeight <= el.clientHeight) loadOlder();
   }, [log]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Follow new events only while the user is at the bottom; scrolled up, they are reading, so offer a jump instead.
+  const scroller = useRef<HTMLDivElement>(null);
+  // Follow new events only while the user is at the bottom; scrolled up, they are reading, and offered a way back.
   const near = useRef(true);
-  const [behind, setBehind] = useState(false);
-  // Older turns read in above are not news.
-  const followed = useRef(0n);
+  const [away, setAway] = useState(false);
+  // Where it was last scrolled to, as only going up leaves the bottom.
+  const lastTop = useRef(0);
+  const toEnd = (behavior: ScrollBehavior = "instant") => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior });
   useEffect(() => {
-    const grew = log.lastSeq !== followed.current;
-    followed.current = log.lastSeq;
-    if (near.current) bottom.current?.scrollIntoView({ block: "end" });
-    else if (grew) setBehind(true);
+    if (near.current) toEnd();
   }, [log, sending, held]);
 
   // A message shows as sending until the host has it; if it never gets there, it goes back to the composer.
@@ -2675,9 +2673,11 @@ function Chat({
     const el = content.current;
     if (!el) return;
     const keep = new ResizeObserver(() => {
-      if (near.current) bottom.current?.scrollIntoView({ block: "end" });
+      if (near.current) toEnd();
     });
     keep.observe(el);
+    // Less of it seen too: a phone's keyboard, a taller composer.
+    if (scroller.current) keep.observe(scroller.current);
     return () => keep.disconnect();
   }, []);
   const composer = useRef<HTMLFieldSetElement>(null);
@@ -2955,7 +2955,6 @@ function Chat({
   const continueIn = continueAt ? formatDuration(Math.max(0, Math.ceil((continueAt - now) / 1000)), locale) : "";
   // Floating over the conversation's foot, so the conversation ends that much higher: its last line is never under it.
   const pill = stateShown || !!resumeTime || !!continueAt || compacting || (background.length > 0 && !!onBackground);
-  const scroller = useRef<HTMLDivElement>(null);
 
   return (
     <div ref={chat} className="contents" onPointerEnter={() => (hovered.current = true)} onPointerLeave={() => (hovered.current = false)}>
@@ -3015,9 +3014,11 @@ function Chat({
         className="min-h-0 flex-1 overflow-y-auto outline-none [overflow-anchor:none]"
         onScroll={(e) => {
           const el = e.currentTarget;
-          near.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          // What comes in below while it scrolls down to the end does not leave the reader behind: only going up does.
+          near.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 || (near.current && el.scrollTop >= lastTop.current);
+          lastTop.current = el.scrollTop;
+          setAway(!near.current);
           if (el.scrollTop < 600) loadOlder();
-          if (near.current) setBehind(false);
           setQuoting(undefined);
         }}
       >
@@ -3070,8 +3071,8 @@ function Chat({
             {[...sending, ...held].map((m) => (
               <SendingMessage key={m.key} text={m.text} attachments={m.attachments} sent={"sent" in m ? m.sent : undefined} />
             ))}
-            {/* Where following the conversation scrolls to: below the status pill, when one floats over its foot. */}
-            <div ref={bottom} className={cn(pill && "h-8")} />
+            {/* Room for the status pill, when one floats over its foot. */}
+            {pill && <div className="h-8" />}
           </div>
         </WorkflowReader>
       </div>
@@ -3133,20 +3134,31 @@ function Chat({
             conversation, threadlog.Blocks), when it goes on by itself after a usage limit, and the background work, which
             opens the agents. */}
         {/* Back to the foot, as chat apps have it: a round glass button at the right end of the status pill's line. */}
-        {behind && (
+        {away && (
           <Button
             size="icon"
             variant="ghost"
             aria-label={t("chat.jumpLatest")}
             title={t("chat.jumpLatest")}
             className="animate-in fade-in-0 slide-in-from-bottom-1 bg-background/60 hover:bg-background/80 absolute right-4 bottom-full z-10 size-7.5 rounded-full border shadow-md backdrop-blur-md backdrop-saturate-150 duration-150"
-            onClick={() => bottom.current?.scrollIntoView({ block: "end", behavior: reducedMotion() ? "auto" : "smooth" })}
+            onClick={() => {
+              near.current = true;
+              setAway(false);
+              // iOS drops a scroll asked for while it still glides from a flick: held a moment, the glide ends.
+              const el = scroller.current;
+              if (el) {
+                el.style.overflowY = "hidden";
+                void el.offsetHeight;
+                el.style.overflowY = "";
+              }
+              toEnd(reducedMotion() ? "instant" : "smooth");
+            }}
           >
             <ArrowDownIcon />
           </Button>
         )}
         {pill && (
-          <div className={cn("animate-in fade-in-0 slide-in-from-bottom-1 bg-background/90 absolute bottom-full left-4 z-10 flex min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur duration-150", behind ? "max-w-[calc(100%-4.5rem)]" : "max-w-[calc(100%-2rem)]")} role="status">
+          <div className={cn("animate-in fade-in-0 slide-in-from-bottom-1 bg-background/90 absolute bottom-full left-4 z-10 flex min-w-0 items-center gap-1 rounded-full border p-0.5 shadow-sm backdrop-blur duration-150", away ? "max-w-[calc(100%-4.5rem)]" : "max-w-[calc(100%-2rem)]")} role="status">
             {stateShown && (
               <span className={cn("flex h-6 min-w-0 items-center gap-1 px-2 text-xs", failed ? "text-destructive" : "text-muted-foreground")}>
                 {failed ? <CircleAlertIcon className="size-3.5 shrink-0" /> : asking ? <CircleHelpIcon className="text-info size-3.5 shrink-0" /> : <Spinner aria-hidden className="shrink-0" />}

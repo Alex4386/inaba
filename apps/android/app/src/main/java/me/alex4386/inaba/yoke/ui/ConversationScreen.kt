@@ -74,7 +74,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallExtendedFloatingActionButton
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -609,19 +609,11 @@ private fun Transcript(vm: Conversation, modifier: Modifier) {
     val near by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < nearPx } }
     // Whether the reader keeps to the newest: set when a scroll ends, so new items do not change it.
     var stick by remember { mutableStateOf(true) }
-    var behind by remember { mutableStateOf(false) }
     LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { if (!it) stick = near } }
-    LaunchedEffect(near) {
-        if (near) behind = false
-        vm.following = near
-    }
+    LaunchedEffect(near) { vm.following = near }
     // A reversed list keeps its anchor item when one is put in below it, so a new block would stay off screen.
     LaunchedEffect(vm.log.lastSeq) {
-        if (stick) {
-            if (!list.isScrollInProgress) list.animateScrollToItem(0)
-        } else {
-            behind = true
-        }
+        if (stick && !list.isScrollInProgress) list.animateScrollToItem(0)
     }
     // Older turns as the top nears; a reversed list keeps its place as they come in above.
     LaunchedEffect(list) {
@@ -702,20 +694,18 @@ private fun Transcript(vm: Conversation, modifier: Modifier) {
                 }
             }
         }
+        // Whenever the reader is up from the end, as chat apps have it.
         AnimatedVisibility(
-            behind,
+            !near,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         ) {
-            SmallExtendedFloatingActionButton(onClick = {
+            SmallFloatingActionButton(onClick = {
                 stick = true
-                behind = false
                 scope.launch { list.animateScrollToItem(0) }
             }) {
-                Icon(Icons.Filled.ArrowDownward, null)
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.jump_to_latest))
+                Icon(Icons.Filled.ArrowDownward, stringResource(R.string.jump_to_latest))
             }
         }
     }
