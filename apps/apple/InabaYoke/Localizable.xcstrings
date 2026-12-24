@@ -22839,6 +22839,34 @@
         }
       }
     },
+    "See Archived %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アーカイブ済みを表示 %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보관된 스레드 보기 %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看已归档 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看已封存 %@"
+          }
+        }
+      }
+    },
     "Nobody on this server can use it any more. The machine keeps its threads; run inaba login there to add it again.": {
       "localizations": {
         "ja": {

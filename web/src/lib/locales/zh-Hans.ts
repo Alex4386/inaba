@@ -369,6 +369,7 @@ export const zhHans: Record<MessageKey, string> = {
   "host.addTitle": "添加主机",
   "project.projects": "项目",
   "archive.archived": "已归档",
+  "archive.seeArchived": "查看已归档",
   "archive.archiveThread": "归档",
   "archive.unarchiveThread": "取消归档",
   "archive.archiveProject": "归档项目",

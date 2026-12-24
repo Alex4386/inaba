@@ -372,6 +372,7 @@ export const ko: Record<MessageKey, string> = {
 
   "project.projects": "프로젝트",
   "archive.archived": "보관됨",
+  "archive.seeArchived": "보관된 스레드 보기",
   "archive.archiveThread": "보관",
   "archive.unarchiveThread": "보관 해제",
   "archive.archiveProject": "프로젝트 보관",

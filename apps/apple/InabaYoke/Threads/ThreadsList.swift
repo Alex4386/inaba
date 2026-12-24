@@ -292,13 +292,17 @@ struct ThreadsList: View {
             let list = pinnedFirst(threads.filter { $0.projectID == p.id && !$0.isArchived })
             let auto = list.contains { $0.id == selectedID || $0.isWorking || $0.status == .waiting }
             Section(isExpanded: Binding(get: { toggled[p.id] ?? auto }, set: { toggled[p.id] = $0 })) {
-                if list.isEmpty {
-                    Text("No threads yet").font(.subheadline).foregroundStyle(.secondary)
-                        // A row of the selectable list: tapped, it picked nothing, and on iPhone that pushed the host's
-                        // home, the Recent list, as the column shown with no thread.
-                        .selectionDisabled()
+                // Neither is a thread to select: tapped as a row of the selectable list, it picked nothing, and on iPhone
+                // that pushed the host's home, the Recent list, as the column shown with no thread.
+                if !threads.contains(where: { $0.projectID == p.id }) {
+                    Text("No threads yet").font(.subheadline).foregroundStyle(.secondary).selectionDisabled()
                 }
                 ForEach(list, id: \.id) { row($0) }
+                if threads.contains(where: { $0.projectID == p.id && $0.isArchived }) {
+                    Button { showProjects(p.id) } label: { Text("See Archived \(Image(systemName: "arrow.forward"))").foregroundStyle(.secondary) }
+                        .font(.subheadline)
+                        .selectionDisabled()
+                }
             } header: {
                 HStack(spacing: 4) {
                     ProjectHeader(project: p, working: list.contains(where: \.isWorking), muted: workspace.snoozes.project(p.id),

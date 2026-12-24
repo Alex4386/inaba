@@ -75,6 +75,7 @@
     <string name="threads">スレッド</string>
     <string name="other_threads">その他のスレッド</string>
     <string name="no_threads_yet">まだスレッドがありません</string>
+    <string name="see_archived">アーカイブ済みを表示</string>
     <string name="sort_projects">プロジェクトを並べ替え</string>
     <string name="add_project">プロジェクトを追加</string>
     <string name="add_project_ellipsis">プロジェクトを追加…</string>

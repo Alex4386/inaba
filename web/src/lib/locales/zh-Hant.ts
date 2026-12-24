@@ -369,6 +369,7 @@ export const zhHant: Record<MessageKey, string> = {
   "host.addTitle": "新增主機",
   "project.projects": "專案",
   "archive.archived": "已封存",
+  "archive.seeArchived": "查看已封存",
   "archive.archiveThread": "封存",
   "archive.unarchiveThread": "取消封存",
   "archive.archiveProject": "封存專案",

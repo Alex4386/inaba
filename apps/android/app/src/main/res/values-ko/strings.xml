@@ -75,6 +75,7 @@
     <string name="threads">스레드</string>
     <string name="other_threads">기타 스레드</string>
     <string name="no_threads_yet">아직 스레드가 없습니다</string>
+    <string name="see_archived">보관된 스레드 보기</string>
     <string name="sort_projects">프로젝트 정렬</string>
     <string name="add_project">프로젝트 추가</string>
     <string name="add_project_ellipsis">프로젝트 추가…</string>

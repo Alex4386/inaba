@@ -67,6 +67,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LoadingIndicator
@@ -524,7 +526,7 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                         ProjectHeader(inaba, vm, project, working = list.any { it.isWorking }, open = unfolded, to) { toggled[project.id] = !unfolded }
                     }
                     if (!unfolded) continue
-                    if (list.isEmpty()) {
+                    if (threads.none { it.projectId == project.id }) {
                         item(key = "empty:${project.id}") {
                             Text(
                                 stringResource(R.string.no_threads_yet), Modifier.padding(start = 72.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
@@ -533,6 +535,15 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                         }
                     }
                     items(list, key = { "thread:${it.id}" }) { row(it, null) }
+                    if (threads.any { it.projectId == project.id && it.isArchived }) {
+                        item(key = "archived:${project.id}") {
+                            // Its label starts where the threads' titles do: the button pads it by 12.
+                            TextButton(onClick = { to.projects(project.id) }, Modifier.padding(start = 60.dp)) {
+                                Text(stringResource(R.string.see_archived))
+                                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.padding(start = 4.dp).size(16.dp))
+                            }
+                        }
+                    }
                 }
                 if (workspace.other.isNotEmpty()) {
                     item(key = "other") { Header(stringResource(R.string.other_threads)) }

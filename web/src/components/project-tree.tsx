@@ -10,6 +10,7 @@ import {
   PinIcon,
   PlusIcon,
   ArrowDownUpIcon,
+  ArrowRightIcon,
   SquarePlusIcon,
   SquareTerminalIcon,
 } from "lucide-react";
@@ -520,7 +521,7 @@ export function ProjectTree({
                 <CollapsibleContent>
                   {/* Indented on the left only, so a thread keeps the full width to the right. */}
                   <SidebarMenuSub className="mr-0 pr-0">
-                    {listedThreads.length === 0 && <li className="text-muted-foreground px-2 py-1 text-xs">{t("project.noThreads")}</li>}
+                    {!threads.some((th) => th.projectId === project.id) && <li className="text-muted-foreground px-2 py-1 text-xs">{t("project.noThreads")}</li>}
                     {pinnedFirst(listedThreads).map((th) => (
                       <ThreadRow
                         key={th.id}
@@ -537,6 +538,21 @@ export function ProjectTree({
                         snoozed={snoozes.thread(th.id)}
                       />
                     ))}
+                    {threads.some((th) => th.projectId === project.id && !shown(th)) && (
+                      <li>
+                        <button
+                          type="button"
+                          className="text-muted-foreground hover:text-foreground flex items-center gap-1 rounded-md px-2 py-1 text-xs"
+                          onClick={() => {
+                            setOpenMobile(false);
+                            onProjectThreads(project);
+                          }}
+                        >
+                          {t("archive.seeArchived")}
+                          <ArrowRightIcon className="size-3" />
+                        </button>
+                      </li>
+                    )}
                   </SidebarMenuSub>
                 </CollapsibleContent>
               </Collapsible>

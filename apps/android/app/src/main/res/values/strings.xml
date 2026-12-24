@@ -76,6 +76,7 @@
     <string name="threads">Threads</string>
     <string name="other_threads">Other Threads</string>
     <string name="no_threads_yet">No threads yet</string>
+    <string name="see_archived">See Archived</string>
     <string name="sort_projects">Sort Projects</string>
     <string name="add_project">Add Project</string>
     <string name="add_project_ellipsis">Add Project…</string>

@@ -370,6 +370,7 @@ export const en = {
 
   "project.projects": "Projects",
   "archive.archived": "Archived",
+  "archive.seeArchived": "See archived",
   "archive.archiveThread": "Archive",
   "archive.unarchiveThread": "Unarchive",
   "archive.archiveProject": "Archive project",

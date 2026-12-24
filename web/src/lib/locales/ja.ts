@@ -369,6 +369,7 @@ export const ja: Record<MessageKey, string> = {
   "host.addTitle": "ホストを追加",
   "project.projects": "プロジェクト",
   "archive.archived": "アーカイブ済み",
+  "archive.seeArchived": "アーカイブ済みを表示",
   "archive.archiveThread": "アーカイブ",
   "archive.unarchiveThread": "アーカイブ解除",
   "archive.archiveProject": "プロジェクトをアーカイブ",
