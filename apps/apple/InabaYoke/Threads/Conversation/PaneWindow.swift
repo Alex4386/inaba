@@ -52,7 +52,7 @@ struct PaneWindow: View {
         switch link.kind {
         case .browser:
             BrowserPane(browser: inaba.host(host.id).browser, threadID: link.thread, driving: false, report: { _ in }, tab: link.page.isEmpty ? nil : link.page)
-        case .files: FilesView(host: host, threadID: link.thread, readOnly: true)
+        case .files: FilesView(host: host, folder: .thread(link.thread), readOnly: true)
         case .changes: ChangesView(host: host, threadID: link.thread, readOnly: true)
         case .git: GitView(host: host, threadID: link.thread, readOnly: true)
         }

@@ -10,26 +10,41 @@ import "google/api/annotations.proto";
 // folders and files, and saving, making, renaming and deleting them. Paths are relative
 // to the thread's folder, and never lead out of it, through .. or a symbolic link; but for
 // reading and listing while FilesSettings.outside is on.
+//
+// A request naming a project_id instead of a thread_id is for the project's own folder, as a git
+// request is: there "the thread's folder" is the project's.
 service FileService {
   // Files in the thread's folder whose path matches the query, for pointing the
   // agent at them with @path. Ignored files are left out in a git repository.
   rpc SearchFiles(SearchFilesRequest) returns (SearchFilesResponse) {
-    option (google.api.http) = {get: "/v1/threads/{thread_id}/files"};
+    option (google.api.http) = {
+      get: "/v1/threads/{thread_id}/files"
+      additional_bindings {get: "/v1/projects/{project_id}/files"}
+    };
   }
   // Lines in the thread's folder's files holding the query, grouped by file in path
   // order. In a git repository ignored files are left out. A bad regex is INVALID_ARGUMENT.
   rpc GrepFiles(GrepFilesRequest) returns (GrepFilesResponse) {
-    option (google.api.http) = {get: "/v1/threads/{thread_id}/grep"};
+    option (google.api.http) = {
+      get: "/v1/threads/{thread_id}/grep"
+      additional_bindings {get: "/v1/projects/{project_id}/grep"}
+    };
   }
   // Lists one folder of the thread's folder, folders first. Only .git is left out. While
   // FilesSettings.outside is on, also one anywhere the host's user reads. At most 5000 entries.
   rpc ListFolder(ListFolderRequest) returns (ListFolderResponse) {
-    option (google.api.http) = {get: "/v1/threads/{thread_id}/tree"};
+    option (google.api.http) = {
+      get: "/v1/threads/{thread_id}/tree"
+      additional_bindings {get: "/v1/projects/{project_id}/tree"}
+    };
   }
   // Reads a file in the thread's folder, up to 1 MiB of it. While FilesSettings.outside is on, also
   // one anywhere the host's user reads; otherwise that is PERMISSION_DENIED.
   rpc ReadFile(ReadFileRequest) returns (ReadFileResponse) {
-    option (google.api.http) = {get: "/v1/threads/{thread_id}/file"};
+    option (google.api.http) = {
+      get: "/v1/threads/{thread_id}/file"
+      additional_bindings {get: "/v1/projects/{project_id}/file"}
+    };
   }
   // Saves a file in the thread's folder, up to 1 MiB. Given the version it was read
   // at, it refuses with ABORTED when the file changed since, as when the agent edited
@@ -38,6 +53,10 @@ service FileService {
     option (google.api.http) = {
       put: "/v1/threads/{thread_id}/file"
       body: "*"
+      additional_bindings {
+        put: "/v1/projects/{project_id}/file"
+        body: "*"
+      }
     };
   }
   // Makes an empty file, or a folder, in the thread's folder, with any folders missing
@@ -46,6 +65,10 @@ service FileService {
     option (google.api.http) = {
       post: "/v1/threads/{thread_id}/tree"
       body: "*"
+      additional_bindings {
+        post: "/v1/projects/{project_id}/tree"
+        body: "*"
+      }
     };
   }
   // Deletes a file, or a folder with everything in it, from the thread's folder, for
@@ -53,7 +76,10 @@ service FileService {
   // points at. Never the thread's folder itself, nor anything under .git; a folder holding
   // a repository, such as a clone, goes with everything else in it.
   rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse) {
-    option (google.api.http) = {delete: "/v1/threads/{thread_id}/tree"};
+    option (google.api.http) = {
+      delete: "/v1/threads/{thread_id}/tree"
+      additional_bindings {delete: "/v1/projects/{project_id}/tree"}
+    };
   }
   // Renames or moves a file or a folder to another path in the thread's folder. It never
   // replaces anything: ALREADY_EXISTS when something is at the new path. A symbolic link
@@ -62,6 +88,10 @@ service FileService {
     option (google.api.http) = {
       patch: "/v1/threads/{thread_id}/tree"
       body: "*"
+      additional_bindings {
+        patch: "/v1/projects/{project_id}/tree"
+        body: "*"
+      }
     };
   }
   // The files module's settings. Needs the host-settings permission.
@@ -131,6 +161,7 @@ message DeleteFileRequest {
   string thread_id = 1;
   // Relative to the thread's folder.
   string path = 2;
+  string project_id = 3;
 }
 message DeleteFileResponse {}
 
@@ -139,6 +170,7 @@ message RenameFileRequest {
   // Both relative to the thread's folder; the folder new_path goes in must be there.
   string path = 2;
   string new_path = 3;
+  string project_id = 4;
 }
 message RenameFileResponse {}
 
@@ -148,6 +180,7 @@ message CreateFileRequest {
   string path = 2;
   // A folder rather than a file.
   bool folder = 3;
+  string project_id = 4;
 }
 message CreateFileResponse {}
 
@@ -157,6 +190,7 @@ message WriteFileRequest {
   bytes data = 3;
   // ReadFileResponse.version as read; empty writes regardless.
   string base_version = 4;
+  string project_id = 5;
 }
 message WriteFileResponse {
   string version = 1;
@@ -166,6 +200,7 @@ message SearchFilesRequest {
   string thread_id = 1;
   // Letters to find in order in the path, case aside; empty lists files from the top.
   string query = 2;
+  string project_id = 3;
 }
 message SearchFilesResponse {
   // Paths relative to the thread's folder, best match first; at most 50.
@@ -179,6 +214,7 @@ message GrepFilesRequest {
   bool whole_word = 4;
   // The query is a regular expression (extended, as grep -E), not plain text.
   bool regex = 5;
+  string project_id = 6;
 }
 message GrepFilesResponse {
   message Match {
@@ -204,6 +240,7 @@ message ListFolderRequest {
   // Relative to the thread's folder; empty for the folder itself. Or, while FilesSettings.outside
   // is on, a full path or ~/ anywhere.
   string path = 2;
+  string project_id = 3;
 }
 message ListFolderResponse {
   message Entry {
@@ -219,6 +256,7 @@ message ReadFileRequest {
   // Relative to the thread's folder. Or, while FilesSettings.outside is on, a full path or ~/
   // anywhere, read-only.
   string path = 2;
+  string project_id = 3;
 }
 message ReadFileResponse {
   bytes data = 1;

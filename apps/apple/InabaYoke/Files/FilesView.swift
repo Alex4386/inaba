@@ -1,12 +1,48 @@
 import InabaAPI
 import SwiftUI
 
-/// A thread's folder: browse, search, view and edit files. Owned by the Git/Files work.
+/// Whose folder is shown: a thread's, or a project's own where there is no thread yet.
+enum FolderOf: Hashable {
+    case thread(String)
+    case project(String)
+
+    /// Names it in a request.
+    func name(_ req: inout some FolderRequest) {
+        switch self {
+        case .thread(let id): req.threadID = id
+        case .project(let id): req.projectID = id
+        }
+    }
+
+    /// Where it is under the host's REST API.
+    var address: String {
+        switch self {
+        case .thread(let id): "/v1/threads/\(id)"
+        case .project(let id): "/v1/projects/\(id)"
+        }
+    }
+}
+
+/// A files request, which names a folder by thread or by project.
+protocol FolderRequest {
+    var threadID: String { get set }
+    var projectID: String { get set }
+}
+extension Inaba_V1_SearchFilesRequest: FolderRequest {}
+extension Inaba_V1_GrepFilesRequest: FolderRequest {}
+extension Inaba_V1_ListFolderRequest: FolderRequest {}
+extension Inaba_V1_ReadFileRequest: FolderRequest {}
+extension Inaba_V1_WriteFileRequest: FolderRequest {}
+extension Inaba_V1_CreateFileRequest: FolderRequest {}
+extension Inaba_V1_DeleteFileRequest: FolderRequest {}
+extension Inaba_V1_RenameFileRequest: FolderRequest {}
+
+/// A thread's folder, or a project's: browse, search, view and edit files. Owned by the Git/Files work.
 /// Folders push folders, files push their viewer; the search finds names and lines. It pushes, so it belongs in a NavigationStack.
 struct FilesView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     let host: Inaba_V1_Host
-    let threadID: String
+    let folder: FolderOf
     /// Watching a thread someone else drives: files are read, not changed.
     var readOnly = false
     /// A file to open over the folder, as a link in the conversation named it.
@@ -17,10 +53,10 @@ struct FilesView: View {
     @FocusState private var searchFocused: Bool
 
     var body: some View {
-        FolderView(host: host, threadID: threadID, path: "", readOnly: readOnly)
+        FolderView(host: host, folder: folder, path: "", readOnly: readOnly)
             .overlay {
                 if !search.query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    FileSearchResults(host: host, threadID: threadID, readOnly: readOnly, search: search)
+                    FileSearchResults(host: host, folder: folder, readOnly: readOnly, search: search)
                 }
             }
             .searchable(text: $search.query, prompt: Text("Search in files"))
@@ -60,9 +96,9 @@ struct FilesView: View {
             }
             .navigationDestination(item: $opened) { f in
                 if f.folder {
-                    FolderView(host: host, threadID: threadID, path: f.path, readOnly: readOnly).environment(recents)
+                    FolderView(host: host, folder: folder, path: f.path, readOnly: readOnly).environment(recents)
                 } else {
-                    FileView(host: host, threadID: threadID, path: f.path, line: f.line, readOnly: readOnly).environment(recents)
+                    FileView(host: host, folder: folder, path: f.path, line: f.line, readOnly: readOnly).environment(recents)
                 }
             }
             .onChange(of: opening, initial: true) { opened = opening }
@@ -104,7 +140,7 @@ struct FolderView: View {
     @Environment(Session.self) private var session
     @Environment(FileRecents.self) private var recents: FileRecents?
     let host: Inaba_V1_Host
-    let threadID: String
+    let folder: FolderOf
     let path: String
     var readOnly = false
     @State private var entries: [Inaba_V1_ListFolderResponse.Entry]?
@@ -123,7 +159,7 @@ struct FolderView: View {
             if path.isEmpty, let recents, !recents.paths.isEmpty {
                 Section("Recent") {
                     ForEach(recents.paths, id: \.self) { p in
-                        NavigationLink { FileView(host: host, threadID: threadID, path: p, readOnly: readOnly).environment(recents) } label: {
+                        NavigationLink { FileView(host: host, folder: folder, path: p, readOnly: readOnly).environment(recents) } label: {
                             Label { Text(verbatim: p).lineLimit(1).truncationMode(.head) } icon: { Image(systemName: "clock") }
                         }
                         .contextMenu { CopyPathButton(path: p) }
@@ -172,11 +208,11 @@ struct FolderView: View {
             Button("Rename") { Task { await rename(p) } }
             Button("Cancel", role: .cancel) {}
         }
-        .deleteConfirmation($deleting, host: host, threadID: threadID) { deleted, problem in
+        .deleteConfirmation($deleting, host: host, folder: folder) { deleted, problem in
             if let problem { error = problem } else if deleted.path == path { dismiss() } else { Task { await load() } }
         }
         .navigationDestination(item: $made) { p in
-            FileView(host: host, threadID: threadID, path: p, readOnly: readOnly).environment(recents)
+            FileView(host: host, folder: folder, path: p, readOnly: readOnly).environment(recents)
         }
         .refreshable { await load() }
         // Read again each time it shows, so coming back to it does not leave it stale.
@@ -189,9 +225,9 @@ struct FolderView: View {
         NavigationLink {
             Group {
                 if e.folder {
-                    FolderView(host: host, threadID: threadID, path: full, readOnly: readOnly)
+                    FolderView(host: host, folder: folder, path: full, readOnly: readOnly)
                 } else {
-                    FileView(host: host, threadID: threadID, path: full, readOnly: readOnly)
+                    FileView(host: host, folder: folder, path: full, readOnly: readOnly)
                 }
             }
             .environment(recents)
@@ -245,7 +281,8 @@ struct FolderView: View {
         let name = newName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty, let files = session.inaba?.host(host.id).files else { return }
         var req = Inaba_V1_CreateFileRequest()
-        (req.threadID, req.path, req.folder) = (threadID, c.parent.isEmpty ? name : "\(c.parent)/\(name)", c.folder)
+        folder.name(&req)
+        (req.path, req.folder) = (c.parent.isEmpty ? name : "\(c.parent)/\(name)", c.folder)
         switch await files.createFile(request: req).result {
         case .success:
             await load()
@@ -260,7 +297,8 @@ struct FolderView: View {
         let name = newName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty, name != (from as NSString).lastPathComponent, let files = session.inaba?.host(host.id).files else { return }
         var req = Inaba_V1_RenameFileRequest()
-        (req.threadID, req.path, req.newPath) = (threadID, from, path.isEmpty ? name : "\(path)/\(name)")
+        folder.name(&req)
+        (req.path, req.newPath) = (from, path.isEmpty ? name : "\(path)/\(name)")
         switch await files.renameFile(request: req).result {
         case .success:
             recents?.forget(from)
@@ -273,7 +311,8 @@ struct FolderView: View {
     private func load() async {
         guard let files = session.inaba?.host(host.id).files else { return }
         var req = Inaba_V1_ListFolderRequest()
-        (req.threadID, req.path) = (threadID, path)
+        folder.name(&req)
+        req.path = path
         switch await files.listFolder(request: req).result {
         case .success(let r):
             entries = r.entries
@@ -297,8 +336,8 @@ struct DeletedEntry {
 
 extension View {
     /// Asks before deleting a file or folder for good, naming it, then deletes it; done gets why it could not be, or nil once it is gone.
-    func deleteConfirmation(_ entry: Binding<DeletedEntry?>, host: Inaba_V1_Host, threadID: String, done: @escaping (DeletedEntry, String?) -> Void) -> some View {
-        modifier(DeleteConfirmation(entry: entry, host: host, threadID: threadID, done: done))
+    func deleteConfirmation(_ entry: Binding<DeletedEntry?>, host: Inaba_V1_Host, folder: FolderOf, done: @escaping (DeletedEntry, String?) -> Void) -> some View {
+        modifier(DeleteConfirmation(entry: entry, host: host, folder: folder, done: done))
     }
 }
 
@@ -307,7 +346,7 @@ private struct DeleteConfirmation: ViewModifier {
     @Environment(FileRecents.self) private var recents: FileRecents?
     @Binding var entry: DeletedEntry?
     let host: Inaba_V1_Host
-    let threadID: String
+    let folder: FolderOf
     let done: (DeletedEntry, String?) -> Void
     private var name: String { ((entry?.path ?? "") as NSString).lastPathComponent }
 
@@ -325,7 +364,8 @@ private struct DeleteConfirmation: ViewModifier {
     private func delete(_ e: DeletedEntry) async {
         guard let files = session.inaba?.host(host.id).files else { return }
         var req = Inaba_V1_DeleteFileRequest()
-        (req.threadID, req.path) = (threadID, e.path)
+        folder.name(&req)
+        req.path = e.path
         switch await files.deleteFile(request: req).result {
         case .success:
             recents?.forget(e.path)

@@ -54,7 +54,10 @@ var Module = module.Module{
 			return module.Contribution{
 				Services: func(server *connect.Server) { inabav1connect.RegisterFileServiceHandler(server, s) },
 				// A file whole, at any size, for a browser to save or show: ReadFile's bytes stop at 1 MiB.
-				Routes: map[string]http.Handler{"GET /v1/threads/{thread_id}/raw": http.HandlerFunc(s.serveRaw)},
+				Routes: map[string]http.Handler{
+					"GET /v1/threads/{thread_id}/raw":   http.HandlerFunc(s.serveRaw),
+					"GET /v1/projects/{project_id}/raw": http.HandlerFunc(s.serveRaw),
+				},
 			}
 		}),
 	),
@@ -76,9 +79,28 @@ type service struct {
 	outside atomic.Bool
 }
 
-// folder is the thread's folder.
-func (s *service) folder(threadID string) (string, error) {
-	th, err := s.threads.GetThread(rpc.Trusted(context.Background()), &inabav1.GetThreadRequest{ThreadId: threadID})
+// folderRef names a folder the way a files request does: by thread, or by project.
+type folderRef interface {
+	GetThreadId() string
+	GetProjectId() string
+}
+
+// folder is the thread's folder when a thread is named, the project's otherwise.
+func (s *service) folder(ref folderRef) (string, error) {
+	ctx := rpc.Trusted(context.Background())
+	if id := ref.GetProjectId(); id != "" && ref.GetThreadId() == "" {
+		res, err := s.threads.ListProjects(ctx, &inabav1.ListProjectsRequest{})
+		if err != nil {
+			return "", err
+		}
+		for _, p := range res.Projects {
+			if p.Id == id {
+				return p.Cwd, nil
+			}
+		}
+		return "", connect.NewError(connect.CodeNotFound, "no project "+id)
+	}
+	th, err := s.threads.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: ref.GetThreadId()})
 	if err != nil {
 		return "", err
 	}
@@ -90,8 +112,8 @@ const maxReadBytes = 1 << 20
 
 // inside resolves a path given relative to the thread's folder, refusing one that
 // leads out of it, through .. or a symbolic link.
-func (s *service) inside(threadID, rel string) (string, error) {
-	root, err := s.folder(threadID)
+func (s *service) inside(ref folderRef, rel string) (string, error) {
+	root, err := s.folder(ref)
 	if err != nil {
 		return "", err
 	}
@@ -113,16 +135,16 @@ func (s *service) inside(threadID, rel string) (string, error) {
 
 // viewable resolves a path to read or list: inside the thread's folder, as inside does, or anywhere
 // while FilesSettings.outside is on.
-func (s *service) viewable(threadID, path string) (real string, outside bool, err error) {
+func (s *service) viewable(ref folderRef, path string) (real string, outside bool, err error) {
 	if !s.outside.Load() {
-		real, err = s.inside(threadID, path)
+		real, err = s.inside(ref, path)
 		return real, false, err
 	}
-	return s.readable(threadID, path)
+	return s.readable(ref, path)
 }
 
 func (s *service) ListFolder(_ context.Context, req *inabav1.ListFolderRequest) (*inabav1.ListFolderResponse, error) {
-	dir, _, err := s.viewable(req.ThreadId, req.Path)
+	dir, _, err := s.viewable(req, req.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +183,7 @@ func (s *service) ListFolder(_ context.Context, req *inabav1.ListFolderRequest) 
 }
 
 func (s *service) ReadFile(_ context.Context, req *inabav1.ReadFileRequest) (*inabav1.ReadFileResponse, error) {
-	path, outside, err := s.viewable(req.ThreadId, req.Path)
+	path, outside, err := s.viewable(req, req.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +207,7 @@ func (s *service) ReadFile(_ context.Context, req *inabav1.ReadFileRequest) (*in
 func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 	rel := r.URL.Query().Get("path")
 	inline := r.URL.Query().Get("inline") == "1"
-	path, outside, err := s.readable(r.PathValue("thread_id"), rel)
+	path, outside, err := s.readable(&inabav1.ReadFileRequest{ThreadId: r.PathValue("thread_id"), ProjectId: r.PathValue("project_id")}, rel)
 	if err != nil {
 		http.Error(w, rpc.ErrorMessage(err), rpc.HTTPStatus(connect.CodeOf(err)))
 		return
@@ -224,15 +246,15 @@ func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 // agent writes one in its answer. A full path may lead outside the folder, which outside says: the agent's
 // scratch files, its screenshots in the temporary folder. While FilesSettings.outside is on, a relative path
 // may lead out too, through .. or a symbolic link, and ~ is the host's user's home.
-func (s *service) readable(threadID, path string) (real string, outside bool, err error) {
-	root, err := s.folder(threadID)
+func (s *service) readable(ref folderRef, path string) (real string, outside bool, err error) {
+	root, err := s.folder(ref)
 	if err != nil {
 		return "", false, err
 	}
 	name := path
 	if !filepath.IsAbs(path) {
 		if !s.outside.Load() {
-			real, err = s.inside(threadID, path)
+			real, err = s.inside(ref, path)
 			return real, false, err
 		}
 		if home, err := os.UserHomeDir(); err == nil && (path == "~" || strings.HasPrefix(path, "~/") || strings.HasPrefix(path, "~"+string(filepath.Separator))) {
@@ -296,7 +318,7 @@ func (s *service) WriteFile(_ context.Context, req *inabav1.WriteFileRequest) (*
 	if len(req.Data) > maxReadBytes {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "a file saved here is at most "+strconv.Itoa(maxReadBytes>>20)+" MiB")
 	}
-	path, err := s.inside(req.ThreadId, req.Path)
+	path, err := s.inside(req, req.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -353,7 +375,7 @@ func (s *service) CreateFile(_ context.Context, req *inabav1.CreateFileRequest) 
 	at, missing := filepath.Clean(req.Path), []string{}
 	var base string
 	for {
-		real, err := s.inside(req.ThreadId, at)
+		real, err := s.inside(req, at)
 		if err == nil {
 			base = real
 			break
@@ -397,7 +419,7 @@ func (s *service) CreateFile(_ context.Context, req *inabav1.CreateFileRequest) 
 // entry is a file or folder in the thread's folder to delete or move, resolved as inside
 // resolves it but for its own name, which is taken as it is: a link there is the link,
 // never what it points at. Never the thread's folder itself, nor anything under .git.
-func (s *service) entry(threadID, rel string) (string, error) {
+func (s *service) entry(ref folderRef, rel string) (string, error) {
 	if rel == "" || !filepath.IsLocal(rel) {
 		return "", connect.NewError(connect.CodeInvalidArgument, rel+" is not a path inside the thread's folder")
 	}
@@ -409,7 +431,7 @@ func (s *service) entry(threadID, rel string) (string, error) {
 	if dir == "." {
 		dir = ""
 	}
-	parent, err := s.inside(threadID, dir)
+	parent, err := s.inside(ref, dir)
 	if err != nil {
 		return "", err
 	}
@@ -435,7 +457,7 @@ func isGit(folder, name string) bool {
 }
 
 func (s *service) DeleteFile(_ context.Context, req *inabav1.DeleteFileRequest) (*inabav1.DeleteFileResponse, error) {
-	path, err := s.entry(req.ThreadId, req.Path)
+	path, err := s.entry(req, req.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -450,11 +472,11 @@ func (s *service) DeleteFile(_ context.Context, req *inabav1.DeleteFileRequest) 
 }
 
 func (s *service) RenameFile(_ context.Context, req *inabav1.RenameFileRequest) (*inabav1.RenameFileResponse, error) {
-	from, err := s.entry(req.ThreadId, req.Path)
+	from, err := s.entry(req, req.Path)
 	if err != nil {
 		return nil, err
 	}
-	to, err := s.entry(req.ThreadId, req.NewPath)
+	to, err := s.entry(req, req.NewPath)
 	if err != nil {
 		return nil, err
 	}
@@ -490,7 +512,7 @@ func renameChecked(from, to string) error {
 }
 
 func (s *service) SearchFiles(ctx context.Context, req *inabav1.SearchFilesRequest) (*inabav1.SearchFilesResponse, error) {
-	dir, err := s.folder(req.ThreadId)
+	dir, err := s.folder(req)
 	if err != nil {
 		return nil, err
 	}
@@ -591,7 +613,7 @@ const (
 )
 
 func (s *service) GrepFiles(ctx context.Context, req *inabav1.GrepFilesRequest) (*inabav1.GrepFilesResponse, error) {
-	dir, err := s.folder(req.ThreadId)
+	dir, err := s.folder(req)
 	if err != nil {
 		return nil, err
 	}

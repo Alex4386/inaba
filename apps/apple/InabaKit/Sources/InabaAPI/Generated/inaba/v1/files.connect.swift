@@ -14,6 +14,9 @@ import SwiftProtobuf
 /// folders and files, and saving, making, renaming and deleting them. Paths are relative
 /// to the thread's folder, and never lead out of it, through .. or a symbolic link; but for
 /// reading and listing while FilesSettings.outside is on.
+///
+/// A request naming a project_id instead of a thread_id is for the project's own folder, as a git
+/// request is: there "the thread's folder" is the project's.
 public protocol Inaba_V1_FileServiceClientInterface: Sendable {
 
     /// Files in the thread's folder whose path matches the query, for pointing the

@@ -21,6 +21,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/host"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/testdir"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
 
@@ -444,5 +445,55 @@ func TestFilesInsideRoot(t *testing.T) {
 	}
 	if _, err := s.ReadFile(ctx, &inabav1.ReadFileRequest{ThreadId: th.Id, Path: "etc/hosts"}); err != nil {
 		t.Fatalf("reading etc/hosts in /: %v", err)
+	}
+}
+
+// A project's own folder is used as a thread's is, before there is any thread in it.
+func TestAProjectsOwnFolder(t *testing.T) {
+	h := host.New(idleAgent{})
+	t.Cleanup(h.Close)
+	if err := h.LoadProjects(filepath.Join(testdir.New(t), "h.db")); err != nil {
+		t.Fatal(err)
+	}
+	s := &service{threads: h}
+	ctx := rpc.Trusted(context.Background())
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("needle"), 0o644)
+	p, err := h.CreateProject(ctx, &inabav1.CreateProjectRequest{Cwd: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l, err := s.ListFolder(ctx, &inabav1.ListFolderRequest{ProjectId: p.Id}); err != nil || len(l.Entries) != 1 || l.Entries[0].Name != "a.txt" {
+		t.Fatalf("listing: %v %v", l, err)
+	}
+	if r, err := s.GrepFiles(ctx, &inabav1.GrepFilesRequest{ProjectId: p.Id, Query: "needle"}); err != nil || len(r.Matches) != 1 {
+		t.Fatalf("searching: %v %v", r, err)
+	}
+	if _, err := s.WriteFile(ctx, &inabav1.WriteFileRequest{ProjectId: p.Id, Path: "b.txt", Data: []byte("x")}); err == nil {
+		t.Fatal("saved a file that is not there") // as in a thread: CreateFile makes one
+	}
+	if _, err := s.CreateFile(ctx, &inabav1.CreateFileRequest{ProjectId: p.Id, Path: "b.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RenameFile(ctx, &inabav1.RenameFileRequest{ProjectId: p.Id, Path: "b.txt", NewPath: "c.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DeleteFile(ctx, &inabav1.DeleteFileRequest{ProjectId: p.Id, Path: "c.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ReadFile(ctx, &inabav1.ReadFileRequest{ProjectId: p.Id, Path: "../secret"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("leading out: %v", err)
+	}
+	for _, id := range []string{"", "gone"} {
+		if _, err := s.ListFolder(ctx, &inabav1.ListFolderRequest{ProjectId: id}); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Fatalf("project %q: %v", id, err)
+		}
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/projects/{project_id}/raw", s.serveRaw)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/v1/projects/"+p.Id+"/raw?path=a.txt", nil))
+	if w.Code != 200 || w.Body.String() != "needle" {
+		t.Fatalf("whole: %d %q", w.Code, w.Body)
 	}
 }

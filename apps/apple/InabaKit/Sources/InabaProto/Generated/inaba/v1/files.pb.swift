@@ -127,6 +127,8 @@ public struct Inaba_V1_DeleteFileRequest: Sendable {
   /// Relative to the thread's folder.
   public var path: String = String()
 
+  public var projectID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -153,6 +155,8 @@ public struct Inaba_V1_RenameFileRequest: Sendable {
   public var path: String = String()
 
   public var newPath: String = String()
+
+  public var projectID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -181,6 +185,8 @@ public struct Inaba_V1_CreateFileRequest: Sendable {
 
   /// A folder rather than a file.
   public var folder: Bool = false
+
+  public var projectID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -211,6 +217,8 @@ public struct Inaba_V1_WriteFileRequest: Sendable {
   /// ReadFileResponse.version as read; empty writes regardless.
   public var baseVersion: String = String()
 
+  public var projectID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -237,6 +245,8 @@ public struct Inaba_V1_SearchFilesRequest: Sendable {
 
   /// Letters to find in order in the path, case aside; empty lists files from the top.
   public var query: String = String()
+
+  public var projectID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -271,6 +281,8 @@ public struct Inaba_V1_GrepFilesRequest: Sendable {
 
   /// The query is a regular expression (extended, as grep -E), not plain text.
   public var regex: Bool = false
+
+  public var projectID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -330,6 +342,8 @@ public struct Inaba_V1_ListFolderRequest: Sendable {
   /// is on, a full path or ~/ anywhere.
   public var path: String = String()
 
+  public var projectID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -373,6 +387,8 @@ public struct Inaba_V1_ReadFileRequest: Sendable {
   /// Relative to the thread's folder. Or, while FilesSettings.outside is on, a full path or ~/
   /// anywhere, read-only.
   public var path: String = String()
+
+  public var projectID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -616,7 +632,7 @@ extension Inaba_V1_FindFileLinksResponse.Text: SwiftProtobuf.Message, SwiftProto
 
 extension Inaba_V1_DeleteFileRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DeleteFileRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0\u{3}project_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -626,6 +642,7 @@ extension Inaba_V1_DeleteFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
       default: break
       }
     }
@@ -638,12 +655,16 @@ extension Inaba_V1_DeleteFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if !self.path.isEmpty {
       try visitor.visitSingularStringField(value: self.path, fieldNumber: 2)
     }
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_DeleteFileRequest, rhs: Inaba_V1_DeleteFileRequest) -> Bool {
     if lhs.threadID != rhs.threadID {return false}
     if lhs.path != rhs.path {return false}
+    if lhs.projectID != rhs.projectID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -670,7 +691,7 @@ extension Inaba_V1_DeleteFileResponse: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Inaba_V1_RenameFileRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RenameFileRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0\u{3}new_path\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0\u{3}new_path\0\u{3}project_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -681,6 +702,7 @@ extension Inaba_V1_RenameFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
       case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.path) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.newPath) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
       default: break
       }
     }
@@ -696,6 +718,9 @@ extension Inaba_V1_RenameFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if !self.newPath.isEmpty {
       try visitor.visitSingularStringField(value: self.newPath, fieldNumber: 3)
     }
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -703,6 +728,7 @@ extension Inaba_V1_RenameFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if lhs.threadID != rhs.threadID {return false}
     if lhs.path != rhs.path {return false}
     if lhs.newPath != rhs.newPath {return false}
+    if lhs.projectID != rhs.projectID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -729,7 +755,7 @@ extension Inaba_V1_RenameFileResponse: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Inaba_V1_CreateFileRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreateFileRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0\u{1}folder\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0\u{1}folder\0\u{3}project_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -740,6 +766,7 @@ extension Inaba_V1_CreateFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
       case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.path) }()
       case 3: try { try decoder.decodeSingularBoolField(value: &self.folder) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
       default: break
       }
     }
@@ -755,6 +782,9 @@ extension Inaba_V1_CreateFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if self.folder != false {
       try visitor.visitSingularBoolField(value: self.folder, fieldNumber: 3)
     }
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -762,6 +792,7 @@ extension Inaba_V1_CreateFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if lhs.threadID != rhs.threadID {return false}
     if lhs.path != rhs.path {return false}
     if lhs.folder != rhs.folder {return false}
+    if lhs.projectID != rhs.projectID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -788,7 +819,7 @@ extension Inaba_V1_CreateFileResponse: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Inaba_V1_WriteFileRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WriteFileRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0\u{1}data\0\u{3}base_version\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0\u{1}data\0\u{3}base_version\0\u{3}project_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -800,6 +831,7 @@ extension Inaba_V1_WriteFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case 2: try { try decoder.decodeSingularStringField(value: &self.path) }()
       case 3: try { try decoder.decodeSingularBytesField(value: &self.data) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.baseVersion) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
       default: break
       }
     }
@@ -818,6 +850,9 @@ extension Inaba_V1_WriteFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if !self.baseVersion.isEmpty {
       try visitor.visitSingularStringField(value: self.baseVersion, fieldNumber: 4)
     }
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -826,6 +861,7 @@ extension Inaba_V1_WriteFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.path != rhs.path {return false}
     if lhs.data != rhs.data {return false}
     if lhs.baseVersion != rhs.baseVersion {return false}
+    if lhs.projectID != rhs.projectID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -863,7 +899,7 @@ extension Inaba_V1_WriteFileResponse: SwiftProtobuf.Message, SwiftProtobuf._Mess
 
 extension Inaba_V1_SearchFilesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SearchFilesRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}query\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}query\0\u{3}project_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -873,6 +909,7 @@ extension Inaba_V1_SearchFilesRequest: SwiftProtobuf.Message, SwiftProtobuf._Mes
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.query) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
       default: break
       }
     }
@@ -885,12 +922,16 @@ extension Inaba_V1_SearchFilesRequest: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if !self.query.isEmpty {
       try visitor.visitSingularStringField(value: self.query, fieldNumber: 2)
     }
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_SearchFilesRequest, rhs: Inaba_V1_SearchFilesRequest) -> Bool {
     if lhs.threadID != rhs.threadID {return false}
     if lhs.query != rhs.query {return false}
+    if lhs.projectID != rhs.projectID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -928,7 +969,7 @@ extension Inaba_V1_SearchFilesResponse: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 extension Inaba_V1_GrepFilesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GrepFilesRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}query\0\u{3}case_sensitive\0\u{3}whole_word\0\u{1}regex\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}query\0\u{3}case_sensitive\0\u{3}whole_word\0\u{1}regex\0\u{3}project_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -941,6 +982,7 @@ extension Inaba_V1_GrepFilesRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case 3: try { try decoder.decodeSingularBoolField(value: &self.caseSensitive) }()
       case 4: try { try decoder.decodeSingularBoolField(value: &self.wholeWord) }()
       case 5: try { try decoder.decodeSingularBoolField(value: &self.regex) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
       default: break
       }
     }
@@ -962,6 +1004,9 @@ extension Inaba_V1_GrepFilesRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if self.regex != false {
       try visitor.visitSingularBoolField(value: self.regex, fieldNumber: 5)
     }
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -971,6 +1016,7 @@ extension Inaba_V1_GrepFilesRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.caseSensitive != rhs.caseSensitive {return false}
     if lhs.wholeWord != rhs.wholeWord {return false}
     if lhs.regex != rhs.regex {return false}
+    if lhs.projectID != rhs.projectID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1068,7 +1114,7 @@ extension Inaba_V1_GrepFilesResponse.Match: SwiftProtobuf.Message, SwiftProtobuf
 
 extension Inaba_V1_ListFolderRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListFolderRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0\u{3}project_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1078,6 +1124,7 @@ extension Inaba_V1_ListFolderRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
       default: break
       }
     }
@@ -1090,12 +1137,16 @@ extension Inaba_V1_ListFolderRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if !self.path.isEmpty {
       try visitor.visitSingularStringField(value: self.path, fieldNumber: 2)
     }
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_ListFolderRequest, rhs: Inaba_V1_ListFolderRequest) -> Bool {
     if lhs.threadID != rhs.threadID {return false}
     if lhs.path != rhs.path {return false}
+    if lhs.projectID != rhs.projectID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1173,7 +1224,7 @@ extension Inaba_V1_ListFolderResponse.Entry: SwiftProtobuf.Message, SwiftProtobu
 
 extension Inaba_V1_ReadFileRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ReadFileRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}path\0\u{3}project_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1183,6 +1234,7 @@ extension Inaba_V1_ReadFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Messag
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.projectID) }()
       default: break
       }
     }
@@ -1195,12 +1247,16 @@ extension Inaba_V1_ReadFileRequest: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if !self.path.isEmpty {
       try visitor.visitSingularStringField(value: self.path, fieldNumber: 2)
     }
+    if !self.projectID.isEmpty {
+      try visitor.visitSingularStringField(value: self.projectID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_ReadFileRequest, rhs: Inaba_V1_ReadFileRequest) -> Bool {
     if lhs.threadID != rhs.threadID {return false}
     if lhs.path != rhs.path {return false}
+    if lhs.projectID != rhs.projectID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

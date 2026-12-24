@@ -210,6 +210,7 @@ type DeleteFileRequest struct {
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	// Relative to the thread's folder.
 	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	ProjectId     string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -258,6 +259,13 @@ func (x *DeleteFileRequest) GetPath() string {
 	return ""
 }
 
+func (x *DeleteFileRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
 type DeleteFileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -300,6 +308,7 @@ type RenameFileRequest struct {
 	// Both relative to the thread's folder; the folder new_path goes in must be there.
 	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	NewPath       string `protobuf:"bytes,3,opt,name=new_path,json=newPath,proto3" json:"new_path,omitempty"`
+	ProjectId     string `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -355,6 +364,13 @@ func (x *RenameFileRequest) GetNewPath() string {
 	return ""
 }
 
+func (x *RenameFileRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
 type RenameFileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -397,7 +413,8 @@ type CreateFileRequest struct {
 	// Relative to the thread's folder; it may name folders to make on the way, as a/b.
 	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	// A folder rather than a file.
-	Folder        bool `protobuf:"varint,3,opt,name=folder,proto3" json:"folder,omitempty"`
+	Folder        bool   `protobuf:"varint,3,opt,name=folder,proto3" json:"folder,omitempty"`
+	ProjectId     string `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -453,6 +470,13 @@ func (x *CreateFileRequest) GetFolder() bool {
 	return false
 }
 
+func (x *CreateFileRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
 type CreateFileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -496,6 +520,7 @@ type WriteFileRequest struct {
 	Data     []byte                 `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
 	// ReadFileResponse.version as read; empty writes regardless.
 	BaseVersion   string `protobuf:"bytes,4,opt,name=base_version,json=baseVersion,proto3" json:"base_version,omitempty"`
+	ProjectId     string `protobuf:"bytes,5,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -558,6 +583,13 @@ func (x *WriteFileRequest) GetBaseVersion() string {
 	return ""
 }
 
+func (x *WriteFileRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
 type WriteFileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
@@ -607,6 +639,7 @@ type SearchFilesRequest struct {
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	// Letters to find in order in the path, case aside; empty lists files from the top.
 	Query         string `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	ProjectId     string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -651,6 +684,13 @@ func (x *SearchFilesRequest) GetThreadId() string {
 func (x *SearchFilesRequest) GetQuery() string {
 	if x != nil {
 		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchFilesRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
 	}
 	return ""
 }
@@ -707,7 +747,8 @@ type GrepFilesRequest struct {
 	CaseSensitive bool                   `protobuf:"varint,3,opt,name=case_sensitive,json=caseSensitive,proto3" json:"case_sensitive,omitempty"`
 	WholeWord     bool                   `protobuf:"varint,4,opt,name=whole_word,json=wholeWord,proto3" json:"whole_word,omitempty"`
 	// The query is a regular expression (extended, as grep -E), not plain text.
-	Regex         bool `protobuf:"varint,5,opt,name=regex,proto3" json:"regex,omitempty"`
+	Regex         bool   `protobuf:"varint,5,opt,name=regex,proto3" json:"regex,omitempty"`
+	ProjectId     string `protobuf:"bytes,6,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -777,6 +818,13 @@ func (x *GrepFilesRequest) GetRegex() bool {
 	return false
 }
 
+func (x *GrepFilesRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
 type GrepFilesResponse struct {
 	state   protoimpl.MessageState     `protogen:"open.v1"`
 	Matches []*GrepFilesResponse_Match `protobuf:"bytes,1,rep,name=matches,proto3" json:"matches,omitempty"`
@@ -836,6 +884,7 @@ type ListFolderRequest struct {
 	// Relative to the thread's folder; empty for the folder itself. Or, while FilesSettings.outside
 	// is on, a full path or ~/ anywhere.
 	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	ProjectId     string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -880,6 +929,13 @@ func (x *ListFolderRequest) GetThreadId() string {
 func (x *ListFolderRequest) GetPath() string {
 	if x != nil {
 		return x.Path
+	}
+	return ""
+}
+
+func (x *ListFolderRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
 	}
 	return ""
 }
@@ -934,6 +990,7 @@ type ReadFileRequest struct {
 	// Relative to the thread's folder. Or, while FilesSettings.outside is on, a full path or ~/
 	// anywhere, read-only.
 	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	ProjectId     string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -978,6 +1035,13 @@ func (x *ReadFileRequest) GetThreadId() string {
 func (x *ReadFileRequest) GetPath() string {
 	if x != nil {
 		return x.Path
+	}
+	return ""
+}
+
+func (x *ReadFileRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
 	}
 	return ""
 }
@@ -1386,40 +1450,52 @@ const file_inaba_v1_files_proto_rawDesc = "" +
 	"\aoutside\x18\x06 \x01(\bR\aoutside\x1a^\n" +
 	"\x04Text\x12:\n" +
 	"\x05links\x18\x01 \x03(\v2$.inaba.v1.FindFileLinksResponse.LinkR\x05links\x12\x1a\n" +
-	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown\"D\n" +
+	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown\"c\n" +
 	"\x11DeleteFileRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\x14\n" +
-	"\x12DeleteFileResponse\"_\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x03 \x01(\tR\tprojectId\"\x14\n" +
+	"\x12DeleteFileResponse\"~\n" +
 	"\x11RenameFileRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x19\n" +
-	"\bnew_path\x18\x03 \x01(\tR\anewPath\"\x14\n" +
-	"\x12RenameFileResponse\"\\\n" +
+	"\bnew_path\x18\x03 \x01(\tR\anewPath\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x04 \x01(\tR\tprojectId\"\x14\n" +
+	"\x12RenameFileResponse\"{\n" +
 	"\x11CreateFileRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x16\n" +
-	"\x06folder\x18\x03 \x01(\bR\x06folder\"\x14\n" +
-	"\x12CreateFileResponse\"z\n" +
+	"\x06folder\x18\x03 \x01(\bR\x06folder\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x04 \x01(\tR\tprojectId\"\x14\n" +
+	"\x12CreateFileResponse\"\x99\x01\n" +
 	"\x10WriteFileRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\fR\x04data\x12!\n" +
-	"\fbase_version\x18\x04 \x01(\tR\vbaseVersion\"-\n" +
+	"\fbase_version\x18\x04 \x01(\tR\vbaseVersion\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x05 \x01(\tR\tprojectId\"-\n" +
 	"\x11WriteFileResponse\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\tR\aversion\"G\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\"f\n" +
 	"\x12SearchFilesRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x14\n" +
-	"\x05query\x18\x02 \x01(\tR\x05query\"+\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x03 \x01(\tR\tprojectId\"+\n" +
 	"\x13SearchFilesResponse\x12\x14\n" +
-	"\x05paths\x18\x01 \x03(\tR\x05paths\"\xa1\x01\n" +
+	"\x05paths\x18\x01 \x03(\tR\x05paths\"\xc0\x01\n" +
 	"\x10GrepFilesRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\tR\x05query\x12%\n" +
 	"\x0ecase_sensitive\x18\x03 \x01(\bR\rcaseSensitive\x12\x1d\n" +
 	"\n" +
 	"whole_word\x18\x04 \x01(\bR\twholeWord\x12\x14\n" +
-	"\x05regex\x18\x05 \x01(\bR\x05regex\"\x8a\x02\n" +
+	"\x05regex\x18\x05 \x01(\bR\x05regex\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x06 \x01(\tR\tprojectId\"\x8a\x02\n" +
 	"\x11GrepFilesResponse\x12;\n" +
 	"\amatches\x18\x01 \x03(\v2!.inaba.v1.GrepFilesResponse.MatchR\amatches\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x1a\x99\x01\n" +
@@ -1430,39 +1506,43 @@ const file_inaba_v1_files_proto_rawDesc = "" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12\x1f\n" +
 	"\vmatch_start\x18\x05 \x01(\rR\n" +
 	"matchStart\x12\x1b\n" +
-	"\tmatch_end\x18\x06 \x01(\rR\bmatchEnd\"D\n" +
+	"\tmatch_end\x18\x06 \x01(\rR\bmatchEnd\"c\n" +
 	"\x11ListFolderRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\x9b\x01\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x03 \x01(\tR\tprojectId\"\x9b\x01\n" +
 	"\x12ListFolderResponse\x12<\n" +
 	"\aentries\x18\x01 \x03(\v2\".inaba.v1.ListFolderResponse.EntryR\aentries\x1aG\n" +
 	"\x05Entry\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06folder\x18\x02 \x01(\bR\x06folder\x12\x12\n" +
-	"\x04size\x18\x03 \x01(\x04R\x04size\"B\n" +
+	"\x04size\x18\x03 \x01(\x04R\x04size\"a\n" +
 	"\x0fReadFileRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\xa9\x01\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x03 \x01(\tR\tprojectId\"\xa9\x01\n" +
 	"\x10ReadFileResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1b\n" +
 	"\tmime_type\x18\x02 \x01(\tR\bmimeType\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\x04R\x04size\x12\x1c\n" +
 	"\ttruncated\x18\x04 \x01(\bR\ttruncated\x12\x18\n" +
 	"\aversion\x18\x05 \x01(\tR\aversion\x12\x18\n" +
-	"\aoutside\x18\x06 \x01(\bR\aoutside2\xd9\t\n" +
-	"\vFileService\x12q\n" +
-	"\vSearchFiles\x12\x1c.inaba.v1.SearchFilesRequest\x1a\x1d.inaba.v1.SearchFilesResponse\"%\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/threads/{thread_id}/files\x12j\n" +
-	"\tGrepFiles\x12\x1a.inaba.v1.GrepFilesRequest\x1a\x1b.inaba.v1.GrepFilesResponse\"$\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/threads/{thread_id}/grep\x12m\n" +
+	"\aoutside\x18\x06 \x01(\bR\aoutside2\xfb\v\n" +
+	"\vFileService\x12\x94\x01\n" +
+	"\vSearchFiles\x12\x1c.inaba.v1.SearchFilesRequest\x1a\x1d.inaba.v1.SearchFilesResponse\"H\x82\xd3\xe4\x93\x02BZ!\x12\x1f/v1/projects/{project_id}/files\x12\x1d/v1/threads/{thread_id}/files\x12\x8c\x01\n" +
+	"\tGrepFiles\x12\x1a.inaba.v1.GrepFilesRequest\x1a\x1b.inaba.v1.GrepFilesResponse\"F\x82\xd3\xe4\x93\x02@Z \x12\x1e/v1/projects/{project_id}/grep\x12\x1c/v1/threads/{thread_id}/grep\x12\x8f\x01\n" +
 	"\n" +
-	"ListFolder\x12\x1b.inaba.v1.ListFolderRequest\x1a\x1c.inaba.v1.ListFolderResponse\"$\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/threads/{thread_id}/tree\x12g\n" +
-	"\bReadFile\x12\x19.inaba.v1.ReadFileRequest\x1a\x1a.inaba.v1.ReadFileResponse\"$\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/threads/{thread_id}/file\x12m\n" +
-	"\tWriteFile\x12\x1a.inaba.v1.WriteFileRequest\x1a\x1b.inaba.v1.WriteFileResponse\"'\x82\xd3\xe4\x93\x02!:\x01*\x1a\x1c/v1/threads/{thread_id}/file\x12p\n" +
+	"ListFolder\x12\x1b.inaba.v1.ListFolderRequest\x1a\x1c.inaba.v1.ListFolderResponse\"F\x82\xd3\xe4\x93\x02@Z \x12\x1e/v1/projects/{project_id}/tree\x12\x1c/v1/threads/{thread_id}/tree\x12\x89\x01\n" +
+	"\bReadFile\x12\x19.inaba.v1.ReadFileRequest\x1a\x1a.inaba.v1.ReadFileResponse\"F\x82\xd3\xe4\x93\x02@Z \x12\x1e/v1/projects/{project_id}/file\x12\x1c/v1/threads/{thread_id}/file\x12\x92\x01\n" +
+	"\tWriteFile\x12\x1a.inaba.v1.WriteFileRequest\x1a\x1b.inaba.v1.WriteFileResponse\"L\x82\xd3\xe4\x93\x02F:\x01*Z#:\x01*\x1a\x1e/v1/projects/{project_id}/file\x1a\x1c/v1/threads/{thread_id}/file\x12\x95\x01\n" +
 	"\n" +
-	"CreateFile\x12\x1b.inaba.v1.CreateFileRequest\x1a\x1c.inaba.v1.CreateFileResponse\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/threads/{thread_id}/tree\x12m\n" +
+	"CreateFile\x12\x1b.inaba.v1.CreateFileRequest\x1a\x1c.inaba.v1.CreateFileResponse\"L\x82\xd3\xe4\x93\x02F:\x01*Z#:\x01*\"\x1e/v1/projects/{project_id}/tree\"\x1c/v1/threads/{thread_id}/tree\x12\x8f\x01\n" +
 	"\n" +
-	"DeleteFile\x12\x1b.inaba.v1.DeleteFileRequest\x1a\x1c.inaba.v1.DeleteFileResponse\"$\x82\xd3\xe4\x93\x02\x1e*\x1c/v1/threads/{thread_id}/tree\x12p\n" +
+	"DeleteFile\x12\x1b.inaba.v1.DeleteFileRequest\x1a\x1c.inaba.v1.DeleteFileResponse\"F\x82\xd3\xe4\x93\x02@Z *\x1e/v1/projects/{project_id}/tree*\x1c/v1/threads/{thread_id}/tree\x12\x95\x01\n" +
 	"\n" +
-	"RenameFile\x12\x1b.inaba.v1.RenameFileRequest\x1a\x1c.inaba.v1.RenameFileResponse\"'\x82\xd3\xe4\x93\x02!:\x01*2\x1c/v1/threads/{thread_id}/tree\x12j\n" +
+	"RenameFile\x12\x1b.inaba.v1.RenameFileRequest\x1a\x1c.inaba.v1.RenameFileResponse\"L\x82\xd3\xe4\x93\x02F:\x01*Z#:\x01*2\x1e/v1/projects/{project_id}/tree2\x1c/v1/threads/{thread_id}/tree\x12j\n" +
 	"\x10GetFilesSettings\x12!.inaba.v1.GetFilesSettingsRequest\x1a\x17.inaba.v1.FilesSettings\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/files/settings\x12d\n" +
 	"\x11SaveFilesSettings\x12\x17.inaba.v1.FilesSettings\x1a\x17.inaba.v1.FilesSettings\"\x1d\x82\xd3\xe4\x93\x02\x17:\x01*\x1a\x12/v1/files/settings\x12\x7f\n" +
 	"\rFindFileLinks\x12\x1e.inaba.v1.FindFileLinksRequest\x1a\x1f.inaba.v1.FindFileLinksResponse\"-\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/threads/{thread_id}/file-linksB\x8b\x01\n" +

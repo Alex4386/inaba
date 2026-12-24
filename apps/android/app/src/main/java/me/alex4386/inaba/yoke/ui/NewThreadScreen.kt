@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.SearchOff
@@ -125,6 +126,7 @@ internal fun NewThreadScreen(app: YokeApp, inaba: Inaba, workspace: HostWorkspac
     val tooLong = stringResource(R.string.message_too_long, MAX_CHARS)
     var modelOption by rememberSaveable { mutableStateOf<String?>(null) }
     var importing by rememberSaveable { mutableStateOf(false) }
+    var browsing by rememberSaveable { mutableStateOf(false) }
     val askNotifications = rememberNotificationAsk(app.store)
     val (provider, project) = vm.provider to vm.project
     vm.started?.let { LaunchedEffect(it.id) { to.started(it) } }
@@ -135,8 +137,9 @@ internal fun NewThreadScreen(app: YokeApp, inaba: Inaba, workspace: HostWorkspac
             modelOption = null
         }
         importing && provider != null && project != null -> ImportSessions(vm, provider, project, language, onBack = { importing = false }, onThread = to::started)
+        browsing && project != null -> ProjectFilesScreen(inaba, hostId, project.id, onClose = { browsing = false })
         else -> Form(
-            vm, workspace.host?.name.orEmpty(), onClose = to::back, onModel = { modelOption = it }, onImport = { importing = true },
+            vm, workspace.host?.name.orEmpty(), onClose = to::back, onModel = { modelOption = it }, onImport = { importing = true }, onFiles = { browsing = true },
             onStart = {
                 askNotifications()
                 vm.start(language, MAX_CHARS, tooLong)
@@ -147,7 +150,7 @@ internal fun NewThreadScreen(app: YokeApp, inaba: Inaba, workspace: HostWorkspac
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: (String) -> Unit, onImport: () -> Unit, onStart: () -> Unit) {
+private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: (String) -> Unit, onImport: () -> Unit, onFiles: () -> Unit, onStart: () -> Unit) {
     var discarding by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
@@ -204,6 +207,12 @@ private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: 
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
                         DropdownMenu(menu, { menu = false }) {
+                            if (vm.files && project != null) {
+                                Item(stringResource(R.string.files), Icons.Outlined.Folder) {
+                                    menu = false
+                                    onFiles()
+                                }
+                            }
                             Item(stringResource(R.string.import_session_ellipsis), Icons.Outlined.History, enabled = provider?.structured == true && project != null) {
                                 menu = false
                                 onImport()

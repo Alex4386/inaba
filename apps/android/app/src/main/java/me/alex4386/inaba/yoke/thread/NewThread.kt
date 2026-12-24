@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.connectrpc.Code
 import com.connectrpc.ConnectException
 import com.connectrpc.getOrThrow
+import inaba.v1.Files
 import inaba.v1.Host
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -78,6 +79,10 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
         private set
     var worktree by mutableStateOf(false)
         private set
+
+    /** Whether the host shows the project's files: not with the files module off, nor one of before files by project. */
+    var files by mutableStateOf(false)
+        private set
     var branch by mutableStateOf("")
     var base by mutableStateOf("")
     var branches by mutableStateOf<List<String>>(emptyList())
@@ -131,11 +136,13 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
         made = null
         // The last project's repository says nothing about this one's.
         git = null
+        files = false
         base = ""
         branch = ""
         branches = emptyList()
         reading?.cancel()
         reading = viewModelScope.launch {
+            launch { files = runCatching { inaba.files(hostId).listFolder(Files.ListFolderRequest.newBuilder().setProjectId(id).build()).getOrThrow() }.isSuccess }
             git = runCatching { inaba.git(hostId).getStatus(Host.GetGitStatusRequest.newBuilder().setProjectId(id).build()).getOrThrow() }.getOrNull()
             readBranches()
         }

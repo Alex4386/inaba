@@ -3526,6 +3526,131 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/projects/{project_id}/file:
+        get:
+            tags:
+                - FileService
+            description: |-
+                Reads a file in the thread's folder, up to 1 MiB of it. While FilesSettings.outside is on, also
+                 one anywhere the host's user reads; otherwise that is PERMISSION_DENIED.
+            operationId: FileService_ReadFile
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: project_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: query
+                  schema:
+                    type: string
+                - name: path
+                  in: query
+                  description: |-
+                    Relative to the thread's folder. Or, while FilesSettings.outside is on, a full path or ~/
+                     anywhere, read-only.
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ReadFileResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        put:
+            tags:
+                - FileService
+            description: |-
+                Saves a file in the thread's folder, up to 1 MiB. Given the version it was read
+                 at, it refuses with ABORTED when the file changed since, as when the agent edited
+                 it meanwhile, rather than overwrite that.
+            operationId: FileService_WriteFile
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: project_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/WriteFileRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WriteFileResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/projects/{project_id}/files:
+        get:
+            tags:
+                - FileService
+            description: |-
+                Files in the thread's folder whose path matches the query, for pointing the
+                 agent at them with @path. Ignored files are left out in a git repository.
+            operationId: FileService_SearchFiles
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: project_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: query
+                  schema:
+                    type: string
+                - name: query
+                  in: query
+                  description: Letters to find in order in the path, case aside; empty lists files from the top.
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SearchFilesResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/projects/{project_id}/git/branches:
         get:
             tags:
@@ -3877,6 +4002,60 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/projects/{project_id}/grep:
+        get:
+            tags:
+                - FileService
+            description: |-
+                Lines in the thread's folder's files holding the query, grouped by file in path
+                 order. In a git repository ignored files are left out. A bad regex is INVALID_ARGUMENT.
+            operationId: FileService_GrepFiles
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: project_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: query
+                  schema:
+                    type: string
+                - name: query
+                  in: query
+                  schema:
+                    type: string
+                - name: case_sensitive
+                  in: query
+                  schema:
+                    type: boolean
+                - name: whole_word
+                  in: query
+                  schema:
+                    type: boolean
+                - name: regex
+                  in: query
+                  description: The query is a regular expression (extended, as grep -E), not plain text.
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GrepFilesResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/projects/{project_id}/instructions:
         put:
             tags:
@@ -3902,6 +4081,170 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Instructions'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/projects/{project_id}/tree:
+        get:
+            tags:
+                - FileService
+            description: |-
+                Lists one folder of the thread's folder, folders first. Only .git is left out. While
+                 FilesSettings.outside is on, also one anywhere the host's user reads. At most 5000 entries.
+            operationId: FileService_ListFolder
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: project_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: query
+                  schema:
+                    type: string
+                - name: path
+                  in: query
+                  description: |-
+                    Relative to the thread's folder; empty for the folder itself. Or, while FilesSettings.outside
+                     is on, a full path or ~/ anywhere.
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListFolderResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        post:
+            tags:
+                - FileService
+            description: |-
+                Makes an empty file, or a folder, in the thread's folder, with any folders missing
+                 on the way. It never replaces anything: ALREADY_EXISTS when something is there.
+            operationId: FileService_CreateFile
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: project_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateFileRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CreateFileResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        delete:
+            tags:
+                - FileService
+            description: |-
+                Deletes a file, or a folder with everything in it, from the thread's folder, for
+                 good: nothing goes to the trash. A symbolic link is deleted itself, never what it
+                 points at. Never the thread's folder itself, nor anything under .git; a folder holding
+                 a repository, such as a clone, goes with everything else in it.
+            operationId: FileService_DeleteFile
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: project_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: query
+                  schema:
+                    type: string
+                - name: path
+                  in: query
+                  description: Relative to the thread's folder.
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DeleteFileResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        patch:
+            tags:
+                - FileService
+            description: |-
+                Renames or moves a file or a folder to another path in the thread's folder. It never
+                 replaces anything: ALREADY_EXISTS when something is at the new path. A symbolic link
+                 is moved itself. Never the thread's folder itself, nor to or from under .git.
+            operationId: FileService_RenameFile
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: project_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RenameFileRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RenameFileResponse'
                 default:
                     description: Default error response
                     content:
@@ -5290,6 +5633,10 @@ paths:
                      anywhere, read-only.
                   schema:
                     type: string
+                - name: project_id
+                  in: query
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: OK
@@ -5408,6 +5755,10 @@ paths:
                 - name: query
                   in: query
                   description: Letters to find in order in the path, case aside; empty lists files from the top.
+                  schema:
+                    type: string
+                - name: project_id
+                  in: query
                   schema:
                     type: string
             responses:
@@ -5888,6 +6239,10 @@ paths:
                   description: The query is a regular expression (extended, as grep -E), not plain text.
                   schema:
                     type: boolean
+                - name: project_id
+                  in: query
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: OK
@@ -6769,6 +7124,10 @@ paths:
                      is on, a full path or ~/ anywhere.
                   schema:
                     type: string
+                - name: project_id
+                  in: query
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: OK
@@ -6844,6 +7203,10 @@ paths:
                 - name: path
                   in: query
                   description: Relative to the thread's folder.
+                  schema:
+                    type: string
+                - name: project_id
+                  in: query
                   schema:
                     type: string
             responses:
@@ -8270,6 +8633,8 @@ components:
                 folder:
                     type: boolean
                     description: A folder rather than a file.
+                project_id:
+                    type: string
         CreateFileResponse:
             type: object
             properties: {}
@@ -11056,6 +11421,8 @@ components:
                     description: Both relative to the thread's folder; the folder new_path goes in must be there.
                 new_path:
                     type: string
+                project_id:
+                    type: string
         RenameFileResponse:
             type: object
             properties: {}
@@ -12744,6 +13111,8 @@ components:
                 base_version:
                     type: string
                     description: ReadFileResponse.version as read; empty writes regardless.
+                project_id:
+                    type: string
         WriteFileResponse:
             type: object
             properties:
@@ -12830,6 +13199,9 @@ tags:
          folders and files, and saving, making, renaming and deleting them. Paths are relative
          to the thread's folder, and never lead out of it, through .. or a symbolic link; but for
          reading and listing while FilesSettings.outside is on.
+
+         A request naming a project_id instead of a thread_id is for the project's own folder, as a git
+         request is: there "the thread's folder" is the project's.
     - name: GitService
       description: |-
         A git repository: what changed in its working tree, and committing it.

@@ -18,7 +18,7 @@ struct FileSearchResults: View {
     @Environment(Session.self) private var session
     @Environment(FileRecents.self) private var recents: FileRecents?
     let host: Inaba_V1_Host
-    let threadID: String
+    let folder: FolderOf
     let readOnly: Bool
     let search: FileSearch
     @State private var names: [String]?
@@ -85,7 +85,7 @@ struct FileSearchResults: View {
 
     private func link(_ path: String, line: Int?, @ViewBuilder label: () -> some View) -> some View {
         NavigationLink {
-            FileView(host: host, threadID: threadID, path: path, line: line, readOnly: readOnly).environment(recents)
+            FileView(host: host, folder: folder, path: path, line: line, readOnly: readOnly).environment(recents)
         } label: {
             label()
         }
@@ -102,7 +102,8 @@ struct FileSearchResults: View {
             if search.scope != .contents {
                 group.addTask { @MainActor in
                     var req = Inaba_V1_SearchFilesRequest()
-                    (req.threadID, req.query) = (threadID, query)
+                    folder.name(&req)
+                    req.query = query
                     switch await files.searchFiles(request: req).result {
                     case .success(let r): if !Task.isCancelled { names = search.scope == .all ? Array(r.paths.prefix(5)) : r.paths }
                     case .failure(let e): if !Task.isCancelled { error = Problem.describe(e) }
@@ -112,7 +113,8 @@ struct FileSearchResults: View {
             if search.scope != .names {
                 group.addTask { @MainActor in
                     var req = Inaba_V1_GrepFilesRequest()
-                    (req.threadID, req.query) = (threadID, query)
+                    folder.name(&req)
+                    req.query = query
                     (req.caseSensitive, req.wholeWord, req.regex) = (search.caseSensitive, search.wholeWord, search.regex)
                     switch await files.grepFiles(request: req).result {
                     case .success(let r): if !Task.isCancelled { (matches, truncated) = (r.matches, r.truncated) }

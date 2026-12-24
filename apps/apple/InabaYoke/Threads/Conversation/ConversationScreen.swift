@@ -499,8 +499,8 @@ struct ConversationScreen: View {
         case .changes(let from, let to):
             ChangesView(host: host, threadID: conversation.id, from: from, to: to, turns: conversation.log.turnChanges, readOnly: watching, reload: conversation.gitReads)
         case .git: GitView(host: host, threadID: conversation.id, readOnly: watching, reload: conversation.gitReads)
-        case .files: FilesView(host: host, threadID: conversation.id, readOnly: watching)
-        case .file(let link): FilesView(host: host, threadID: conversation.id, readOnly: watching, opening: link)
+        case .files: FilesView(host: host, folder: .thread(conversation.id), readOnly: watching)
+        case .file(let link): FilesView(host: host, folder: .thread(conversation.id), readOnly: watching, opening: link)
         case .info: ThreadInfoView()
         // Until presence says who drives, it watches, as the terminal does.
         case .browser:

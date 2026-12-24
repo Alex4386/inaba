@@ -165,6 +165,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.Problem
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
@@ -213,7 +214,7 @@ private fun hand(context: Context, file: File, mime: String, view: Boolean) {
 
 @Composable
 internal fun FilesScreen(app: YokeApp, vm: Conversation, link: Panel.File? = null, onLinked: () -> Unit = {}, onClose: () -> Unit) {
-    val files = viewModel(key = "files") { ThreadFiles(app.inaba.value!!, vm) }
+    val files = viewModel(key = "files") { ThreadFiles(app.inaba.value!!, vm.hostId, threadId = vm.threadId) }
     // A file an answer links to opens over where the person was.
     LaunchedEffect(link) {
         link?.let {
@@ -221,6 +222,18 @@ internal fun FilesScreen(app: YokeApp, vm: Conversation, link: Panel.File? = nul
             if (it.link.folder) files.openFolder(it.link.path) else files.open(it.link.path, it.link.line.takeIf { n -> n > 0 })
         }
     }
+    // Watching a thread someone else drives: files are read, not changed.
+    FilePages(files, vm.watching, onClose)
+}
+
+/** A project's own folder, from its new thread. */
+@Composable
+internal fun ProjectFilesScreen(inaba: Inaba, hostId: String, projectId: String, onClose: () -> Unit) =
+    FilePages(viewModel(key = "files $projectId") { ThreadFiles(inaba, hostId, projectId = projectId) }, readOnly = false, onClose)
+
+/** The page of the folder gone to, over the ones before it. */
+@Composable
+private fun FilePages(files: ThreadFiles, readOnly: Boolean, onClose: () -> Unit) {
     // Each page keeps its place in its list while another is over it.
     val holder = rememberSaveableStateHolder()
     // The composer under this screen lets go of the keyboard.
@@ -234,8 +247,7 @@ internal fun FilesScreen(app: YokeApp, vm: Conversation, link: Panel.File? = nul
     BackHandler(onBack = back)
     val page = files.stack.last()
     holder.SaveableStateProvider("${files.stack.size} ${page.path}") {
-        // Watching a thread someone else drives: files are read, not changed.
-        if (page.file) FileScreen(files, page, vm.watching, back) else FolderScreen(files, page.path, vm.watching, back)
+        if (page.file) FileScreen(files, page, readOnly, back) else FolderScreen(files, page.path, readOnly, back)
     }
 }
 

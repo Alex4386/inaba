@@ -38,6 +38,9 @@ struct NewThreadView: View {
     @State private var pickingFiles = false
     @State private var importing = false
     @State private var info = false
+    @State private var browsing = false
+    /// The project whose files the host shows: not one with the files module off, nor one of before files by project.
+    @State private var filesOf: String?
     @State private var discarding = false
     @FocusState private var focused: Bool
 
@@ -96,6 +99,14 @@ struct NewThreadView: View {
                 if let project {
                     WhereCard(host: host, cwd: project.cwd, git: git)
                         .presentationDetents([.medium, .large])
+                }
+            }
+            .sheet(isPresented: $browsing) {
+                if let project {
+                    NavigationStack {
+                        FilesView(host: host, folder: .project(project.id))
+                            .toolbar { ToolbarItem(placement: .close) { CloseButton { browsing = false } } }
+                    }
                 }
             }
             .sheet(isPresented: $importing) {
@@ -208,6 +219,9 @@ struct NewThreadView: View {
             .disabled(!canStart)
         }
         ToolbarItemGroup(placement: .secondaryAction) {
+            if let project, filesOf == project.id {
+                Button("Files", systemImage: "folder") { browsing = true }
+            }
             Button("Import a Session…", systemImage: "clock.arrow.circlepath") { importing = true }
                 .disabled(provider?.structured != true || project == nil)
             Button("Info", systemImage: "info.circle") { info = true }
@@ -243,7 +257,9 @@ struct NewThreadView: View {
         (providerID, chosen, worktree, made) = (defaults.provider, defaults.options, defaults.worktree, nil)
         // The last project's repository says nothing about this one's.
         (git, base, branch, branches) = (nil, "", "", [])
+        async let listed = service.files.listFolder(request: .with { $0.projectID = project.id }).result
         git = try? await service.git.getStatus(request: .with { $0.projectID = project.id }).value()
+        if case .success = await listed { filesOf = project.id }
     }
 
     /// Read once a worktree is wanted; the current branch is the base unless another is picked.

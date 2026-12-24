@@ -14,7 +14,7 @@ struct FileView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.codeShown) private var codeShown
     let host: Inaba_V1_Host
-    let threadID: String
+    let folder: FolderOf
     let path: String
     /// A line to show, from a search result.
     var line: Int?
@@ -88,12 +88,12 @@ struct FileView: View {
                 Text(verbatim: saveError ?? "")
             }
             // Once the file is deleted there is nothing left to show here.
-            .deleteConfirmation($deleting, host: host, threadID: threadID) { _, failed in
+            .deleteConfirmation($deleting, host: host, folder: folder) { _, failed in
                 if let failed { problem = failed } else { draft = nil; dismiss() }
             }
             .problemAlert($problem)
             .navigationDestination(item: $linked) { p in
-                FileView(host: host, threadID: threadID, path: p, readOnly: readOnly).environment(recents)
+                FileView(host: host, folder: folder, path: p, readOnly: readOnly).environment(recents)
             }
             .task(id: path) {
                 if file == nil { await load() }
@@ -317,7 +317,8 @@ struct FileView: View {
     private func load() async {
         guard let files = session.inaba?.host(host.id).files else { return }
         var req = Inaba_V1_ReadFileRequest()
-        (req.threadID, req.path) = (threadID, path)
+        folder.name(&req)
+        req.path = path
         switch await files.readFile(request: req).result {
         case .success(let f):
             let mime = f.mimeType
@@ -364,7 +365,7 @@ struct FileView: View {
         guard let inaba = session.inaba else { throw CancellationError() }
         var allowed = CharacterSet.urlQueryAllowed
         allowed.remove(charactersIn: "&+=#?")
-        let req = inaba.host(host.id).request("/v1/threads/\(threadID)/raw?path=\(path.addingPercentEncoding(withAllowedCharacters: allowed) ?? path)")
+        let req = inaba.host(host.id).request("\(folder.address)/raw?path=\(path.addingPercentEncoding(withAllowedCharacters: allowed) ?? path)")
         let url = shareFolder.appending(path: name)
         let (tmp, res) = try await URLSession.shared.download(for: req)
         let status = (res as? HTTPURLResponse)?.statusCode ?? 0
@@ -392,7 +393,8 @@ struct FileView: View {
         saving = true
         defer { saving = false }
         var req = Inaba_V1_WriteFileRequest()
-        (req.threadID, req.path, req.data, req.baseVersion) = (threadID, path, Data(saved.utf8), version)
+        folder.name(&req)
+        (req.path, req.data, req.baseVersion) = (path, Data(saved.utf8), version)
         switch await files.writeFile(request: req).result {
         case .success(let r):
             (version, text) = (r.version, saved)

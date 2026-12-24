@@ -18,13 +18,11 @@ import me.alex4386.inaba.yoke.Problem
 import java.io.File
 
 /**
- * The open thread's folder, browsed: the folders and files gone into, the files opened lately, what is searched for,
+ * The open thread's folder, or a project's own where there is no thread yet, browsed: the folders and files gone into, the files opened lately, what is searched for,
  * and the host's file calls. Kept with the thread's screen, so a rotation and closing the panel lose none of it. Inaba
  * Yoke's FilesView.swift (its navigation stack, FileRecents) and FileSearch.swift's FileSearch.
  */
-class ThreadFiles(private val inaba: Inaba, conversation: Conversation) : ViewModel() {
-    private val hostId = conversation.hostId
-    private val threadId = conversation.threadId
+class ThreadFiles(private val inaba: Inaba, private val hostId: String, private val threadId: String = "", private val projectId: String = "") : ViewModel() {
     private val client get() = inaba.files(hostId)
 
     /** A folder or a file on screen, by its path from the thread's folder; a file may open at a line a search found. */
@@ -125,41 +123,41 @@ class ThreadFiles(private val inaba: Inaba, conversation: Conversation) : ViewMo
     }
 
     suspend fun list(path: String) {
-        folders[path] = client.listFolder(Files.ListFolderRequest.newBuilder().setThreadId(threadId).setPath(path).build()).getOrThrow().entriesList
+        folders[path] = client.listFolder(Files.ListFolderRequest.newBuilder().setThreadId(threadId).setProjectId(projectId).setPath(path).build()).getOrThrow().entriesList
     }
 
     suspend fun read(path: String): Files.ReadFileResponse =
-        client.readFile(Files.ReadFileRequest.newBuilder().setThreadId(threadId).setPath(path).build()).getOrThrow().also {
+        client.readFile(Files.ReadFileRequest.newBuilder().setThreadId(threadId).setProjectId(projectId).setPath(path).build()).getOrThrow().also {
             // The recents are the thread's folder's, as the host says a file is in it.
             if (!it.outside) recents = FileText.opened(recents, path)
         }
 
     /** Saves the text over the version it was read at, and answers with the version it now is; refused (ABORTED) when the file changed meanwhile. */
     suspend fun write(path: String, text: String, baseVersion: String): String =
-        client.writeFile(Files.WriteFileRequest.newBuilder().setThreadId(threadId).setPath(path).setData(ByteString.copyFromUtf8(text)).setBaseVersion(baseVersion).build()).getOrThrow().version
+        client.writeFile(Files.WriteFileRequest.newBuilder().setThreadId(threadId).setProjectId(projectId).setPath(path).setData(ByteString.copyFromUtf8(text)).setBaseVersion(baseVersion).build()).getOrThrow().version
 
     suspend fun create(path: String, folder: Boolean) {
-        client.createFile(Files.CreateFileRequest.newBuilder().setThreadId(threadId).setPath(path).setFolder(folder).build()).getOrThrow()
+        client.createFile(Files.CreateFileRequest.newBuilder().setThreadId(threadId).setProjectId(projectId).setPath(path).setFolder(folder).build()).getOrThrow()
     }
 
     /** Renames a file or folder, never over another. */
     suspend fun rename(path: String, newPath: String) {
-        client.renameFile(Files.RenameFileRequest.newBuilder().setThreadId(threadId).setPath(path).setNewPath(newPath).build()).getOrThrow()
+        client.renameFile(Files.RenameFileRequest.newBuilder().setThreadId(threadId).setProjectId(projectId).setPath(path).setNewPath(newPath).build()).getOrThrow()
         recents = FileText.forgotten(recents, path)
     }
 
     suspend fun delete(path: String) {
-        client.deleteFile(Files.DeleteFileRequest.newBuilder().setThreadId(threadId).setPath(path).build()).getOrThrow()
+        client.deleteFile(Files.DeleteFileRequest.newBuilder().setThreadId(threadId).setProjectId(projectId).setPath(path).build()).getOrThrow()
         recents = FileText.forgotten(recents, path)
     }
 
     private suspend fun names(query: String): List<String> =
-        client.searchFiles(Files.SearchFilesRequest.newBuilder().setThreadId(threadId).setQuery(query).build()).getOrThrow().pathsList
+        client.searchFiles(Files.SearchFilesRequest.newBuilder().setThreadId(threadId).setProjectId(projectId).setQuery(query).build()).getOrThrow().pathsList
 
     private suspend fun grep(query: String): Files.GrepFilesResponse = client.grepFiles(
-        Files.GrepFilesRequest.newBuilder().setThreadId(threadId).setQuery(query).setCaseSensitive(caseSensitive).setWholeWord(wholeWord).setRegex(regex).build(),
+        Files.GrepFilesRequest.newBuilder().setThreadId(threadId).setProjectId(projectId).setQuery(query).setCaseSensitive(caseSensitive).setWholeWord(wholeWord).setRegex(regex).build(),
     ).getOrThrow()
 
     /** The whole file, however large, written to a file here. */
-    suspend fun download(path: String, to: File) = inaba.download(hostId, threadId, path, to)
+    suspend fun download(path: String, to: File) = inaba.download(hostId, if (threadId.isEmpty()) "projects/$projectId" else "threads/$threadId", path, to)
 }

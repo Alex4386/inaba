@@ -128,8 +128,8 @@ class Inaba(
      * of it where ReadFile stops at 1 MiB. The host's own words when it refuses. Cancelled, it stops between two
      * buffers and leaves no half of a file behind.
      */
-    suspend fun download(hostId: String, threadId: String, path: String, to: File) = withContext(Dispatchers.IO) {
-        val url = "${direct() ?: server}/v1/hosts/$hostId/threads/$threadId/raw".toHttpUrl().newBuilder().addQueryParameter("path", path).build()
+    suspend fun download(hostId: String, folder: String, path: String, to: File) = withContext(Dispatchers.IO) {
+        val url = "${direct() ?: server}/v1/hosts/$hostId/$folder/raw".toHttpUrl().newBuilder().addQueryParameter("path", path).build()
         http.newCall(Request.Builder().url(url).build()).execute().use { r ->
             check(r.isSuccessful) { r.body.string().trim().ifEmpty { "HTTP ${r.code}" } }
             to.parentFile?.mkdirs()

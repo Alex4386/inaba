@@ -242,7 +242,8 @@ func (s *service) FindFileLinks(ctx context.Context, req *inabav1.FindFileLinksR
 	if total > maxLinkedMarkdown {
 		return res, nil
 	}
-	root, err := s.folder(req.ThreadId)
+	ref := &inabav1.ReadFileRequest{ThreadId: req.ThreadId}
+	root, err := s.folder(ref)
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +270,7 @@ func (s *service) FindFileLinks(ctx context.Context, req *inabav1.FindFileLinksR
 				if len(named) >= maxLinkedPaths {
 					continue
 				}
-				n = s.lookup(req.ThreadId, root, realRoot, c.path)
+				n = s.lookup(ref, root, realRoot, c.path)
 				named[c.path] = n
 			}
 			if n == nil || c.start < done {
@@ -326,13 +327,13 @@ func linkWords(words string, code bool) string {
 
 // lookup is what path names, relative to the thread's folder or in full outside it, or nil when it names
 // nothing that may be opened: a folder is opened only in the thread's folder, and never the folder itself.
-func (s *service) lookup(threadID, root, realRoot, path string) *inabav1.FindFileLinksResponse_Link {
+func (s *service) lookup(ref folderRef, root, realRoot, path string) *inabav1.FindFileLinksResponse_Link {
 	// While outside is off, a full path not in the folder is never looked at: it may be on another machine, as
 	// /net/x/a.go, which looking at reaches.
 	if filepath.IsAbs(path) && !s.outside.Load() && !local(root, path) && !local(realRoot, path) {
 		return nil
 	}
-	real, outside, err := s.readable(threadID, path)
+	real, outside, err := s.readable(ref, path)
 	if err != nil || outside && !s.outside.Load() {
 		return nil
 	}
