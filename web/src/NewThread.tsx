@@ -218,6 +218,7 @@ export function NewThreadView({
         <Button
           size="icon-sm"
           variant={info ? "secondary" : "ghost"}
+          data-where-toggle
           aria-pressed={info}
           aria-label={t("thread.info")}
           title={t("thread.info")}
@@ -238,6 +239,7 @@ export function NewThreadView({
       )}
       {info && (
         <WhereCard
+          onClose={() => setInfo(false)}
           host={host}
           cwd={project.cwd}
           git={git}

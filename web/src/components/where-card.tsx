@@ -1,5 +1,5 @@
 import { BotIcon, CheckIcon, ChevronsUpDownIcon, CopyIcon, FolderIcon, GitBranchIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { LineCounts } from "@/components/changes-panel";
 import { HostAvatar } from "@/components/host-icon";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -21,6 +21,7 @@ export function WhereCard({
   branches,
   children,
   className,
+  onClose,
 }: {
   host?: Host;
   cwd: string;
@@ -36,10 +37,26 @@ export function WhereCard({
   /** More about the thread, under the rest. */
   children?: ReactNode;
   className?: string;
+  /** Pressed anywhere outside it, but its toggle (data-where-toggle), which closes it itself. */
+  onClose: () => void;
 }) {
   const { t } = useI18n();
+  const close = useRef(onClose);
+  close.current = onClose;
+  // Set as React passes the press through the card, its menus and dialogs too, which are drawn elsewhere in the page.
+  const inside = useRef(false);
+  useEffect(() => {
+    // From the window down, so nothing that stops the press hides it; settled once React has had its turn.
+    const pressed = (e: PointerEvent) => {
+      if ((e.target as Element).closest("[data-where-toggle]")) return;
+      inside.current = false;
+      setTimeout(() => inside.current || close.current());
+    };
+    window.addEventListener("pointerdown", pressed, true);
+    return () => window.removeEventListener("pointerdown", pressed, true);
+  }, []);
   return (
-    <aside className={cn("bg-card w-72 divide-y rounded-xl border text-sm shadow-xs", className)}>
+    <aside onPointerDownCapture={() => (inside.current = true)} className={cn("bg-card w-72 divide-y rounded-xl border text-sm shadow-xs", className)}>
       <div className="grid gap-0.5 p-1.5">
         {host && (
           <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5">

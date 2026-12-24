@@ -798,12 +798,13 @@ function ThreadPanes({ link, host, threadId, onEnded, open, modules, takesSeats 
         {/* Watching rather than driving: said across the top, above the tabs, with the way in when there is one. */}
         {front && panes.strip && seat && !driving && createPortal(<WatchingBanner driver={driver} other={other} onTake={mayTake ? () => askToTake(driver ?? "") : undefined} />, panes.strip)}
         <TabActions>
-          <Button size="icon-sm" variant={info ? "secondary" : "ghost"} aria-pressed={info} aria-label={t("thread.info")} title={t("thread.info")} onClick={() => setInfo((v) => !v)}>
+          <Button data-where-toggle size="icon-sm" variant={info ? "secondary" : "ghost"} aria-pressed={info} aria-label={t("thread.info")} title={t("thread.info")} onClick={() => setInfo((v) => !v)}>
             <InfoIcon />
           </Button>
         </TabActions>
         {info && (
           <WhereCard
+            onClose={() => setInfo(false)}
             host={host}
             cwd={thread.cwd}
             git={git}
