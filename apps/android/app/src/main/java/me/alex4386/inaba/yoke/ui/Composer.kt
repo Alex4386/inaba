@@ -344,12 +344,15 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
         val metered by remember(vm) { derivedStateOf { vm.thread?.takeIf { it.hasUsage() }?.usage?.let { it.size > 0 || it.fullest != null } == true } }
         if (offered != null || options || metered || length > WARN_CHARS) {
             Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // → only where there is a key to press; without a keyboard, what the send button does with it.
-                Text(
-                    if (offered == null) "" else stringResource(if (keys) R.string.fill_in_hint else R.string.press_send_hint),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                // Puts the suggestion in the box to edit, where Send sends it as it is. → does too, said where there is one.
+                Box(Modifier.weight(1f)) {
+                    offered?.firstOrNull()?.let { first ->
+                        FilledTonalButton(onClick = {
+                            vm.draft = first
+                            focus.requestFocus()
+                        }) { Text(stringResource(if (keys) R.string.fill_in_hint else R.string.fill_in), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                }
                 if (options) OptionsButton(vm, steady)
                 if (metered) UsageMeter(vm)
                 if (length > WARN_CHARS) {

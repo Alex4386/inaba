@@ -602,7 +602,7 @@
     <string name="all_options">All Options…</string>
     <string name="suggested_next">Suggested next</string>
     <string name="fill_in_hint">→ to fill in</string>
-    <string name="press_send_hint">Press Send to send the suggestion</string>
+    <string name="fill_in">Fill in</string>
     <string name="move_up">Move Up</string>
     <string name="move_down">Move Down</string>
     <string name="queued_actions">Queued message actions</string>

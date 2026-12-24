@@ -45,12 +45,16 @@ struct Composer: View {
         // No glass container around them: it laid them out again on every event of a running turn,
         // and taps on the model menu were lost to it.
         HStack(spacing: 10) {
-            // → only where there is a key to press; without a keyboard, what the send button does with it.
-            if let offered, conversation.text.isEmpty {
-                Group {
-                    if Self.hasKeyboard { Text("→ to fill in") } else { Text("Press Send to send the suggestion") }
+            // Puts the suggestion in the box to edit, where Send sends it as it is. → does too, said where there is one.
+            if let first = offered?.first, conversation.text.isEmpty {
+                Button {
+                    conversation.text = first
+                    focused = true
+                } label: {
+                    (Self.hasKeyboard ? Text("→ to fill in") : Text("Fill In")).font(.caption).lineLimit(1)
                 }
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
+                .glassButton()
+                .buttonBorderShape(.capsule)
             }
             Spacer(minLength: 0)
             // The steady thread, not the thread: what the composer reads is drawn again at each event of a running

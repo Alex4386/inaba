@@ -215,6 +215,34 @@
         }
       }
     },
+    "Fill In": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入力"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "채우기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填入"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填入"
+          }
+        }
+      }
+    },
     "Lock Version": {
       "localizations": {
         "ja": {
@@ -14187,34 +14215,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路徑"
-          }
-        }
-      }
-    },
-    "Press Send to send the suggestion": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "送信ボタンで候補を送信"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "전송 버튼을 눌러 채운 내용으로 보내기"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按发送按钮发送建议内容"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按傳送按鈕傳送建議內容"
           }
         }
       }

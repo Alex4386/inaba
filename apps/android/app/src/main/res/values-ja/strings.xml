@@ -587,7 +587,7 @@
     <string name="all_options">すべてのオプション…</string>
     <string name="suggested_next">次の提案</string>
     <string name="fill_in_hint">→で入力</string>
-    <string name="press_send_hint">送信ボタンで候補を送信</string>
+    <string name="fill_in">入力</string>
     <string name="move_up">上へ移動</string>
     <string name="move_down">下へ移動</string>
     <string name="queued_actions">キューのメッセージの操作</string>
