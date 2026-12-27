@@ -19,7 +19,7 @@ export interface AnswerLinks {
   picture?: (path: string) => string;
   /** The address this browser opens a file of the host at, or undefined for one it cannot have. */
   file?: (path: string) => string | undefined;
-  /** Opens an address in the thread's browser on the host; left out where the person may not, or it has none. */
+  /** Opens a web address in the thread's browser on the host; left out where the person may not, or it has none. */
   onHost?: (url: string) => void;
   /** An answer with the files of the host it names linked, as the host finds them; left out without the files module. */
   findLinks?: (markdown: string, signal: AbortSignal) => Promise<FindFileLinksResponse_Text>;
@@ -36,76 +36,67 @@ const FOUND = /^inaba-file:(\d+)$/;
 
 const isWeb = (href: string) => /^https?:\/\//i.test(href);
 
-/** A link: in a thread, one the person opens here or in the thread's browser on the host, asked where both can. */
+/** In a thread, file links open in Files and web links can open in either browser. */
 function Anchor({ node: _node, href = "", children, ...props }: ComponentProps<"a"> & { node?: unknown }) {
   const { t } = useI18n();
   const links = useContext(AnswerLinksContext);
   const foundLinks = useContext(FoundContext);
   // Web links leave the app for a new tab, without handing it this window.
   const tab = { target: "_blank", rel: "noopener noreferrer" };
+  const web = isWeb(href);
   const plain = (
-    <a href={href} {...props} {...(isWeb(href) && tab)}>
+    <a href={href} {...props} {...(web && tab)}>
       {children}
     </a>
   );
-  const found = foundLinks[Number(FOUND.exec(href)?.[1])];
   if (!links) return plain;
-  const path = found?.path ?? (isWeb(href) ? undefined : hostPath(href));
-  if (!isWeb(href) && path === undefined) return plain;
-  const there = links.onHost && (() => links.onHost?.(path === undefined ? href : fileUrl(path, links.cwd)));
-  // A file the host found opens in the Files tab, at its line.
-  if (found && links.openFile) {
-    const inFiles = () => links.openFile?.(found);
-    const address = fileUrl(path ?? href, links.cwd);
-    if (there)
-      return (
-        <DropdownMenu>
-          <DropdownMenuTrigger nativeButton={false} render={<a href={address} {...props} onClick={(e) => e.preventDefault()} />}>
-            {children}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-auto whitespace-nowrap">
-            <DropdownMenuItem onClick={inFiles}>{t("chat.openInFiles")}</DropdownMenuItem>
-            <DropdownMenuItem onClick={there}>{t("chat.openOnHost")}</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      );
-    return (
-      <a href={address} {...props} onClick={(e) => (e.preventDefault(), inFiles())}>
-        {children}
-      </a>
-    );
-  }
-  const here = path === undefined ? href : links.file?.(path);
-  if (here && there)
+  const onHost = links.onHost;
+  if (web && onHost)
     return (
       <DropdownMenu>
         {/* A link still, to the keyboard and to a pointer over it; its address is where it opens here. */}
-        <DropdownMenuTrigger nativeButton={false} render={<a href={here} {...props} onClick={(e) => e.preventDefault()} />}>
+        <DropdownMenuTrigger nativeButton={false} render={<a href={href} {...props} onClick={(e) => e.preventDefault()} />}>
           {children}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-auto whitespace-nowrap">
-          <DropdownMenuItem onClick={() => window.open(here, "_blank", "noopener,noreferrer")}>{t("chat.openHere")}</DropdownMenuItem>
-          <DropdownMenuItem onClick={there}>{t("chat.openOnHost")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => window.open(href, "_blank", "noopener,noreferrer")}>{t("chat.openHere")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onHost(href)}>{t("chat.openOnHost")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     );
+  const found = foundLinks[Number(FOUND.exec(href)?.[1])];
+  const path = found?.path ?? hostPath(href);
+  if (path === undefined) return plain;
+  const address = fileUrl(path, links.cwd);
+  const openFile = links.openFile;
+  if (found && openFile)
+    return (
+      <a
+        href={address}
+        {...props}
+        title={props.title ?? t("chat.openInFiles")}
+        onClick={(e) => {
+          e.preventDefault();
+          openFile(found);
+        }}
+      >
+        {children}
+      </a>
+    );
+  const here = links.file?.(path);
   if (here)
     return (
       <a href={here} {...props} {...tab}>
         {children}
       </a>
     );
-  // A file of the host this browser cannot have: in the host's browser, or nowhere, rather than as a page of the app.
-  // Its address is the file's own, which a browser does not open from a page: copied, it says where the file is.
+  // Keep the address copyable if the file is unavailable in Files or as a download.
   return (
     <a
-      href={fileUrl(path ?? href, links.cwd)}
+      href={address}
       {...props}
-      title={there ? t("chat.openOnHost") : t("chat.hostFile")}
-      onClick={(e) => {
-        e.preventDefault();
-        there?.();
-      }}
+      title={t("chat.hostFile")}
+      onClick={(e) => e.preventDefault()}
     >
       {children}
     </a>
