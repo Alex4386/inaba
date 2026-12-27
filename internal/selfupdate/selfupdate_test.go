@@ -138,6 +138,11 @@ func TestInstall(t *testing.T) {
 	if got, _ := os.ReadFile(exe); string(got) != "#!/bin/sh\necho inaba version v9.9.9\n" {
 		t.Errorf("%s is now %q", exe, got)
 	}
+	// The server's own update takes the server out of the same archive.
+	server := filepath.Join(dir, "inaba-server")
+	if said, err := Put(context.Background(), b, Target{Kind: KindBinary, Path: server, Program: "inaba-server"}); err != nil || said != "wrong one" {
+		t.Errorf("the server's update said %q (%v)", said, err)
+	}
 	if left, _ := filepath.Glob(filepath.Join(dir, ".inaba.new-*")); len(left) > 0 {
 		t.Errorf("left behind: %v", left)
 	}
@@ -177,13 +182,13 @@ func TestDetect(t *testing.T) {
 	was := inContainer
 	t.Cleanup(func() { inContainer = was })
 	inContainer = func() bool { return false }
-	if got := Detect("/usr/local/bin/inaba"); got != (Target{KindBinary, "/usr/local/bin/inaba"}) {
+	if got := Detect("/usr/local/bin/inaba"); got != (Target{Kind: KindBinary, Path: "/usr/local/bin/inaba"}) {
 		t.Errorf("a binary: %+v", got)
 	}
 	app := Detect("/Applications/Inaba.app/Contents/Helpers/inaba")
 	main := Detect("/Applications/Inaba.app/Contents/MacOS/Inaba")
 	if runtime.GOOS == "darwin" {
-		if app != (Target{KindApp, "/Applications/Inaba.app"}) || main != app {
+		if app != (Target{Kind: KindApp, Path: "/Applications/Inaba.app"}) || main != app {
 			t.Errorf("in the app: %+v %+v", app, main)
 		}
 	} else if app.Kind != KindBinary {

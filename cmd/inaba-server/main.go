@@ -47,7 +47,7 @@ func main() {
 	f.StringVar(&configFlag, "config", "", "JSON or YAML settings file read last, over the others found (default: $INABA_CONFIG; see the README)")
 	f.String("data", "", "SQLite file that stores users, hosts and tokens (default: see the README)")
 	f.String("socket", "", "control socket the server listens on and the other commands talk to (default: see the README)")
-	root.AddCommand(serveCommand(), userCommand(), hostCommand(), tokenCommand(), housekeepingCommand(), ezmodeCommand())
+	root.AddCommand(serveCommand(), userCommand(), hostCommand(), tokenCommand(), housekeepingCommand(), updateCommand(), ezmodeCommand())
 	if err := root.Execute(); err != nil {
 		slog.Error(err.Error())
 		os.Exit(1)
@@ -311,22 +311,22 @@ func iceURLs(configured []string, publicURL, stunListen string) []string {
 }
 
 // ezmodeCommand runs the server in the background; see internal/ezmode.
-func ezmodeCommand() *cobra.Command {
-	return ezmode.Command(func() ezmode.Spec {
-		user, _ := config.Server.UserFile()
-		return ezmode.Spec{
-			Name: "inaba-server", Noun: "the server", Sub: "serve",
-			Socket: socketPath(), Dir: filepath.Dir(dataPath),
-			SettingsFile: user, EnvFile: filepath.Join(filepath.Dir(user), "server.env"),
-			Notes: func(args []string) []string {
-				notes := []string{"The first time it starts, its log has a one-time link for making the first admin."}
-				if cfg.PublicURL == "" && !slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--public-url") }) {
-					notes = append(notes, "public_url is not set, so passkeys and sign-in links will be sad: set it in "+user+", or pass -- --public-url https://… and run this again.")
-				}
-				return notes
-			},
-		}
-	})
+func ezmodeCommand() *cobra.Command { return ezmode.Command(ezmodeSpec) }
+
+func ezmodeSpec() ezmode.Spec {
+	user, _ := config.Server.UserFile()
+	return ezmode.Spec{
+		Name: "inaba-server", Noun: "the server", Sub: "serve",
+		Socket: socketPath(), Dir: filepath.Dir(dataPath),
+		SettingsFile: user, EnvFile: filepath.Join(filepath.Dir(user), "server.env"),
+		Notes: func(args []string) []string {
+			notes := []string{"The first time it starts, its log has a one-time link for making the first admin."}
+			if cfg.PublicURL == "" && !slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--public-url") }) {
+				notes = append(notes, "public_url is not set, so passkeys and sign-in links will be sad: set it in "+user+", or pass -- --public-url https://… and run this again.")
+			}
+			return notes
+		},
+	}
 }
 
 func serveCommand() *cobra.Command {

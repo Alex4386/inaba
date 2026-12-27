@@ -128,6 +128,7 @@ func ezmodeCommand() *cobra.Command {
 			Socket: socketPath(), Dir: filepath.Dir(dataPath),
 			SettingsFile: userFile, EnvFile: filepath.Join(filepath.Dir(userFile), "host.env"),
 			DesktopHelper: true,
+			Restart:       restartHost,
 			Ready: func() error {
 				if cfg.Token != "" || cfg.Listen != "" {
 					return nil

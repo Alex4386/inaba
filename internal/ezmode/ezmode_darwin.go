@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,6 +42,19 @@ func installed(s Spec) bool {
 		}
 	}
 	return false
+}
+
+func runs(s Spec, exe string) bool {
+	text, _ := os.ReadFile(agentPath(setUp(s)))
+	return strings.Contains(html.UnescapeString(string(text)), "<string>"+exe+"</string>")
+}
+
+// setUp is the label the agent is set up by: its own, or the old one when that is all there is.
+func setUp(s Spec) string {
+	if _, err := os.Stat(plistPath(s)); err != nil {
+		return s.oldLabel()
+	}
+	return s.label()
 }
 
 func what(s Spec) string { return "the launchd agent " + plistPath(s) }
@@ -119,20 +133,27 @@ func start(s Spec, exe string, args []string) ([]string, error) {
 	if err := os.Remove(agentPath(s.oldLabel())); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
+	if err := load(s.label()); err != nil {
+		return nil, err
+	}
+	return []string{"It starts whenever you log in to this Mac, and runs while you are logged in."}, nil
+}
+
+func again(s Spec) error { return load(setUp(s)) }
+
+// load has launchd run the agent by that label.
+func load(label string) error {
 	// An agent turned off by launchctl disable stays off through a bootstrap.
-	_ = run("launchctl", "enable", domain()+"/"+s.label())
+	_ = run("launchctl", "enable", domain()+"/"+label)
 	// launchd may still be letting go of the one just booted out.
 	var err error
 	for range 10 {
-		if err = run("launchctl", "bootstrap", domain(), p); err == nil {
-			break
+		if err = run("launchctl", "bootstrap", domain(), agentPath(label)); err == nil {
+			return nil
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	if err != nil {
-		return nil, fmt.Errorf("%w (launchd agents need you logged in to this Mac; over SSH alone there is no session to run in)", err)
-	}
-	return []string{"It starts whenever you log in to this Mac, and runs while you are logged in."}, nil
+	return fmt.Errorf("%w (launchd agents need you logged in to this Mac; over SSH alone there is no session to run in)", err)
 }
 
 func remove(s Spec) error {

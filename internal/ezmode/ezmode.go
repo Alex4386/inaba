@@ -7,6 +7,8 @@
 //	installed  whether ezmode has set it up here
 //	stop       stop what it runs, leaving it set up
 //	start      write the setup for exe with args, and start it; notes for the person
+//	runs       whether the setup runs the program at exe
+//	again      start what is set up, as it is, the program already stopped
 //	remove     undo start, the program already stopped
 //	what       what the setup is, for messages
 //	logOf      where the program's log is
@@ -14,6 +16,7 @@ package ezmode
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -28,6 +31,7 @@ import (
 
 	"github.com/Alex4386/inaba/internal/control"
 	"github.com/Alex4386/inaba/internal/prompt"
+	"github.com/Alex4386/inaba/internal/selfupdate"
 )
 
 // Spec is one program to run in the background, read once its settings are loaded.
@@ -48,6 +52,9 @@ type Spec struct {
 	Ready func() error
 	// Notes are said after it starts with args, such as where to look next.
 	Notes func(args []string) []string
+	// Restart has it restart itself while it runs, for one whose own terminals may be where ezmode was run: stopping
+	// it would end ezmode too, before it is started again. Without it, it is stopped and started.
+	Restart func(ctx context.Context) error
 	// DesktopHelper is whether Windows' desktop helper is this program's, for uninstall --full to remove.
 	DesktopHelper bool
 }
@@ -76,7 +83,7 @@ It runs this binary, as you, with the settings it would use in a terminal.
 See docs/EZMODE.md.`,
 		Args: cobra.NoArgs,
 	}
-	cmd.AddCommand(installCommand(spec), uninstallCommand(spec))
+	cmd.AddCommand(installCommand(spec), updateCommand(spec), uninstallCommand(spec))
 	return cmd
 }
 
@@ -121,14 +128,8 @@ in the settings file.`,
 			if cmd.ArgsLenAtDash() != 0 && len(extra) > 0 {
 				return fmt.Errorf("flags for %[1]s go after --, such as %[1]s ezmode install -- --flag value", s.Name)
 			}
-			if os.Getenv("SUDO_USER") != "" {
-				return errors.New("this runs through sudo, but ezmode sets it up for the user running it: run it as yourself, without sudo")
-			}
-			exe, err := os.Executable()
+			exe, err := program()
 			if err != nil {
-				return err
-			}
-			if exe, err = filepath.EvalSymlinks(exe); err != nil {
 				return err
 			}
 			if strings.Contains(exe, "go-build") {
@@ -189,6 +190,86 @@ in the settings file.`,
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask before restarting what is already set up")
 	return cmd
+}
+
+// program is the binary ezmode was run from, which is the one it sets up.
+func program() (string, error) {
+	if os.Getenv("SUDO_USER") != "" {
+		return "", errors.New("this runs through sudo, but ezmode sets it up for the user running it: run it as yourself, without sudo")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(exe)
+}
+
+func updateCommand(spec func() Spec) *cobra.Command {
+	var update selfupdate.Command
+	cmd := &cobra.Command{
+		Use:   "update",
+		Short: "Update it to the newest build, and restart it",
+		Long: `Replaces the program ezmode install set up with the newest build of a channel from
+GitHub, and restarts it, with the flags it was set up with:
+
+  release      the newest release
+  pre-release  the newest release or prerelease
+  nightly      the newest build of main, which needs the gh CLI signed in
+
+Without --channel, it follows the channel this build came from. It asks first; -y
+says yes to all of it, for scripts and timers.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			s := spec()
+			if err := check(); err != nil {
+				return err
+			}
+			exe, err := program()
+			if err != nil {
+				return err
+			}
+			if !installed(s) {
+				return fmt.Errorf("ezmode has not set %s up here: run %s ezmode install first", s.Noun, s.Name)
+			}
+			if !runs(s, exe) {
+				return fmt.Errorf("%s runs another %s than this one (%s): run ezmode update with that one, or ezmode install to have it run this one", what(s), s.Name, exe)
+			}
+			update.Restarts = upper(s.Noun)
+			if updated, err := update.Run(cmd.Context(), s.Name); err != nil || !updated {
+				return err
+			}
+			return Restart(cmd.Context(), s)
+		},
+	}
+	update.Flags(cmd.Flags())
+	return cmd
+}
+
+// RunsThis says whether ezmode has set the program up here, and to run the binary this is.
+func RunsThis(s Spec) bool {
+	exe, err := program()
+	return err == nil && check() == nil && installed(s) && runs(s, exe)
+}
+
+// Restart has what is set up run its program afresh.
+func Restart(ctx context.Context, s Spec) error {
+	if s.Restart != nil && control.Dial(s.Socket) != nil {
+		return s.Restart(ctx)
+	}
+	if err := stop(s); err != nil {
+		return err
+	}
+	if !wait(s, false, 15*time.Second) {
+		return fmt.Errorf("%s did not stop within 15 seconds, so it still runs the old one", s.Noun)
+	}
+	if err := again(s); err != nil {
+		return err
+	}
+	if !wait(s, true, 20*time.Second) {
+		return fmt.Errorf("%s was updated but has not started within 20 seconds; see %s", s.Noun, logOf(s))
+	}
+	fmt.Printf("%s runs the new one now.\n", upper(s.Noun))
+	return nil
 }
 
 func uninstallCommand(spec func() Spec) *cobra.Command {

@@ -39,6 +39,13 @@ func installed(s Spec) bool {
 	return err == nil
 }
 
+func runs(s Spec, exe string) bool {
+	text, _ := os.ReadFile(unitPath(s))
+	return strings.Contains(string(text), `ExecStart="`+cmdline.Replace(exe)+`"`)
+}
+
+func again(s Spec) error { return run("systemctl", "--user", "start", unit(s)) }
+
 func what(s Spec) string { return "the systemd user service " + unitPath(s) }
 
 func logOf(s Spec) string { return "journalctl --user -u " + s.Name }
@@ -52,10 +59,11 @@ func stop(s Spec) error {
 	return err
 }
 
+// cmdline escapes a word of ExecStart, which expands $ and %; Environment expands only %.
+var cmdline = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "%", "%%", "$", "$$")
+
 // unitText is the unit running exe with args, with this PATH, reading env for INABA_ settings.
 func unitText(s Spec, exe string, args []string, path, env string) string {
-	// ExecStart expands $ and %, Environment only %.
-	cmdline := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "%", "%%", "$", "$$")
 	plain := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "%", "%%")
 	line := []string{`"` + cmdline.Replace(exe) + `"`}
 	for _, a := range args {

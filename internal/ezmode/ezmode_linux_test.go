@@ -33,3 +33,21 @@ func TestEzUnit(t *testing.T) {
 		t.Errorf("systemd-analyze: %v\n%s", err, out)
 	}
 }
+
+// An update goes on only for the program the unit runs.
+func TestRunsThisProgram(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	s, exe := Spec{Name: "inaba"}, "/home/a b/100%/$x/inaba"
+	if runs(s, exe) {
+		t.Fatal("runs with no unit")
+	}
+	if err := os.MkdirAll(filepath.Dir(unitPath(s)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(unitPath(s), []byte(unitText(s, exe, []string{"connect"}, "/bin", "/e")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !runs(s, exe) || runs(s, "/usr/bin/inaba") {
+		t.Errorf("runs it %v, another %v", runs(s, exe), runs(s, "/usr/bin/inaba"))
+	}
+}

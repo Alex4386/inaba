@@ -26,3 +26,12 @@ func TestEzTask(t *testing.T) {
 		t.Errorf("arguments %s, want %s", task.Args, want)
 	}
 }
+
+// An update goes on only for the program the task runs.
+func TestTaskRuns(t *testing.T) {
+	exe := `C:\Program Files\a&b\inaba.exe`
+	text := []byte(taskText(Spec{Name: "inaba"}, exe, []string{"connect"}, `PC\a`, `C:\d`, `C:\d\inaba.log`))
+	if !taskRuns(text, strings.ToLower(exe)) || taskRuns(text, `C:\other\inaba.exe`) {
+		t.Errorf("runs it %v, another %v", taskRuns(text, exe), taskRuns(text, `C:\other\inaba.exe`))
+	}
+}

@@ -33,6 +33,26 @@ func TestEzPlist(t *testing.T) {
 	}
 }
 
+// An update goes on only for the program the agent runs, by its old name too.
+func TestRunsThisProgram(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	s, exe := Spec{Name: "inaba"}, "/Users/a & b/bin/inaba"
+	if runs(s, exe) {
+		t.Fatal("runs with no agent")
+	}
+	for _, label := range []string{s.oldLabel(), s.label()} {
+		if err := os.MkdirAll(filepath.Dir(agentPath(label)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(agentPath(label), []byte(plistText(s, exe, []string{"connect"}, "/bin", "/", "/l")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if setUp(s) != label || !runs(s, exe) || runs(s, "/Users/a & b/bin/inab") {
+			t.Errorf("%s: set up as %s, runs it %v", label, setUp(s), runs(s, exe))
+		}
+	}
+}
+
 // An agent installed by its old name counts as installed, and goes with the new one.
 func TestTheOldAgentIsFoundAndRemoved(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())

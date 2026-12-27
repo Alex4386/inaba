@@ -76,6 +76,8 @@ const AppID = "me.alex4386.inaba.client"
 type Target struct {
 	Kind string
 	Path string
+	// Program is the binary's name in the archives; empty is inaba.
+	Program string
 }
 
 // inContainer reports whether this process runs in a container; a seam for tests.
@@ -113,7 +115,8 @@ func Here() (Target, error) {
 // Refusal is why the target is not updated in place, or "" when it is.
 func (t Target) Refusal() string {
 	if t.Kind == KindContainer {
-		return "this inaba runs in a container: pull its newer image (ghcr.io/alex4386/inaba) and start the container again instead"
+		name := cmp.Or(t.Program, "inaba")
+		return "this " + name + " runs in a container: pull its newer image (ghcr.io/alex4386/" + name + ") and start the container again instead"
 	}
 	return ""
 }
@@ -195,8 +198,9 @@ func Put(ctx context.Context, b *Build, t Target) (said string, err error) {
 	case KindContainer:
 		return "", errors.New(t.Refusal())
 	}
-	said, err = Install(ctx, b, "inaba", t.Path)
-	if err == nil && (runtime.GOOS == "windows" || runtime.GOOS == "linux") {
+	program := cmp.Or(t.Program, "inaba")
+	said, err = Install(ctx, b, program, t.Path)
+	if err == nil && program == "inaba" && (runtime.GOOS == "windows" || runtime.GOOS == "linux") {
 		// Beside inaba. On Windows it is staged there: the service in Program Files takes it only when
 		// an administrator allows it from the desktop settings, never by itself. On Linux the host runs
 		// it from there, as the user, the next time it starts it.

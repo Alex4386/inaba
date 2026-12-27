@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/xml"
 	"fmt"
+	"html"
 	"os"
 	"os/exec"
 	"os/user"
@@ -32,6 +33,23 @@ func check() error {
 }
 
 func installed(s Spec) bool { return exec.Command("schtasks", "/Query", "/TN", s.Name).Run() == nil }
+
+func runs(s Spec, exe string) bool {
+	text, err := exec.Command("schtasks", "/Query", "/TN", s.Name, "/XML").Output()
+	return err == nil && taskRuns(text, exe)
+}
+
+// taskRuns is whether the task, as schtasks prints it, runs exe. Its output is in the console's code page, so a path
+// past ASCII cannot be compared and is taken to be the one.
+func taskRuns(text []byte, exe string) bool {
+	if strings.ContainsFunc(exe, func(r rune) bool { return r > 127 }) {
+		return true
+	}
+	text = bytes.ReplaceAll(text, []byte{0}, nil) // UTF-16, if it comes as that
+	return strings.Contains(strings.ToLower(html.UnescapeString(string(text))), strings.ToLower(exe))
+}
+
+func again(s Spec) error { return run("schtasks", "/Run", "/TN", s.Name) }
 
 func what(s Spec) string { return `the Task Scheduler task \` + s.Name }
 
@@ -140,7 +158,7 @@ func start(s Spec, exe string, args []string) ([]string, error) {
 		}
 		return nil, err
 	}
-	if err := run("schtasks", "/Run", "/TN", s.Name); err != nil {
+	if err := again(s); err != nil {
 		return nil, err
 	}
 	return []string{"It starts whenever you sign in to Windows as " + u.Username + ", and runs while you are signed in."}, nil

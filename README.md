@@ -143,6 +143,7 @@ Open the server in your browser, add a project, start a thread. That's it.
 
 > [!TIP]  
 > The server has ezmode too: `inaba-server ezmode install -- --public-url https://inaba.example.com`. Grown-ups get systemd units in [contrib/systemd](./contrib/systemd), each starting with how to install it.  
+> A new build of it: `inaba-server update`. Under ezmode it restarts too; started your own way, you restart it.  
 > Admin commands find the running server by themselves: `sudo inaba-server user list`
 
 ### Keep up to date

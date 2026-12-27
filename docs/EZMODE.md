@@ -64,7 +64,15 @@ The icon is shown only when the host's log goes to a file, as the task runs it; 
 
 Moved `inaba`, installed new agents, changed your mind about flags? Run `inaba ezmode install` again. It writes the setup afresh and restarts the host, and since that ends any turn that's running, it asks first. `-y` doesn't.
 
-`inaba update` and `inaba restart` work as usual; the host comes back in place.
+## Updating it
+
+```sh
+inaba ezmode update
+```
+
+Swaps the program ezmode runs for the newest build and restarts it with the flags you installed it with. It asks first, since that ends any turn that's running; `-y` doesn't. `--check` only looks, and `--channel` takes `release`, `pre-release` or `nightly` (that one needs the [gh CLI](https://cli.github.com) signed in). It updates the `inaba` you run it with, so if ezmode runs a different one, it says so and leaves both alone.
+
+`inaba-server ezmode update` does the same for the server. `inaba update`, `inaba-server update` and `inaba restart` work as usual too.
 
 ## Getting rid of it
 
