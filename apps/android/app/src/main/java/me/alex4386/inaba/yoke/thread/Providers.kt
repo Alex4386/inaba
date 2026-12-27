@@ -33,7 +33,8 @@ fun validProviderID(id: String): Boolean = Regex("[a-z0-9][a-z0-9_-]{0,39}").mat
 
 /** The package an agent of the registry runs, without its version. */
 private fun packageOf(a: Host.AcpAgent): String? {
-    val name = a.commandList.getOrNull(if (a.commandList.firstOrNull() == "npx") 2 else 1) ?: return null
+    // The package npx or uvx runs, or else the program itself: agy, not the acp that several are started with.
+    val name = a.commandList.getOrNull(when (a.commandList.firstOrNull()) { "npx" -> 2; "uvx" -> 1; else -> 0 }) ?: return null
     // A scope's @ leads the name; a version's follows it.
     val at = name.lastIndexOf('@')
     return (if (at > 0) name.substring(0, at) else name).substringBefore("==")

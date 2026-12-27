@@ -339,7 +339,7 @@ export const ja: Record<MessageKey, string> = {
   "providers.fromRegistry": "または ACP レジストリから選ぶ",
   "providers.searchAgents": "エージェントを検索…",
   "providers.addOne": "追加",
-  "providers.downloadOnly": "ダウンロードでのみ配布されています。インストールしてから、そのコマンドで手動設定してください。",
+  "providers.downloadOnly": "ダウンロードでのみ配布されています。先にインストールしてから、コマンドを入力してください。",
   "providers.manual": "手動で設定",
   "providers.back": "戻る",
   "providers.cancel": "キャンセル",

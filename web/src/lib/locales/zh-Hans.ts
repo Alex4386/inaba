@@ -339,7 +339,7 @@ export const zhHans: Record<MessageKey, string> = {
   "providers.fromRegistry": "或从 ACP 注册表中选择",
   "providers.searchAgents": "搜索智能体…",
   "providers.addOne": "添加",
-  "providers.downloadOnly": "仅以下载方式发布。请先安装，再用其命令手动设置。",
+  "providers.downloadOnly": "仅以下载方式发布。请先安装，再输入其命令。",
   "providers.manual": "手动配置",
   "providers.back": "返回",
   "providers.cancel": "取消",

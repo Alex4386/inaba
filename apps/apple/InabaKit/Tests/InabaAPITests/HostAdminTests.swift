@@ -46,6 +46,11 @@ final class HostAdminTests: XCTestCase {
         XCTAssertNil(HostAdmin.agentIcon(id: "claudette", command: ["x"], icon: "", registry: [claude]))
         XCTAssertEqual(HostAdmin.agentIcon(id: "x", command: [], icon: "data:own", registry: [claude]), "data:own")
         XCTAssertNil(HostAdmin.agentIcon(id: "x", command: ["y"], icon: "", registry: [claude]))
+        // Agents started with the same word are told apart by the program.
+        let agy = Inaba_V1_AcpAgent.with { ($0.id, $0.command, $0.icon) = ("antigravity-acp", ["agy", "acp"], "a.svg") }
+        let opencode = Inaba_V1_AcpAgent.with { ($0.id, $0.command, $0.icon) = ("opencode", ["opencode", "acp"], "o.svg") }
+        XCTAssertEqual(HostAdmin.agentIcon(id: "mine", command: ["opencode", "acp"], icon: "", registry: [agy, opencode]), "o.svg")
+        XCTAssertNil(HostAdmin.agentIcon(id: "mine", command: ["other", "acp"], icon: "", registry: [agy, opencode]))
     }
 
     func testAGeneratedPasswordIsLongAndCopyable() {

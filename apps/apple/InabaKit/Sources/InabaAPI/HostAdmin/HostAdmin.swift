@@ -110,7 +110,8 @@ public enum HostAdmin {
     public static func agentIcon(id: String, command: [String], icon: String, registry: [Inaba_V1_AcpAgent]) -> String? {
         if !icon.isEmpty { return icon }
         func package(_ a: Inaba_V1_AcpAgent) -> String? {
-            let i = a.command.first == "npx" ? 2 : 1
+            // The package npx or uvx runs, or else the program itself: agy, not the acp that several are started with.
+            let i = a.command.first == "npx" ? 2 : a.command.first == "uvx" ? 1 : 0
             guard i < a.command.count else { return nil }
             var name = a.command[i]
             if let at = name.dropFirst().lastIndex(of: "@") { name = String(name[..<at]) }

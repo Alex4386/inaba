@@ -339,7 +339,7 @@ export const en = {
   "providers.fromRegistry": "Or choose from the ACP registry",
   "providers.searchAgents": "Search agents…",
   "providers.addOne": "Add",
-  "providers.downloadOnly": "Published only as a download. Install it, then set it up by hand with its command.",
+  "providers.downloadOnly": "Published only as a download: install it first, then enter its command.",
   "providers.manual": "Configure manually",
   "providers.back": "Back",
   "providers.cancel": "Cancel",

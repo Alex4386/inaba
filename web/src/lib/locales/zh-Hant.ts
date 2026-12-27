@@ -339,7 +339,7 @@ export const zhHant: Record<MessageKey, string> = {
   "providers.fromRegistry": "或從 ACP 登錄庫中選擇",
   "providers.searchAgents": "搜尋代理程式…",
   "providers.addOne": "新增",
-  "providers.downloadOnly": "僅以下載形式發布。請先安裝，再用其指令手動設定。",
+  "providers.downloadOnly": "僅以下載形式發布。請先安裝，再輸入其指令。",
   "providers.manual": "手動設定",
   "providers.back": "返回",
   "providers.cancel": "取消",

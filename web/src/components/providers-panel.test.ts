@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 // The API module reads the page's address as it loads.
 vi.hoisted(() => Object.assign(globalThis, { location: { origin: "http://localhost" } }));
+import { registryIcon } from "./add-provider-dialog";
+import { create } from "@bufbuild/protobuf";
+import { AcpAgentSchema } from "@/gen/inaba/v1/host_pb";
 import { packageVersion, withPackageVersion } from "./providers-panel";
 
 // The same cases as internal/rules' TestPackageVersion, which the apps ask through libinaba.
@@ -19,4 +22,13 @@ describe("package version", () => {
     expect(withPackageVersion(c, " 2.0 ").join(" ")).toBe(locked);
     expect(withPackageVersion(c, "").join(" ")).toBe(follows);
   });
+});
+
+it("tells apart agents started with the same word", () => {
+  const agent = (id: string, command: string) => create(AcpAgentSchema, { id, icon: `${id}.svg`, command: command.split(" ") });
+  const registry = [agent("antigravity-acp", "agy acp"), agent("opencode", "opencode acp"), agent("fast", "uvx fast-agent@1")];
+  expect(registryIcon({ id: "mine", command: ["opencode", "acp"] }, registry)).toBe("opencode.svg");
+  expect(registryIcon({ id: "mine", command: ["agy", "acp"] }, registry)).toBe("antigravity-acp.svg");
+  expect(registryIcon({ id: "mine", command: ["uvx", "fast-agent"] }, registry)).toBe("fast.svg");
+  expect(registryIcon({ id: "mine", command: ["other", "acp"] }, registry)).toBeUndefined();
 });

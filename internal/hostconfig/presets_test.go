@@ -35,6 +35,9 @@ func TestOffer(t *testing.T) {
 	if o := by["opencode"]; strings.Join(o.Command, " ") != "opencode acp" || o.Icon != "o.svg" || o.ProviderId != "opencode" {
 		t.Fatalf("opencode: %v", o)
 	}
+	if a := by["antigravity-acp"]; strings.Join(a.Command, " ") != "agy acp --process-per-session" || a.ProviderId != "antigravity" || !a.Featured {
+		t.Fatalf("antigravity: %v", a)
+	}
 	// Not in the registry: listed anyway, with inaba's command.
 	if k := by["kilo"]; k == nil || k.Name != "Kilo" || strings.Join(k.Command, " ") != "npx -y @kilocode/cli@latest acp" || len(k.Terminal) != 0 {
 		t.Fatalf("kilo: %v", k)

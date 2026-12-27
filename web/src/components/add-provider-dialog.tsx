@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 /** The registry's icon for a provider: the agent its command runs, or the one its id names. */
 export function registryIcon(c: { id: string; command: string[]; icon?: string }, registry: AcpAgent[]): string | undefined {
   if (c.icon) return c.icon;
-  const pkg = (a: AcpAgent) => a.command[a.command[0] === "npx" ? 2 : 1]?.replace(/(.)@[^@]*$/, "$1").replace(/==.*$/, "");
+  // The package npx or uvx runs, or else the program itself: agy, not the acp that several are started with.
+  const pkg = (a: AcpAgent) => a.command[a.command[0] === "npx" ? 2 : a.command[0] === "uvx" ? 1 : 0]?.replace(/(.)@[^@]*$/, "$1").replace(/==.*$/, "");
   const ran = registry.find((a) => {
     const name = pkg(a);
     return name && c.command.some((w) => w === name || w.startsWith(name + "@") || w.startsWith(name + "=="));
@@ -165,13 +166,14 @@ export function AddProviderDialog({
                           <div className="grid min-w-0 flex-1 gap-0.5">
                             <span className="truncate text-sm font-medium">{a.name}</span>
                             <span className="text-muted-foreground truncate text-xs">{a.description}</span>
+                            {a.command.length === 0 && <span className="text-muted-foreground text-xs">{t("providers.downloadOnly")}</span>}
                           </div>
                           {a.website && (
                             <a className="text-muted-foreground hover:text-foreground" href={a.website} target="_blank" rel="noreferrer" aria-label={a.website}>
                               <ExternalLinkIcon className="size-4" />
                             </a>
                           )}
-                          <Button size="sm" variant="outline" disabled={a.command.length === 0} title={a.command.length === 0 ? t("providers.downloadOnly") : undefined} onClick={() => begin(a)}>
+                          <Button size="sm" variant="outline" onClick={() => begin(a)}>
                             {t("providers.addOne")}
                           </Button>
                         </div>

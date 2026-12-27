@@ -21,9 +21,10 @@ type preset struct {
 var presets = []preset{
 	{"claude-acp", "claude", "Claude", []string{"npx", "-y", "@agentclientprotocol/claude-agent-acp@latest"}, []string{"claude"}, []string{"claude", "--resume", "{session}"}},
 	{"codex-acp", "codex", "Codex", []string{"npx", "-y", "@agentclientprotocol/codex-acp@latest"}, []string{"codex"}, []string{"codex", "resume", "{session}"}},
-	{"gemini", "gemini", "Gemini CLI", []string{"npx", "-y", "@google/gemini-cli@latest", "--acp"}, []string{"gemini"}, nil},
+	// Google's agent since Gemini CLI, which is still in the registry. Published there only as a download, as OpenCode is:
+	// these run the CLI already installed. Its docs do not say that an ACP session's id is one agy --conversation takes.
+	{"antigravity-acp", "antigravity", "Antigravity", []string{"agy", "acp", "--process-per-session"}, []string{"agy"}, nil},
 	{"github-copilot-cli", "copilot", "GitHub Copilot", []string{"npx", "-y", "@github/copilot@latest", "--acp"}, []string{"copilot"}, nil},
-	// Published in the registry only as a download; this runs the CLI already installed.
 	{"opencode", "opencode", "OpenCode", []string{"opencode", "acp"}, []string{"opencode"}, nil},
 	{"grok-build", "grok", "Grok", []string{"npx", "-y", "@xai-official/grok@latest", "agent", "stdio"}, []string{"grok"}, nil},
 	{"qwen-code", "qwen", "Qwen Code", []string{"npx", "-y", "@qwen-code/qwen-code@latest", "--acp"}, []string{"qwen"}, nil},

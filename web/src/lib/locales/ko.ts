@@ -341,7 +341,7 @@ export const ko: Record<MessageKey, string> = {
   "providers.fromRegistry": "또는 ACP 레지스트리에서 고르기",
   "providers.searchAgents": "에이전트 검색…",
   "providers.addOne": "추가",
-  "providers.downloadOnly": "다운로드로만 배포됩니다. 설치한 뒤 명령으로 직접 설정하세요.",
+  "providers.downloadOnly": "다운로드로만 배포됩니다. 먼저 설치한 뒤 명령을 입력하세요.",
   "providers.manual": "직접 설정",
   "providers.back": "뒤로",
   "providers.cancel": "취소",
