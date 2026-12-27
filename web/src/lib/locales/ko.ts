@@ -327,7 +327,7 @@ export const ko: Record<MessageKey, string> = {
   "providers.suggestions": "다음 프롬프트 예측",
   "providers.suggestionsHelp": "내가 다음에 보낼 내용을 에이전트가 예측해 입력창 위에 표시하고, 입력창이 비어 있을 때 보내기를 누르면 그 내용을 보냅니다. 예측할 때마다 턴당 요청이 하나씩 더 듭니다. 스레드는 에이전트가 다음에 시작될 때부터 바뀐 설정을 따릅니다.",
   "providers.modelsHelp": "이 호스트에서 마지막으로 실행됐을 때 에이전트가 제공한 모델입니다. 끄면 모델 선택에서 빠집니다.",
-  "providers.noModels": "이 프로바이더로 스레드를 한 번 시작하면 모델이 여기에 표시됩니다.",
+  "providers.noModels": "이 에이전트에서 받은 모델이 아직 없습니다.",
   "providers.filterModels": "모델 검색",
   "providers.showAll": "모두 표시",
   "providers.hideAll": "모두 숨기기",

@@ -325,7 +325,7 @@ export const en = {
   "providers.suggestions": "Suggest the next prompt",
   "providers.suggestionsHelp": "The agent predicts what you will send next, shown above the message box and sent by Send from an empty box. Each prediction costs the agent a request a turn. Threads take the change when their agent next starts.",
   "providers.modelsHelp": "The models the agent offered the last time it ran here. Turned off, a model stays out of the pickers.",
-  "providers.noModels": "Models appear here after a thread with this provider starts.",
+  "providers.noModels": "This agent has not reported any models yet.",
   "providers.filterModels": "Filter models",
   "providers.showAll": "Show all",
   "providers.hideAll": "Hide all",

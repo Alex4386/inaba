@@ -56,6 +56,26 @@ func fakeProvider(t *testing.T) *Provider {
 	return &Provider{Name: "fake", Command: []string{exe}, Env: []string{"INABA_FAKE_ACP=1"}}
 }
 
+func TestDiscoverOptions(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		new  func(*testing.T) *Provider
+	}{
+		{name: "v1", new: fakeProvider},
+		{name: "v2", new: fakeProvider2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			options, err := tc.new(t).DiscoverOptions(ctx)
+			if err != nil || len(options) == 0 || options[0].Category != "model" ||
+				options[0].Value != "opus" || len(options[0].Choices) == 0 {
+				t.Fatalf("initial session options: %v, %v", options, err)
+			}
+		})
+	}
+}
+
 type recorder struct {
 	mu     sync.Mutex
 	events []*inabav1.Event

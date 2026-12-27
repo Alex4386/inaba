@@ -100,6 +100,12 @@ type Provider interface {
 	Open(ctx context.Context, cfg Config, emit Emit) (Session, error)
 }
 
+// OptionDiscoverer is a provider that can learn its initial session options
+// without opening a thread or sending a prompt.
+type OptionDiscoverer interface {
+	DiscoverOptions(context.Context) ([]*inabav1.SessionOption, error)
+}
+
 // Checker is a provider that can tell, without a session, whether its agent runs.
 type Checker interface {
 	Check(ctx context.Context) (Check, error)
