@@ -55,6 +55,8 @@ function ModelPicker({
   onTerminalMode,
   field = false,
   busy = false,
+  onPickerOpen,
+  loading = false,
 }: {
   /** Start the agent in its terminal rather than the chat; offered, with onTerminalMode, for a provider that can. */
   terminalMode?: boolean;
@@ -63,6 +65,8 @@ function ModelPicker({
   field?: boolean;
   /** A change made here is still on its way. */
   busy?: boolean;
+  onPickerOpen?: () => void;
+  loading?: boolean;
   /** None for an agent with no models to pick, or a plain terminal: the picker still switches providers. */
   model?: SessionOption;
   effort?: SessionOption;
@@ -118,7 +122,13 @@ function ModelPicker({
   const currentEffort = effort?.choices.find((c) => c.value === effort.value);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) onPickerOpen?.();
+      }}
+    >
       {/* In a settings row it looks like the selects beside it and opens below; by the composer it opens above. */}
       <PopoverTrigger
         render={field ? <button type="button" data-size="default" className={cn(selectTriggerClass, "max-w-64")} /> : <Button type="button" size="sm" variant="ghost" className="max-w-64" />}
@@ -181,7 +191,7 @@ function ModelPicker({
             </div>
             {!inTerminal && listed.length === 0 && (
               <p className="text-muted-foreground px-2 py-3 text-sm">
-                {t(!model ? (shownProvider?.terminal ? "picker.terminal" : "picker.noModels") : onlyFavorites && favorites.length === 0 ? "picker.noFavorites" : "picker.none")}
+                {t(!model ? (shownProvider?.terminal ? "picker.terminal" : loading ? "empty.loading" : "picker.noModels") : onlyFavorites && favorites.length === 0 ? "picker.noFavorites" : "picker.none")}
               </p>
             )}
             {!inTerminal && listed.map((c, i) => (
@@ -262,6 +272,8 @@ export function OptionsBar({
   terminalMode,
   onTerminalMode,
   field = false,
+  onPickerOpen,
+  loading,
 }: {
   options: SessionOption[];
   /** May return a promise; the picked value shows until it settles. */
@@ -275,6 +287,8 @@ export function OptionsBar({
   onTerminalMode?: (on: boolean) => unknown;
   /** In a settings row: the picker looks like the selects beside it. */
   field?: boolean;
+  onPickerOpen?: () => void;
+  loading?: boolean;
 }) {
   // What was just picked shows at once, until the agent has taken it, so the control does not snap back meanwhile.
   const [pending, setPending] = useState<Record<string, string>>({});
@@ -320,6 +334,8 @@ export function OptionsBar({
           onTerminalMode={onTerminalMode}
           field={field}
           busy={switching !== undefined || Object.keys(pending).length > 0}
+          onPickerOpen={onPickerOpen}
+          loading={loading}
         />
       )}
       {[...rest]

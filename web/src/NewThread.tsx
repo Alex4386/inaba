@@ -8,7 +8,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { Head, pageTitle } from "@/lib/head";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { HostLink } from "./api";
 import {
@@ -74,6 +74,8 @@ export function NewThreadView({
   const people = usePeople();
   // The list last read from the host first, so the composer is there at once on a slow link.
   const [providers, setProviders] = useState<Provider[]>(() => cached(link.hostId, "providers", ProviderSchema) ?? []);
+  const [loadingProviders, setLoadingProviders] = useState(true);
+  const providerRead = useRef<AbortController>(null);
   // The project's defaults come first; each can still be changed here.
   const defaults = project.newThread;
   const [providerId, setProviderId] = useState(defaults?.provider ?? "");
@@ -118,14 +120,33 @@ export function NewThreadView({
       () => setBranches([]),
     );
   }, [link, project.id, worktree, repository]);
-  useEffect(() => {
+  const loadProviders = useCallback(() => {
+    if (providerRead.current) return;
+    const read = new AbortController();
+    providerRead.current = read;
+    setLoadingProviders(true);
     link.threads
-      .listProviders({})
+      .listProviders({}, { signal: read.signal })
       .then((r) => {
+        if (read.signal.aborted) return;
         keep(link.hostId, "providers", ProviderSchema, r.providers);
         setProviders(r.providers);
-      }, showError);
+      }, (err) => {
+        if (!read.signal.aborted) showError(err);
+      })
+      .finally(() => {
+        if (providerRead.current !== read) return;
+        providerRead.current = null;
+        setLoadingProviders(false);
+      });
   }, [link]);
+  useEffect(() => {
+    loadProviders();
+    return () => {
+      providerRead.current?.abort();
+      providerRead.current = null;
+    };
+  }, [loadProviders]);
   // Agents first: a message box is for talking to one.
   const provider =
     providers.find((p) => p.id === providerId) ??
@@ -344,9 +365,11 @@ export function NewThreadView({
             )}
             {/* By the send button: the model picker, whose side switches providers, whether they have models or not. */}
             <div className="ml-auto flex min-w-0 items-center gap-1.5">
-              {/* What this agent offered the last time it ran here; applied once the new thread is up. */}
+              {!provider && loadingProviders && <Spinner />}
               {provider && (
                 <OptionsBar
+                  onPickerOpen={loadProviders}
+                  loading={loadingProviders}
                   // In its terminal the agent's CLI has its own settings; the host applies none of these there.
                   options={!structured ? [] : provider.options.map((o) => ({
                     ...o,

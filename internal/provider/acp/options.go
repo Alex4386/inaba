@@ -3,12 +3,42 @@ package acp
 import (
 	"context"
 	"fmt"
+	"os"
 	"strconv"
+	"sync"
 
 	sdk "github.com/coder/acp-go-sdk"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/pkg/provider"
 )
+
+// DiscoverOptions reads what the agent offers when it opens a fresh session.
+// Use a scratch folder so discovery does not load a project's settings or tools.
+func (p *Provider) DiscoverOptions(ctx context.Context) ([]*inabav1.SessionOption, error) {
+	dir, err := os.MkdirTemp("", "inaba-options-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+
+	var mu sync.Mutex
+	var options []*inabav1.SessionOption
+	sess, err := p.Open(ctx, provider.Config{Cwd: dir}, func(e *inabav1.Event) {
+		if changed := e.GetOptionsChanged(); changed != nil {
+			mu.Lock()
+			options = changed.Options
+			mu.Unlock()
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	defer sess.Close()
+	mu.Lock()
+	defer mu.Unlock()
+	return options, nil
+}
 
 // ACP has two ways for an agent to offer session settings. Config options are the
 // general one: any number of selects and on/off switches, each with a category hint.

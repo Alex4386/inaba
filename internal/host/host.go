@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"golang.org/x/sync/singleflight"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -48,10 +49,14 @@ type Host struct {
 	inabav1connect.UnimplementedUsageServiceHandler
 
 	// providers is what threads can be started with, and providerInfo how each is
-	// presented; SetProviders replaces both while the host runs.
+	// presented; SetProviders replaces them and their in-flight discovery group.
 	pmu          sync.RWMutex
 	providers    map[string]provider.Provider
 	providerInfo map[string]ProviderInfo
+	discovery    *singleflight.Group
+	// Discovery is shared by callers, so its lifetime is the host's.
+	discoveryCtx  context.Context
+	stopDiscovery context.CancelFunc
 
 	// projects is nil when the host runs without a project database.
 	projects *Projects
@@ -125,8 +130,8 @@ func (h *Host) shown(providerID string, options []*inabav1.SessionOption) []*ina
 	return out
 }
 
-// Offered is what the provider's agent offered the last time one of its threads ran,
-// models the config hides included.
+// Offered is what the provider's agent last offered for its sessions, models the
+// config hides included.
 func (h *Host) Offered(providerID string) []*inabav1.SessionOption {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -142,6 +147,7 @@ func (h *Host) SetProviders(providers []provider.Provider, info map[string]Provi
 	}
 	h.pmu.Lock()
 	h.providers, h.providerInfo = m, info
+	h.discovery = new(singleflight.Group)
 	h.pmu.Unlock()
 }
 
@@ -153,10 +159,9 @@ func (h *Host) provider(id string) (provider.Provider, ProviderInfo) {
 }
 
 func New(providers ...provider.Provider) *Host {
-	h := &Host{restart: make(chan struct{}), providers: map[string]provider.Provider{}, threads: map[string]*thread{}, offered: map[string][]*inabav1.SessionOption{}, bus: &bus{subs: map[*subscriber]struct{}{}, deleted: map[*int]func(string){}}}
-	for _, p := range providers {
-		h.providers[p.ID()] = p
-	}
+	h := &Host{restart: make(chan struct{}), threads: map[string]*thread{}, offered: map[string][]*inabav1.SessionOption{}, bus: &bus{subs: map[*subscriber]struct{}{}, deleted: map[*int]func(string){}}}
+	h.discoveryCtx, h.stopDiscovery = context.WithCancel(context.Background())
+	h.SetProviders(providers, nil)
 	return h
 }
 
@@ -823,11 +828,12 @@ func checkDir(path string) error {
 	return nil
 }
 
-func (h *Host) ListProviders(context.Context, *inabav1.ListProvidersRequest) (*inabav1.ListProvidersResponse, error) {
+func (h *Host) ListProviders(ctx context.Context, _ *inabav1.ListProvidersRequest) (*inabav1.ListProvidersResponse, error) {
 	res := &inabav1.ListProvidersResponse{}
 	h.pmu.RLock()
-	providers, info := h.providers, h.providerInfo
+	providers, info, discovery := h.providers, h.providerInfo, h.discovery
 	h.pmu.RUnlock()
+	var wg sync.WaitGroup
 	for id, p := range providers {
 		if info[id].Disabled {
 			continue
@@ -835,21 +841,73 @@ func (h *Host) ListProviders(context.Context, *inabav1.ListProvidersRequest) (*i
 		tr, ok := p.(provider.TerminalResumer)
 		_, terminalOnly := p.(provider.TerminalOnly)
 		h.mu.Lock()
-		offered := h.offered[id]
+		offered, known := h.offered[id]
 		h.mu.Unlock()
-		res.Providers = append(res.Providers, &inabav1.Provider{
+		entry := &inabav1.Provider{
 			Id:         id,
 			Terminal:   ok && len(tr.TerminalCommand("")) > 0,
 			Structured: !terminalOnly,
 			// shortcut: every structured provider so far has raw threads; ask the provider once one does not.
 			Raw:         !terminalOnly,
-			Options:     h.shown(id, offered),
 			DisplayName: cmp.Or(info[id].DisplayName, id),
 			Icon:        info[id].Icon,
-		})
+		}
+		res.Providers = append(res.Providers, entry)
+		if d, ok := p.(provider.OptionDiscoverer); ok && !terminalOnly && !known {
+			wg.Go(func() { entry.Options = h.shown(id, h.discoverOptions(ctx, discovery, id, d)) })
+		} else {
+			entry.Options = h.shown(id, offered)
+		}
 	}
+	wg.Wait()
 	sort.Slice(res.Providers, func(i, j int) bool { return res.Providers[i].Id < res.Providers[j].Id })
 	return res, nil
+}
+
+// discoverOptions fills a cold cache before any of the provider's threads exist.
+func (h *Host) discoverOptions(ctx context.Context, discovery *singleflight.Group, id string, d provider.OptionDiscoverer) []*inabav1.SessionOption {
+	if ctx.Err() != nil {
+		return h.Offered(id)
+	}
+	done := discovery.DoChan(id, func() (any, error) {
+		h.mu.Lock()
+		cached, known := h.offered[id]
+		h.mu.Unlock()
+		if known {
+			return cached, nil
+		}
+		// A caller closing its picker must not cancel another caller's discovery.
+		ctx, cancel := context.WithTimeout(h.discoveryCtx, openTimeout)
+		defer cancel()
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		options, err := d.DiscoverOptions(ctx)
+		if err != nil {
+			// The provider can still be listed, and a later read can try again.
+			return nil, err
+		}
+		h.pmu.RLock()
+		defer h.pmu.RUnlock()
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		// A real session may have reported its options while discovery was running.
+		if cached, known := h.offered[id]; known {
+			return cached, nil
+		}
+		if h.discovery == discovery {
+			h.offered[id] = options
+		}
+		return options, nil
+	})
+	select {
+	case result := <-done:
+		if options, ok := result.Val.([]*inabav1.SessionOption); ok {
+			return options
+		}
+	case <-ctx.Done():
+	}
+	return h.Offered(id)
 }
 
 func (h *Host) CreateThread(ctx context.Context, req *inabav1.CreateThreadRequest) (*inabav1.Thread, error) {
@@ -1234,8 +1292,9 @@ func (h *Host) DeleteThread(ctx context.Context, req *inabav1.DeleteThreadReques
 	return &inabav1.DeleteThreadResponse{}, nil
 }
 
-// Close stops every thread's process.
+// Close stops thread processes and cancels option discovery.
 func (h *Host) Close() {
+	h.stopDiscovery()
 	h.mu.Lock()
 	if h.stopArchive != nil {
 		close(h.stopArchive)

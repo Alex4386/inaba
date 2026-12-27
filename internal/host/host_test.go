@@ -1054,6 +1054,97 @@ func TestOptionsCanBeChosenBeforeASessionExists(t *testing.T) {
 	}
 }
 
+type optionProvider struct {
+	fakeProvider
+	id       string
+	discover func(context.Context) ([]*inabav1.SessionOption, error)
+}
+
+func (p optionProvider) ID() string { return p.id }
+func (p optionProvider) DiscoverOptions(ctx context.Context) ([]*inabav1.SessionOption, error) {
+	return p.discover(ctx)
+}
+
+func TestListProvidersDiscoversOptionsBeforeCreatingAThread(t *testing.T) {
+	h := New()
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	calls := 0
+	p := optionProvider{id: "fake", discover: func(context.Context) ([]*inabav1.SessionOption, error) {
+		calls++
+		if calls == 1 {
+			return nil, errors.New("the agent could not start")
+		}
+		return []*inabav1.SessionOption{{
+			Id: "model", Category: "model", Value: "opus",
+			Choices: []*inabav1.SessionOption_Choice{{Value: "opus"}, {Value: "haiku"}, {Value: "hidden"}},
+		}}, nil
+	}}
+	disabled := optionProvider{id: "disabled", discover: func(context.Context) ([]*inabav1.SessionOption, error) {
+		panic("discovered options for a disabled provider")
+	}}
+	h.SetProviders([]provider.Provider{p, disabled}, map[string]ProviderInfo{"fake": {HiddenModels: []string{"hidden"}}, "disabled": {Disabled: true}})
+	first, err := h.ListProviders(ctx, nil)
+	if err != nil || len(first.GetProviders()) != 1 || len(first.Providers[0].Options) != 0 {
+		t.Fatalf("provider after failed discovery: %v, %v", first, err)
+	}
+	for range 2 {
+		list, err := h.ListProviders(ctx, nil)
+		if err != nil || len(list.GetProviders()) != 1 || calls != 2 {
+			t.Fatalf("providers: %v, %v, discoveries: %d", list, err, calls)
+		}
+		model := list.Providers[0].Options
+		if len(model) != 1 || len(model[0].Choices) != 2 || model[0].Choices[1].Value != "haiku" {
+			t.Fatalf("model choices before creating a thread: %v", model)
+		}
+	}
+	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: p.ID(), Cwd: t.TempDir(), Options: map[string]string{"model": "haiku"}})
+	if err != nil || len(th.GetOptions()) == 0 || th.Options[0].Value != "haiku" {
+		t.Fatalf("thread created with the discovered model: %v, %v", th, err)
+	}
+}
+
+func TestOptionDiscoverySurvivesAListingBeingCancelled(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	started := make(chan struct{}, 2)
+	finish := make(chan struct{})
+	p := optionProvider{id: "fake", discover: func(probe context.Context) ([]*inabav1.SessionOption, error) {
+		started <- struct{}{}
+		select {
+		case <-finish:
+			return []*inabav1.SessionOption{{Id: "model", Value: "opus"}}, probe.Err()
+		case <-probe.Done():
+			return nil, probe.Err()
+		}
+	}}
+	h := New(p)
+	t.Cleanup(h.Close)
+	firstCtx, cancelFirst := context.WithCancel(ctx)
+	defer cancelFirst()
+	firstDone := make(chan struct{})
+	go func() {
+		_, _ = h.ListProviders(firstCtx, nil)
+		close(firstDone)
+	}()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("discovery did not start")
+	}
+	cancelFirst()
+	select {
+	case <-firstDone:
+	case <-ctx.Done():
+		t.Fatal("cancelled listing still waits for discovery")
+	}
+	close(finish)
+	list, err := h.ListProviders(ctx, nil)
+	if err != nil || len(list.GetProviders()) != 1 || len(list.Providers[0].Options) != 1 || len(started) != 0 {
+		t.Fatalf("next listing did not reuse discovery: %v, %v", list, err)
+	}
+}
+
 // A model the config hides is left out of what threads offer, unless a thread is on it.
 func TestHiddenModelsAreNotOffered(t *testing.T) {
 	h := New()
