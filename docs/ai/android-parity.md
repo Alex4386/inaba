@@ -56,6 +56,7 @@ Missed by the first reader:
 - Long-press menu leaves out what cannot be done now: Fork Thread hidden while the thread works or another fork is under way; 'Bring In from Agent's Session' only for chat threads that have an agent session id; 'Agent's Session ID' copy only when there is one; the Project submenu only when the thread's project still exists.
 - End confirmation names the thread by its agent when it has no title, with buttons 'End Thread' / 'Keep It'; the rename dialog is pre-filled with the current title.
 - Model picker: search matches the model's name or its id; picking one returns to the form; the row shows a yellow star for favourites; the model row in the form shows the chosen model's name.
+- In New Thread, Pick Each Time starts from the agent and model of the last thread made on that host on this device, where they are still offered. The project's explicit defaults take precedence, as on iOS and the web.
 - Host Settings opened from this screen can open a thread (onOpenThread) and returns to the list with it selected.
 
 ## The conversation

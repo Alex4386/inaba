@@ -16,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.Inaba
+import me.alex4386.inaba.yoke.RecentThreadChoice
 import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.notify.LiveUpdates
 
@@ -39,6 +40,16 @@ fun List<Host.SessionOption>.ordered(): List<Host.SessionOption> {
 fun startOptions(offered: List<Host.SessionOption>, chosen: Map<String, String>): Map<String, String> =
     offered.asReversed().associate { it.id to it.value } + chosen
 
+/** The host may have taken the remembered model out of its picker since it was used. */
+internal fun recentModelOption(provider: Host.Provider?, recent: RecentThreadChoice?): Map<String, String> {
+    val model = recent?.model ?: return emptyMap()
+    if (provider == null || provider.id != recent.provider) return emptyMap()
+    val option = provider.optionsList.firstOrNull { option ->
+        option.category == "model" && option.choicesList.any { it.value == model }
+    } ?: return emptyMap()
+    return mapOf(option.id to model)
+}
+
 /**
  * The models an agent offers that say what was typed, in their name or their id; those starred alone when favorites is
  * given (ModelList.shown in AgentOptions.swift).
@@ -61,11 +72,13 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
         private set
     var providers by mutableStateOf<List<Host.Provider>?>(null)
         private set
+    private val recent = app.store.recentThreadChoice(hostId)
     private var providerId by mutableStateOf("")
 
     /** Option values changed here, by option id, for the agent picked. */
-    var chosen by mutableStateOf<Map<String, String>>(emptyMap())
-        private set
+    private var editedOptions by mutableStateOf<Map<String, String>>(emptyMap())
+    val chosen: Map<String, String>
+        get() = if (project?.newThread?.provider == "") recentModelOption(provider, recent) + editedOptions else editedOptions
     var terminalMode by mutableStateOf(false)
     var text by mutableStateOf("")
 
@@ -130,8 +143,9 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
         picked = id
         val p = project ?: return
         val defaults = p.newThread
-        providerId = defaults.provider
-        chosen = defaults.optionsMap
+        // Pick Each Time starts from the last thread made on this host on this device.
+        providerId = defaults.provider.ifEmpty { recent?.provider.orEmpty() }
+        editedOptions = defaults.optionsMap
         worktree = defaults.worktree
         made = null
         // The last project's repository says nothing about this one's.
@@ -151,11 +165,11 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
     /** Another agent offers other options, so what was chosen for the last one goes. */
     fun pickProvider(id: String) {
         providerId = id
-        chosen = emptyMap()
+        editedOptions = emptyMap()
     }
 
     fun choose(option: String, value: String) {
-        chosen = chosen + (option to value)
+        editedOptions = editedOptions + (option to value)
     }
 
     fun wantWorktree(on: Boolean) {
@@ -198,7 +212,11 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
                         .setLanguage(language)
                     // The worktree switch only shows in a repository, so a project's default cannot ask for one elsewhere.
                     if (worktree && inRepository) req.setWorktree(Host.Worktree.newBuilder().setBranch(branch.trim()).setBase(base))
-                    api.createThread(req.build()).getOrThrow().also { made = it }
+                    api.createThread(req.build()).getOrThrow().also { created ->
+                        made = created
+                        val model = created.optionsList.firstOrNull { it.category == "model" }?.value
+                        app.store.rememberThreadChoice(hostId, RecentThreadChoice(created.provider, model))
+                    }
                 }
                 if (chat && (message.isNotEmpty() || files.isNotEmpty())) {
                     val sent = Upload.prepare(app, api, thread.id, files, 0, progress)
