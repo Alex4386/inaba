@@ -35,10 +35,12 @@ service that runs strangers' code. Everything below follows from that.
   of `module_settings`, not in a table of its own, so turning it on needs no new table.
 - The host finds the paths in an agent's answer that the clients show as links (FindFileLinks), bare ones
   and those of links the agent wrote, and only for files that exist; outside the thread's folder only
-  while that setting is on, and folders only inside it. It sends the answer back with them linked, and
-  says whether a file read is outside the folder. The clients do not look for paths, rewrite the
-  Markdown, or judge inside and outside themselves. One parse runs at a time on a host, of texts up to
-  32 KiB, since some Markdown takes time that grows as its length squared.
+  while that setting is on, and folders only inside it. It sends the answer back with them linked,
+  with the path and line number separate. A written `path:line` link and an older raw download URL
+  with that suffix give an existing filename with the colon precedence. The host says whether a file
+  read is outside the folder. The clients do not look for paths, rewrite the Markdown, or judge inside
+  and outside themselves. One parse runs at a time on a host, of texts up to 16 KiB, since some
+  Markdown takes time that grows as its length squared.
 - The Android app trusts the certificate authorities the person installed on the phone, beside the system's, and
   carries Let's Encrypt's roots for Android 7.0, which lacks them. Self-hosted servers often use a CA of their own; a
   person who installed one meant to trust it. Nothing is pinned.

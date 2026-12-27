@@ -420,10 +420,24 @@ func TestRawFiles(t *testing.T) {
 	if w := get("path=" + url.QueryEscape(filepath.Join(dir, "page.html"))); w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment") {
 		t.Fatalf("a file of the folder by its full path: %d, %v", w.Code, w.Header())
 	}
+	for _, path := range []string{"page.html:87:3", filepath.Join(dir, "page.html") + ":87"} {
+		if w := get("path=" + url.QueryEscape(path)); w.Code != 200 || w.Body.String() != "<html><script>alert(1)</script>" {
+			t.Errorf("a file with a line suffix in its link: %d, %q", w.Code, w.Body.String())
+		}
+	}
+	if runtime.GOOS != "windows" {
+		path := filepath.Join(dir, "page.html:87")
+		if err := os.WriteFile(path, []byte("literal"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if w := get("path=" + url.QueryEscape(path)); w.Code != 200 || w.Body.String() != "literal" {
+			t.Errorf("a file whose name has a colon: %d, %q", w.Code, w.Body.String())
+		}
+	}
 	if w := get("inline=1&path=" + url.QueryEscape(filepath.Join(outside, "shot.png"))); w.Code != 200 || w.Body.Len() != len(png) || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "inline") {
 		t.Fatalf("a picture outside the folder shown: %d, %v", w.Code, w.Header())
 	}
-	for _, query := range []string{"path=" + url.QueryEscape(filepath.Join(outside, "shot.png")), "inline=1&path=" + url.QueryEscape(filepath.Join(outside, "secret")), "inline=1&path=" + url.QueryEscape(filepath.Join(outside, "BMW.txt")), "inline=1&path=" + url.QueryEscape(filepath.Join(outside, "missing.png")), "inline=1&path=" + url.QueryEscape(outside)} {
+	for _, query := range []string{"path=" + url.QueryEscape(filepath.Join(outside, "shot.png")), "inline=1&path=" + url.QueryEscape(filepath.Join(outside, "secret")), "inline=1&path=" + url.QueryEscape(filepath.Join(outside, "secret")+":87"), "inline=1&path=" + url.QueryEscape(filepath.Join(outside, "BMW.txt")), "inline=1&path=" + url.QueryEscape(filepath.Join(outside, "missing.png")), "inline=1&path=" + url.QueryEscape(outside)} {
 		if w := get(query); w.Code == 200 {
 			t.Errorf("%q was sent", query)
 		}

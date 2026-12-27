@@ -207,7 +207,16 @@ func (s *service) ReadFile(_ context.Context, req *inabav1.ReadFileRequest) (*in
 func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 	rel := r.URL.Query().Get("path")
 	inline := r.URL.Query().Get("inline") == "1"
-	path, outside, err := s.readable(&inabav1.ReadFileRequest{ThreadId: r.PathValue("thread_id"), ProjectId: r.PathValue("project_id")}, rel)
+	ref := &inabav1.ReadFileRequest{ThreadId: r.PathValue("thread_id"), ProjectId: r.PathValue("project_id")}
+	path, outside, err := s.readable(ref, rel)
+	// Older answer links may have put a line suffix into the raw path. A literal filename takes precedence.
+	if err != nil {
+		if name, line := splitLineSuffix(rel); line > 0 {
+			if real, external, resolveErr := s.readable(ref, name); resolveErr == nil {
+				rel, path, outside, err = name, real, external, nil
+			}
+		}
+	}
 	if err != nil {
 		http.Error(w, rpc.ErrorMessage(err), rpc.HTTPStatus(connect.CodeOf(err)))
 		return
