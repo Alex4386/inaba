@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { PlusIcon, RefreshCwIcon, Trash2Icon, Undo2Icon, XIcon } from "lucide-react";
-import { type ChangeEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, type ComponentProps, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onHost } from "@/api";
 import { AddProviderDialog, AgentIcon, registryIcon } from "@/components/add-provider-dialog";
 import { ConfirmDialog } from "@/components/dialogs";
@@ -42,6 +42,23 @@ export function withPackageVersion(command: string[], version: string): string[]
   const i = packageArg(command);
   if (i < 0) return command;
   return command.map((w, j) => (j === i ? `${splitPackage(w)[0]}@${version.trim() || "latest"}` : w));
+}
+
+/** A command written as words. What is typed stays as typed, so a space at its end is kept for the word to come. */
+function CommandInput({ value, onChange, ...props }: Omit<ComponentProps<typeof Input>, "value" | "onChange"> & { value: string[]; onChange: (command: string[]) => void }) {
+  const [text, setText] = useState("");
+  const said = value.join(" ");
+  return (
+    <Input
+      {...props}
+      // Changed elsewhere (reverted, its version locked), the command is what it is now.
+      value={words(text).join(" ") === said ? text : said}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(words(e.target.value));
+      }}
+    />
+  );
 }
 
 /** One setting in the detail: what it is on the left, its control on the right. */
@@ -102,7 +119,7 @@ export function RuntimeFields({ draft, onDraft }: { draft: ProviderConfig; onDra
     <>
       <h4 className="pt-5 pb-1 text-sm font-semibold">{t("providers.runtime")}</h4>
       <Setting title={t("providers.command")} help={t("providers.commandHelp")}>
-        <Input required value={draft.command.join(" ")} onChange={(e) => onDraft({ ...draft, command: words(e.target.value) })} placeholder="npx -y @agentclientprotocol/claude-agent-acp" />
+        <CommandInput required value={draft.command} onChange={(command) => onDraft({ ...draft, command })} placeholder="npx -y @agentclientprotocol/claude-agent-acp" />
       </Setting>
       {version !== undefined && (
         <Setting title={t("providers.lockVersion")} help={t("providers.lockVersionHelp")}>
@@ -121,10 +138,10 @@ export function RuntimeFields({ draft, onDraft }: { draft: ProviderConfig; onDra
         </Setting>
       )}
       <Setting title={t("providers.terminal")} help={t("providers.terminalHelp")}>
-        <Input value={draft.terminal.join(" ")} onChange={(e) => onDraft({ ...draft, terminal: words(e.target.value) })} placeholder="claude" />
+        <CommandInput value={draft.terminal} onChange={(terminal) => onDraft({ ...draft, terminal })} placeholder="claude" />
       </Setting>
       <Setting title={t("providers.resume")} help={t("providers.resumeHelp", { session: "{session}" })}>
-        <Input value={draft.terminalResume.join(" ")} onChange={(e) => onDraft({ ...draft, terminalResume: words(e.target.value) })} placeholder="claude --resume {session}" />
+        <CommandInput value={draft.terminalResume} onChange={(terminalResume) => onDraft({ ...draft, terminalResume })} placeholder="claude --resume {session}" />
       </Setting>
       <Setting title={t("providers.suggestions")} help={t("providers.suggestionsHelp")}>
         <Switch checked={!draft.noPromptSuggestions} aria-label={t("providers.suggestions")} onCheckedChange={(on) => onDraft({ ...draft, noPromptSuggestions: !on })} />
