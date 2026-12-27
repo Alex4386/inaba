@@ -295,13 +295,14 @@ struct ThreadsList: View {
                 // Neither is a thread to select: tapped as a row of the selectable list, it picked nothing, and on iPhone
                 // that pushed the host's home, the Recent list, as the column shown with no thread.
                 if !threads.contains(where: { $0.projectID == p.id }) {
-                    Text("No threads yet").font(.subheadline).foregroundStyle(.secondary).selectionDisabled()
+                    UnderTitles { Text("No threads yet").font(.subheadline).foregroundStyle(.secondary) }.selectionDisabled()
                 }
                 ForEach(list, id: \.id) { row($0) }
                 if threads.contains(where: { $0.projectID == p.id && $0.isArchived }) {
-                    Button { showProjects(p.id) } label: { Text("See Archived \(Image(systemName: "arrow.forward"))").foregroundStyle(.secondary) }
-                        .font(.subheadline)
-                        .selectionDisabled()
+                    Button { showProjects(p.id) } label: {
+                        UnderTitles { Text("See Archived \(Image(systemName: "arrow.forward"))").font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                    .selectionDisabled()
                 }
             } header: {
                 HStack(spacing: 4) {
@@ -626,12 +627,26 @@ struct ThreadRow: View {
     }
 }
 
+/// A row among threads that is not one, starting where their titles do: past the room of ThreadRow's dot and symbol.
+private struct UnderTitles<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Color.clear.frame(width: 8, height: 8)
+            ThreadGlyph(thread: Inaba_V1_Thread()).hidden()
+            content
+        }
+    }
+}
+
 /// What a thread is at a glance: working, asking, failed, or its kind.
 struct ThreadGlyph: View {
     let thread: Inaba_V1_Thread
 
     var body: some View {
-        Group {
+        // In the room of the usual symbol, so titles start at one line whatever each thread is at.
+        Image(systemName: "text.bubble").hidden().overlay {
             if thread.isWorking {
                 ProgressView().controlSize(.small)
             } else {
