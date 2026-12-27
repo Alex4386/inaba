@@ -88,6 +88,8 @@ struct Transcript: View {
             // taller composer), keep a reader at the bottom there.
             if g.height != height || g.seen != seen {
                 (height, seen) = (g.height, g.seen)
+                // All in view now: nothing to go back to.
+                if g.height <= g.seen { near = true }
                 if near { position.scrollTo(edge: .bottom) }
                 return
             }
@@ -98,6 +100,12 @@ struct Transcript: View {
         .onChange(of: near, initial: true) { _, near in conversation.following = near }
         .onChange(of: conversation.log.lastSeq) {
             if near { position.scrollTo(edge: .bottom) }
+        }
+        .onChange(of: conversation.jumps) {
+            near = true
+            glide.stop()
+            // Once the scroll view has settled: a scroll asked for in the same turn is dropped with the glide.
+            Task { withAnimation { position.scrollTo(edge: .bottom) } }
         }
         .onChange(of: conversation.sending.count) { _, n in
             if n > 0 {
@@ -113,24 +121,6 @@ struct Transcript: View {
             guard let key else { return }
             withAnimation { position.scrollTo(id: key, anchor: .center) }
         }
-        // Whenever the reader is up from the end, as chat apps have it.
-        .overlay(alignment: .bottomTrailing) {
-            if !near {
-                Button("Jump to Latest", systemImage: "arrow.down") {
-                    near = true
-                    glide.stop()
-                    // Once the scroll view has settled: a scroll asked for in the same turn is dropped with the glide.
-                    Task { withAnimation { position.scrollTo(edge: .bottom) } }
-                }
-                .labelStyle(.iconOnly)
-                .glassButton()
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-                .padding([.trailing, .bottom], 12)
-                .transition(.scale.combined(with: .opacity))
-            }
-        }
-        .animation(.snappy, value: near)
     }
 
     @ViewBuilder private var empty: some View {

@@ -137,7 +137,10 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
     val feels = MutableSharedFlow<Feel>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** The reader is at the newest, where the answer coming in is felt. */
-    var following = true
+    var following by mutableStateOf(true)
+
+    /** Counts the presses of Jump to Latest, which the transcript scrolls for. */
+    var jumps by mutableIntStateOf(0)
     private val rhythm = Rhythm()
 
     private fun feel(f: Feel?) {

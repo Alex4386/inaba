@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Download
@@ -74,7 +73,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -116,6 +114,7 @@ import inaba.v1.Files
 import inaba.v1.Host
 import inaba.v1.Server
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
@@ -401,7 +400,7 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
                     LocalOpenChanges provides { from, to -> show(Panel.Changes(from, to)) },
                     LocalOpenFile provides { show(Panel.File(it)) },
                 ) {
-                    Transcript(vm, Modifier.weight(1f))
+                    Transcript(vm, Modifier.weight(1f), jumpInLine = steady != null && !finding && hasStatusLine(vm, steady, side = parent != null))
                 }
             }
         }
@@ -601,7 +600,7 @@ internal fun WatchingBanner(vm: Conversation, seat: me.alex4386.inaba.yoke.threa
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Transcript(vm: Conversation, modifier: Modifier) {
+private fun Transcript(vm: Conversation, modifier: Modifier, /** Jump to Latest is on the line above the box, not over the conversation. */ jumpInLine: Boolean) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -696,17 +695,18 @@ private fun Transcript(vm: Conversation, modifier: Modifier) {
         }
         // Whenever the reader is up from the end, as chat apps have it.
         AnimatedVisibility(
-            !near,
+            !near && !jumpInLine,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         ) {
-            SmallFloatingActionButton(onClick = {
-                stick = true
-                scope.launch { list.animateScrollToItem(0) }
-            }) {
-                Icon(Icons.Filled.ArrowDownward, stringResource(R.string.jump_to_latest))
-            }
+            JumpToLatest(vm)
+        }
+    }
+    LaunchedEffect(list) {
+        snapshotFlow { vm.jumps }.drop(1).collect {
+            stick = true
+            scope.launch { list.animateScrollToItem(0) }
         }
     }
     // Sending scrolls to the message, wherever the reader was.

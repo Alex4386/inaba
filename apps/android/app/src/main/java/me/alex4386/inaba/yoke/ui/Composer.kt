@@ -77,6 +77,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -227,20 +228,21 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
         if (steady.queueCount > 0) Queue(vm, steady)
         // None in a side chat, whose panels open the parent thread's, which lists the parent's tasks.
         val running = backgroundTasks(steady, vm.log)
-        // A compaction under way is said here, beside the background work, not in the conversation (threadlog.Blocks).
-        val compacting = vm.log.items.any { it.hasCompaction() && it.compaction.status == "in_progress" }
-        val chip = running.isNotEmpty() && onRunning != null
-        if (compacting || chip || steady.hasResumeAt() || steady.hasContinueAt()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (steady.hasResumeAt()) ResumePlan(vm, steady.resumeAt)
-                if (steady.hasContinueAt()) ContinuePlan(vm, steady.continueAt)
-                if (compacting) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Text(stringResource(R.string.compacting), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (hasStatusLine(vm, steady, side = onRunning == null)) {
+            // As high as the button from the start, so the conversation does not move as it comes and goes.
+            Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (steady.hasResumeAt()) ResumePlan(vm, steady.resumeAt)
+                    if (steady.hasContinueAt()) ContinuePlan(vm, steady.continueAt)
+                    if (compacting(vm)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                            Text(stringResource(R.string.compacting), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
+                    if (running.isNotEmpty() && onRunning != null) RunningChip(running, onRunning)
                 }
-                if (running.isNotEmpty() && onRunning != null) RunningChip(running, onRunning)
+                if (!vm.following) JumpToLatest(vm)
             }
         }
         val busy = vm.busy
@@ -460,6 +462,19 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
             )
         }
     }
+}
+
+/** A compaction under way, said above the box beside the background work, not in the conversation (threadlog.Blocks). */
+private fun compacting(vm: Conversation) = vm.log.items.any { it.hasCompaction() && it.compaction.status == "in_progress" }
+
+/** Whether a line above the box says what goes on; Jump to Latest is at its end then, and over the conversation without one. */
+internal fun hasStatusLine(vm: Conversation, steady: Host.Thread, side: Boolean) =
+    steady.hasResumeAt() || steady.hasContinueAt() || compacting(vm) || (!side && backgroundTasks(steady, vm.log).isNotEmpty())
+
+/** Back to the newest message, for a reader up from it. */
+@Composable
+internal fun JumpToLatest(vm: Conversation) {
+    SmallFloatingActionButton(onClick = { vm.jumps++ }) { Icon(Icons.Filled.ArrowDownward, stringResource(R.string.jump_to_latest)) }
 }
 
 /** What runs in the background, counted by kind as the host lists it, opening the running agents in the thread's info. */

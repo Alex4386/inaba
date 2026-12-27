@@ -343,6 +343,31 @@ struct RunningAgentsSection: View {
     }
 }
 
+/// Back to the latest message, whenever the reader is up from it: at the right end of the status line above the composer
+/// or, with nothing said there, in the same place over the conversation, as a bar takes no touches outside itself.
+struct JumpToLatest: View {
+    @Environment(Conversation.self) private var conversation
+    /// Drawn at the end of the status line, not over the conversation.
+    let inLine: Bool
+    /// Whether the status line may show: not in a side chat, nor while finding.
+    var status = true
+
+    var body: some View {
+        ZStack {
+            if !conversation.following, inLine == (status && conversation.hasStatus) {
+                Button("Jump to Latest", systemImage: "arrow.down") { conversation.jumps += 1 }
+                    .labelStyle(.iconOnly)
+                    .glassButton()
+                    .buttonBorderShape(.circle)
+                    .controlSize(.small)
+                    .padding(.trailing)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: conversation.following)
+    }
+}
+
 /// What runs in the background now, counted by kind from what the host lists, above the composer: it opens the
 /// thread's info, where the running agents panel lists them; gone once nothing runs. A compaction under way is said
 /// beside it, not in the conversation (the host leaves it out of the blocks until it ends), and when the thread goes on
@@ -356,10 +381,9 @@ struct BackgroundTasksChip: View {
         let tasks = conversation.backgroundTasks
         // A host that says no kind lists commands (the panel shows them so too).
         let kinds = tasks.map { $0.kind == .unspecified ? .command : $0.kind }
-        let compacting = conversation.log.items.contains { if case .compaction(let c) = $0 { c.status == "in_progress" } else { false } }
         let resume = conversation.thread.hasResumeAt ? conversation.thread.resumeAt.date : nil
         let next = conversation.thread.hasContinueAt ? conversation.thread.continueAt.date : nil
-        if compacting || !kinds.isEmpty || resume != nil || next != nil {
+        if conversation.hasStatus {
             HStack(spacing: 12) {
                 if let next {
                     HStack(spacing: 6) {
@@ -403,7 +427,7 @@ struct BackgroundTasksChip: View {
                         }
                     }
                 }
-                if compacting {
+                if conversation.compacting {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small)
                         Text("Compacting the conversation…")
@@ -428,7 +452,10 @@ struct BackgroundTasksChip: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal)
+            .padding(.leading)
+            // Clear of the button.
+            .padding(.trailing, conversation.following ? 16 : 52)
+            .overlay(alignment: .trailing) { JumpToLatest(inLine: true) }
             .padding(.top, 8)
         }
     }

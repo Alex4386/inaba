@@ -257,6 +257,7 @@ struct ConversationScreen: View {
             }
         } else {
             Transcript()
+                .overlay(alignment: .bottomTrailing) { JumpToLatest(inLine: false, status: parent == nil && !finding) }
                 // Not while finding: the search field takes the bottom, and the composer would sit over it.
                 .bottomBar {
                     if !finding {

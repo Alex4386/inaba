@@ -97,7 +97,9 @@ final class Conversation {
         }
     }
     /// The reader is at the newest, where the answer coming in is felt; the transcript says.
-    @ObservationIgnored var following = true
+    var following = true
+    /// Counts the presses of Jump to Latest, which the transcript scrolls for.
+    var jumps = 0
     /// A side chat is shown over it, on iPhone, or beside it: only the side chat is felt.
     @ObservationIgnored var covered = false
     @ObservationIgnored private var rhythm = Rhythm()
@@ -150,6 +152,11 @@ final class Conversation {
         for i in s.backgroundTasks.indices { s.backgroundTasks[i].activity = "" }
         return s
     }
+
+    var compacting: Bool { log.items.contains { if case .compaction(let c) = $0 { c.status == "in_progress" } else { false } } }
+
+    /// Whether the line above the composer has something to say (BackgroundTasksChip).
+    var hasStatus: Bool { !backgroundTasks.isEmpty || thread.hasResumeAt || thread.hasContinueAt || compacting }
 
     /// The thread's background work, or, from a host older than Thread.backgroundTasks that only counts its workflow
     /// agents, those running in the log, which such a host cannot stop one by one (stop unspecified).
