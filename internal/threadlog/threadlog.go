@@ -323,6 +323,10 @@ func (l *Log) fold(e *inabav1.Event) {
 		}
 		l.add(note(&inabav1.ThreadLogItem_Note{Kind: kind}))
 	case *inabav1.Event_Raw:
+		// Token counts are nothing to read; logs from before inaba knew them have one for each model call.
+		if p.Raw.Params.GetStructValue().GetFields()["update"].GetStructValue().GetFields()["sessionUpdate"].GetStringValue() == "token_usage" {
+			break
+		}
 		json := ""
 		if p.Raw.Params != nil {
 			json = Pretty(p.Raw.Params)

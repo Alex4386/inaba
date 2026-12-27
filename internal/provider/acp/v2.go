@@ -44,6 +44,8 @@ type v2state struct {
 	wait *turnWait
 	// own is set while a turn the agent started itself runs, with no message of the person's.
 	own bool
+	// usage is the tokens of the running turn's model calls so far, from an agent that reports them one by one.
+	usage *inabav1.TurnUsage
 	// bring is what a resume that replays brings in, until the replay is complete.
 	bring *provider.Config
 	// children are the subagents' sessions, each shown as a tool call by the child's session id, with what each
@@ -85,7 +87,7 @@ type turnWait struct {
 
 type turnEnd2 struct {
 	stop  string
-	usage *sdk.Usage
+	usage *inabav1.TurnUsage
 	err   string
 }
 
@@ -487,6 +489,17 @@ func (s *session) update2(sid string, raw json.RawMessage) {
 			s.mu.Unlock()
 		}
 		return
+	case "token_usage":
+		// One model call's tokens, summed for the turn's end. A subagent's own are not the turn's, as before.
+		var tu struct {
+			Usage sdk.Usage `json:"usage"`
+		}
+		if root && !importing && json.Unmarshal(raw, &tu) == nil {
+			s.mu.Lock()
+			s.v2.addCall(turnUsage(&tu.Usage))
+			s.mu.Unlock()
+		}
+		return
 	case "tool_call_content_chunk":
 		// shortcut: a tool call's content in pieces is not folded into its output; do so if an agent sends it so.
 		if !importing {
@@ -549,6 +562,21 @@ func (s *session) update2(sid string, raw json.RawMessage) {
 		return
 	}
 	s.onUpdate(n.Update)
+}
+
+// addCall adds a model call's tokens to the running turn's. Its input counts the cached tokens, which TurnUsage
+// has apart. The session's mu is held.
+func (v *v2state) addCall(u *inabav1.TurnUsage) {
+	if v.usage == nil {
+		v.usage = &inabav1.TurnUsage{}
+	}
+	t := v.usage
+	t.InputTokens += u.InputTokens - min(u.InputTokens, u.CachedReadTokens+u.CachedWriteTokens)
+	t.OutputTokens += u.OutputTokens
+	t.CachedReadTokens += u.CachedReadTokens
+	t.CachedWriteTokens += u.CachedWriteTokens
+	t.ThoughtTokens += u.ThoughtTokens
+	t.TotalTokens += u.TotalTokens
 }
 
 // childPlan names a subagent's plan apart from its parent's: the adapter gives each session's checklist the
@@ -650,7 +678,8 @@ func (s *session) onState2(st stateUpdate2) {
 			turn = append(turn, &inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
 		}
 	case "idle":
-		end := turnEnd2{stop: st.StopReason, usage: st.Usage}
+		// The turn's tokens come with its end, or as the sum of its model calls' (token_usage).
+		end := turnEnd2{stop: st.StopReason, usage: cmp.Or(turnUsage(st.Usage), v.usage)}
 		if st.Error != nil {
 			end.err = cmp.Or(st.Error.Message, "the agent failed this turn")
 		}
@@ -658,11 +687,11 @@ func (s *session) onState2(st stateUpdate2) {
 		ended := was != "idle" || st.StopReason != ""
 		switch w := v.wait; {
 		case w != nil && w.inserted && (w.ran || st.StopReason != ""):
-			v.wait = nil
+			v.wait, v.usage = nil, nil
 			w.done <- end
 		case v.own && ended:
-			v.own = false
-			turn = append(turn, &inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{StopReason: end.stop, Usage: turnUsage(end.usage), Error: end.err}}})
+			v.own, v.usage = false, nil
+			turn = append(turn, &inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{StopReason: end.stop, Usage: end.usage, Error: end.err}}})
 		}
 	}
 	if st.Background != nil {
@@ -922,7 +951,7 @@ func (s *session2) Prompt(ctx context.Context, p provider.Prompt) (string, error
 	}
 	s.cancelPending()
 	s.mu.Lock()
-	s.turnUsage = turnUsage(end.usage)
+	s.turnUsage = end.usage
 	s.mu.Unlock()
 	if end.err != "" {
 		return end.stop, &provider.TurnError{Err: errors.New(end.err)}

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	sdk "github.com/coder/acp-go-sdk"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
@@ -696,5 +697,27 @@ func TestV2SubagentTerminalIsInItsSteps(t *testing.T) {
 	steps, _ := s.AgentSteps(context.Background(), "c1", "c1")
 	if len(steps) != 1 || steps[0].Output != "one\n" {
 		t.Fatalf("steps %v", steps)
+	}
+}
+
+// The tokens of a turn's model calls add up to the turn's, with the cached ones apart from the input, and show no
+// row; the next turn starts from none.
+func TestV2TokensOfEachCallAddUp(t *testing.T) {
+	sess, rec := open2(t, providerConfig(t, ""))
+	for range 2 {
+		if _, err := sess.Prompt(context.Background(), provider.Prompt{Text: "calls"}); err != nil {
+			t.Fatal(err)
+		}
+		u := sess.(provider.TurnUsageReporter).LastTurnUsage()
+		if want := (&inabav1.TurnUsage{InputTokens: 20, CachedReadTokens: 120, CachedWriteTokens: 60, OutputTokens: 10, ThoughtTokens: 4, TotalTokens: 210}); !proto.Equal(u, want) {
+			t.Fatalf("usage = %v, want %v", u, want)
+		}
+	}
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	for _, e := range rec.events {
+		if e.GetRaw() != nil {
+			t.Errorf("raw event: %v", e)
+		}
 	}
 }

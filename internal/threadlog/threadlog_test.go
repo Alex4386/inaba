@@ -681,3 +681,17 @@ func BenchmarkStreamingDelta(b *testing.B) {
 		l.Apply([]*inabav1.Event{ev(seq, delta("word "))})
 	}
 }
+
+// Token counts logged raw, before inaba read them, show no row; another update it does not know still does.
+func TestTokenUsageShowsNoRow(t *testing.T) {
+	raw := func(kind string) *inabav1.RawEvent {
+		v, err := structpb.NewValue(map[string]any{"sessionId": "s", "update": map[string]any{"sessionUpdate": kind}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &inabav1.RawEvent{Method: "session/update", Params: v}
+	}
+	if items := fold([]*inabav1.Event{ev(1, raw("token_usage")), ev(2, raw("other"))}).Items(); len(items) != 1 || !strings.Contains(items[0].GetRaw().GetJson(), "other") {
+		t.Fatalf("%v", items)
+	}
+}

@@ -295,6 +295,18 @@ func (a *fakeAgent2Impl) prompt(m msg2) {
 			"requestedSchema": map[string]any{"type": "object", "properties": map[string]any{"pick": map[string]any{"type": "string"}}}})
 		a.say(sid, "r1", string(perm)+";"+string(form))
 		idle(nil)
+	case "calls":
+		// Two model calls, each with its tokens, and a subagent's: the end has none, as Claude's adapter since 0.120.
+		a.state(sid, "running", nil)
+		call := func(sid string) {
+			a.update(sid, map[string]any{"sessionUpdate": "token_usage", "model": "m", "usage": map[string]any{
+				"inputTokens": 100, "cachedReadTokens": 60, "cachedWriteTokens": 30, "outputTokens": 5, "thoughtTokens": 2, "totalTokens": 105}})
+		}
+		call(sid)
+		a.say(sid, "r1", "hello")
+		call("c9")
+		call(sid)
+		idle(nil)
 	case "mcp":
 		a.state(sid, "running", nil)
 		a.say(sid, "r1", a.mcp+"|"+a.meta)
