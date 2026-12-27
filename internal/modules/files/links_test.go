@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -105,11 +106,21 @@ func TestFindFileLinks(t *testing.T) {
 		// Links the agent wrote, by their address.
 		"[see](src/b.ts) [b](<src/b.ts#L4>) [c](./src/my%20file(1).go) [d](src/)":                       "[see](src/b.ts) [b](<src/b.ts#L4>) [c](src/my file(1).go) [d](src?dir)",
 		"[e](file://" + filepath.ToSlash(dir) + "/a.go#L3) [f](" + filepath.ToSlash(dir) + "/src/b.ts)": "[e](a.go#L3) [f](src/b.ts)",
+		"[a](" + filepath.ToSlash(dir) + "/src/b.ts:87) [b](src/b.ts:3:9) [c](a.go:12)":                 "[a](src/b.ts#L87) [b](src/b.ts#L3) [c](a.go#L12)",
+		"[a](file://" + filepath.ToSlash(dir) + "/src/my%20file(1).go:4)":                               "[a](src/my file(1).go#L4)",
 		"`src/my file(1).go`":                   "`src/my file(1).go`", // spaces: not a path to guess at
 		filepath.Join(dir, "a.go") + " in full": "[" + filepath.Join(dir, "a.go") + "](a.go) in full",
 	} {
 		if got := link(md); got != want {
 			t.Errorf("%q became %q, not %q", md, got, want)
+		}
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.WriteFile(filepath.Join(dir, "src", "b.ts:87"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if md := "[a](src/b.ts:87)"; link(md) != md {
+			t.Fatal("a literal filename with a colon lost its suffix")
 		}
 	}
 

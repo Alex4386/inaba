@@ -51,6 +51,15 @@ var (
 	lineFragment = regexp.MustCompile(`^L(\d+)`)
 )
 
+func splitLineSuffix(path string) (string, uint32) {
+	if m := lineSuffix.FindStringSubmatchIndex(path); m != nil && m[0] > 0 {
+		if line, err := strconv.ParseUint(path[m[2]:m[3]], 10, 32); err == nil && line > 0 {
+			return path[:m[0]], uint32(line)
+		}
+	}
+	return path, 0
+}
+
 // pathLike is whether a word, its line taken off, reads as a path: a full one, one from home or from here,
 // one through folders to a file with an extension, or a file's name alone (only one that exists becomes a link).
 func pathLike(p string, code, line bool) bool {
@@ -76,19 +85,21 @@ func pathLike(p string, code, line bool) bool {
 type candidate struct {
 	start, stop int
 	path        string
-	line        int
+	line        uint32
 	code        bool
 	written     bool
 }
 
 // writtenPath is the path on the host a link's address names, as agents write them (file:///x, /x, ~/x, C:\x,
 // docs/plan.md), and the line of a #L<n>; "" for a web or mail address, a #fragment alone, or another machine's.
-func writtenPath(dest string) (string, int) {
+func writtenPath(dest string) (string, uint32) {
 	dest = string(util.UnescapePunctuations([]byte(dest)))
-	line := 0
+	var line uint32
 	if i := strings.IndexByte(dest, '#'); i >= 0 {
 		if m := lineFragment.FindStringSubmatch(dest[i+1:]); m != nil {
-			line, _ = strconv.Atoi(m[1])
+			if n, err := strconv.ParseUint(m[1], 10, 32); err == nil {
+				line = uint32(n)
+			}
 		}
 		dest = dest[:i]
 	}
@@ -109,8 +120,13 @@ func writtenPath(dest string) (string, int) {
 			dest = dest[1:]
 		}
 		return dest, line
-	case scheme.MatchString(dest), strings.HasPrefix(dest, "//"):
+	case strings.HasPrefix(dest, "//"):
 		return "", 0
+	case scheme.MatchString(dest):
+		// A bare filename followed by a line number can also look like a URI scheme.
+		if name, suffix := splitLineSuffix(dest); suffix == 0 || scheme.MatchString(name) || !pathLike(name, false, true) {
+			return "", 0
+		}
 	default:
 		dest, _, _ = strings.Cut(dest, "?")
 	}
@@ -125,11 +141,7 @@ func writtenPath(dest string) (string, int) {
 func candidates(source []byte) []candidate {
 	var found []candidate
 	add := func(start, stop int, word string, code bool) {
-		line := 0
-		if m := lineSuffix.FindStringSubmatchIndex(word); m != nil {
-			line, _ = strconv.Atoi(word[m[2]:m[3]])
-			word = word[:m[0]]
-		}
+		word, line := splitLineSuffix(word)
 		if pathLike(word, code, line > 0) {
 			found = append(found, candidate{start, stop, word, line, code, false})
 		}
@@ -256,6 +268,14 @@ func (s *service) FindFileLinks(ctx context.Context, req *inabav1.FindFileLinksR
 	realRoot, _ := filepath.EvalSymlinks(root)
 	// Each distinct path is looked up once; nil is one that names nothing to link.
 	named := map[string]*inabav1.FindFileLinksResponse_Link{}
+	lookup := func(path string) *inabav1.FindFileLinksResponse_Link {
+		n, seen := named[path]
+		if !seen && len(named) < maxLinkedPaths {
+			n = s.lookup(ref, root, realRoot, path)
+			named[path] = n
+		}
+		return n
+	}
 	for i, text := range req.Texts {
 		if len(text) > maxLinkedText || ctx.Err() != nil {
 			continue
@@ -265,13 +285,12 @@ func (s *service) FindFileLinks(ctx context.Context, req *inabav1.FindFileLinksR
 		var markdown strings.Builder
 		done := 0
 		for _, c := range candidates(source) {
-			n, seen := named[c.path]
-			if !seen {
-				if len(named) >= maxLinkedPaths {
-					continue
+			n, line := lookup(c.path), c.line
+			// A written destination may name a file with a literal colon in its name.
+			if n == nil && c.written && line == 0 {
+				if name, suffix := splitLineSuffix(c.path); suffix > 0 {
+					n, line = lookup(name), suffix
 				}
-				n = s.lookup(ref, root, realRoot, c.path)
-				named[c.path] = n
 			}
 			if n == nil || c.start < done {
 				continue
@@ -293,7 +312,7 @@ func (s *service) FindFileLinks(ctx context.Context, req *inabav1.FindFileLinksR
 			}
 			done = c.stop
 			res.Texts[i].Links = append(res.Texts[i].Links, &inabav1.FindFileLinksResponse_Link{
-				Start: uint32(at16), End: uint32(end16), Path: n.Path, Line: uint32(c.line), Folder: n.Folder, Outside: n.Outside,
+				Start: uint32(at16), End: uint32(end16), Path: n.Path, Line: line, Folder: n.Folder, Outside: n.Outside,
 			})
 		}
 		if len(res.Texts[i].Links) > 0 {

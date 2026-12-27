@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -290,18 +291,21 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(cwd, "a.txt"), []byte("raw"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	rawReq, _ := http.NewRequest("GET", srv.URL+"/v1/hosts/"+hostID+"/threads/"+th.Id+"/raw?path=a.txt", nil)
-	rawReq.Header.Set("Authorization", "Bearer "+apiToken)
-	if res, err := plain.Do(rawReq); err != nil {
-		t.Fatal(err)
-	} else if b, _ := io.ReadAll(res.Body); res.StatusCode != 200 || string(b) != "raw" {
+	for _, path := range []string{"a.txt", filepath.Join(cwd, "a.txt") + ":87"} {
+		rawReq, _ := http.NewRequest("GET", srv.URL+"/v1/hosts/"+hostID+"/threads/"+th.Id+"/raw?path="+url.QueryEscape(path), nil)
+		rawReq.Header.Set("Authorization", "Bearer "+apiToken)
+		res, err := plain.Do(rawReq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(res.Body)
 		res.Body.Close()
-		t.Fatalf("raw file through the relay: %d %q", res.StatusCode, b)
-	} else if res.Header.Get("Set-Cookie") != "" || res.Header.Get("Content-Security-Policy") != "sandbox; default-src 'none'" || res.Header.Get("X-Content-Type-Options") != "nosniff" {
-		res.Body.Close()
-		t.Fatalf("relayed answer's headers: %v", res.Header)
-	} else {
-		res.Body.Close()
+		if err != nil || res.StatusCode != 200 || string(body) != "raw" {
+			t.Fatalf("raw file %q through the relay: %d %q, %v", path, res.StatusCode, body, err)
+		}
+		if res.Header.Get("Set-Cookie") != "" || res.Header.Get("Content-Security-Policy") != "sandbox; default-src 'none'" || res.Header.Get("X-Content-Type-Options") != "nosniff" {
+			t.Fatalf("relayed answer's headers: %v", res.Header)
+		}
 	}
 	// REST through the relay, as a script uses it.
 	if code, body := postJSON(t, plain, srv.URL+"/v1/hosts/"+hostID+"/threads/"+th.Id+"/turns", apiToken, map[string]string{"text": "hi"}); code != 200 {
