@@ -25,11 +25,11 @@ test("an answer's pictures and links reach the host's files in a thread", () => 
   // A picture of the host comes from the host; one of the web from where it is.
   expect(out).toContain('src="/raw?inline=1&amp;path=/tmp/scratch/mock-1.png"');
   expect(out).toContain('src="https://example.com/a.png"');
-  // A file this browser can have, and a web address, open here or on the host: asked, so not a new tab at once.
-  expect(out).toMatch(/<a[^>]*href="\/raw\?path=mock\.html"[^>]*aria-haspopup="menu"/);
+  // The browser chooser is only for web addresses. A local file can still be downloaded while it has no Files link.
+  expect(out).toContain('<a href="/raw?path=mock.html" target="_blank" rel="noopener noreferrer">page</a>');
   expect(out).toMatch(/<a[^>]*href="http:\/\/localhost:3000\/"[^>]*aria-haspopup="menu"/);
-  // One it cannot have opens on the host alone; mail is left as it is.
-  expect(out).toMatch(/<a href="file:\/\/\/tmp\/scratch\/mock\.html" title="[^"]+">out<\/a>/);
+  // A file unavailable through Files stays available to copy by its path.
+  expect(out).toContain('<a href="file:///tmp/scratch/mock.html" title="chat.hostFile">out</a>');
   expect(out).toContain('<a href="mailto:a@b.c">mail</a>');
 });
 
