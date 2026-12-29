@@ -38,6 +38,7 @@ import { showError } from "@/lib/errors";
 import { uploadAttachments } from "@/lib/upload";
 import { cached, keep } from "@/lib/host-cache";
 import { useI18n } from "@/lib/i18n";
+import { initialThreadChoice, newThreadOptions, newThreadProvider, rememberThreadChoice } from "@/lib/new-thread-options";
 import { agentLanguageChoice, agentLanguageTag } from "@/lib/settings";
 import { TabActions, useInTab, useTabMenu } from "@/lib/in-tab";
 import { cn, shortPath } from "@/lib/utils";
@@ -74,9 +75,9 @@ export function NewThreadView({
   const people = usePeople();
   // The list last read from the host first, so the composer is there at once on a slow link.
   const [providers, setProviders] = useState<Provider[]>(() => cached(link.hostId, "providers", ProviderSchema) ?? []);
-  // The project's defaults come first; each can still be changed here.
   const defaults = project.newThread;
-  const [providerId, setProviderId] = useState(defaults?.provider ?? "");
+  const [initial] = useState(() => initialThreadChoice(link.hostId, defaults));
+  const [providerId, setProviderId] = useState(initial.provider);
   const [starting, setStarting] = useState(false);
   // Files still being read: a message sent now would go without them.
   const [reading, setReading] = useState(0);
@@ -126,11 +127,8 @@ export function NewThreadView({
         setProviders(r.providers);
       }, showError);
   }, [link]);
-  // Agents first: a message box is for talking to one.
-  const provider =
-    providers.find((p) => p.id === providerId) ??
-    providers.find((p) => p.structured) ??
-    providers[0];
+  const provider = newThreadProvider(providers, providerId);
+  const options = provider ? newThreadOptions(provider, chosen, initial.recent) : [];
   // Taking up a session the agent keeps, started outside inaba.
   const [importing, setImporting] = useState(false);
   // In a tab, Import a Session is in its …, not a button over the page.
@@ -160,16 +158,25 @@ export function NewThreadView({
     setStarting(true);
     let thread;
     try {
-      thread = made.current ? { id: made.current } : await link.threads.createThread({
-        provider: provider.id,
-        projectId: project.id,
-        mode: structured ? ThreadMode.STRUCTURED : ThreadMode.TERMINAL,
-        // What the picker shows is what the thread starts with: the values offered, as changed here.
-        options: { ...Object.fromEntries(provider.options.map((o) => [o.id, o.value])), ...chosen },
-        // The toggle is hidden outside a git repository, so a default of "worktree" cannot be turned off there; drop it.
-        worktree: worktree && repository ? { branch: branch.trim(), base } : undefined,
-        language: agentLanguageTag(agentLanguageChoice(), locale),
-      });
+      if (made.current) {
+        thread = { id: made.current };
+      } else {
+        const created = await link.threads.createThread({
+          provider: provider.id,
+          projectId: project.id,
+          mode: structured ? ThreadMode.STRUCTURED : ThreadMode.TERMINAL,
+          // What the picker shows is what the thread starts with.
+          options: { ...chosen, ...Object.fromEntries(options.map((o) => [o.id, o.value])) },
+          // The toggle is hidden outside a git repository, so a default of "worktree" cannot be turned off there; drop it.
+          worktree: worktree && repository ? { branch: branch.trim(), base } : undefined,
+          language: agentLanguageTag(agentLanguageChoice(), locale),
+        });
+        thread = created;
+        rememberThreadChoice(link.hostId, {
+          provider: created.provider,
+          model: created.options.find((o) => o.category === "model")?.value,
+        });
+      }
     } catch (e) {
       showError(e);
       setStarting(false);
@@ -348,10 +355,7 @@ export function NewThreadView({
               {provider && (
                 <OptionsBar
                   // In its terminal the agent's CLI has its own settings; the host applies none of these there.
-                  options={!structured ? [] : provider.options.map((o) => ({
-                    ...o,
-                    value: chosen[o.id] ?? o.value,
-                  }))}
+                  options={structured ? options : []}
                   onSet={(id, value) =>
                     setChosen((c) => ({ ...c, [id]: value }))
                   }

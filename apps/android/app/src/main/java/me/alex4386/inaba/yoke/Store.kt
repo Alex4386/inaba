@@ -26,6 +26,8 @@ enum class PushMode {
     RELAY,
 }
 
+internal data class RecentThreadChoice(val provider: String, val model: String?)
+
 /**
  * What the app keeps: the server it signed in to and its API token, the token sealed with a key the
  * Android Keystore holds, so the file alone does not give it away; and how notifications come.
@@ -80,6 +82,20 @@ class Store(context: Context) {
     var favoriteModels: Set<String>
         get() = prefs.getStringSet("favoriteModels", null).orEmpty()
         set(v) = prefs.edit().putStringSet("favoriteModels", v).apply()
+
+    /** The last thread made on the host from this device, for Pick Each Time. */
+    internal fun recentThreadChoice(hostId: String): RecentThreadChoice? {
+        val provider = prefs.getString("recentThreadChoice.$hostId.provider", null) ?: return null
+        val model = prefs.getString("recentThreadChoice.$hostId.model", null)
+        return RecentThreadChoice(provider, model)
+    }
+
+    internal fun rememberThreadChoice(hostId: String, choice: RecentThreadChoice) {
+        prefs.edit()
+            .putString("recentThreadChoice.$hostId.provider", choice.provider)
+            .putString("recentThreadChoice.$hostId.model", choice.model)
+            .apply()
+    }
 
     /** The hosts whose first-run guide was dismissed, on this device, as iOS keeps them (welcomeDismissed). */
     var welcomeDismissed: Set<String>

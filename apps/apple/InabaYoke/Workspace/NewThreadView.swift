@@ -16,6 +16,7 @@ struct NewThreadView: View {
     @State private var pickedProject = ""
     @State private var providers: [Inaba_V1_Provider]?
     @State private var providerID = ""
+    @State private var recent: [String: String] = [:]
     /// Option values changed here, by option id, for the agent picked.
     @State private var chosen: [String: String] = [:]
     @State private var terminalMode = false
@@ -49,6 +50,16 @@ struct NewThreadView: View {
         guard let providers else { return nil }
         return providers.first { $0.id == providerID } ?? providers.first(where: \.structured) ?? providers.first
     }
+    private var recentKey: String { "recentThreadChoice.\(host.id)" }
+    private var chosenOptions: [String: String] {
+        guard project?.newThread.provider == "", let provider, provider.id == recent["provider"],
+              let model = recent["model"],
+              let option = provider.options.first(where: { $0.category == "model" && $0.choices.contains { $0.value == model } }),
+              chosen[option.id] == nil else { return chosen }
+        var options = chosen
+        options[option.id] = model
+        return options
+    }
     /// A chat rather than a terminal; offered as one until the agents are in, so typing need not wait.
     private var structured: Bool { (provider?.structured ?? true) && !(terminalMode && provider?.terminal == true) }
     private var branchInvalid: Bool {
@@ -72,7 +83,7 @@ struct NewThreadView: View {
                 message
                 Section("Agent") {
                     if let providers, !providers.isEmpty {
-                        AgentOptions(providers: providers, providerID: $providerID, chosen: $chosen, terminalMode: $terminalMode,
+                        AgentOptions(providers: providers, providerID: $providerID, chosen: Binding(get: { chosenOptions }, set: { chosen = $0 }), terminalMode: $terminalMode,
                                      provider: provider, inTerminal: !structured)
                     } else if providers != nil {
                         Text("This host has no agents. Add one in the host's settings.").foregroundStyle(.secondary)
@@ -233,6 +244,7 @@ struct NewThreadView: View {
 
     private func load() async {
         guard let service else { return }
+        recent = UserDefaults.standard.dictionary(forKey: recentKey) as? [String: String] ?? [:]
         async let p = service.projects.listProjects(request: .init()).result
         async let a = service.threads.listProviders(request: .init()).result
         switch await p {
@@ -254,7 +266,9 @@ struct NewThreadView: View {
     private func readProject() async {
         guard let project, let service else { return }
         let defaults = project.newThread
-        (providerID, chosen, worktree, made) = (defaults.provider, defaults.options, defaults.worktree, nil)
+        // Pick Each Time starts from the last thread made on this host on this device.
+        providerID = defaults.provider.isEmpty ? (recent["provider"] ?? "") : defaults.provider
+        (chosen, worktree, made) = (defaults.options, defaults.worktree, nil)
         // The last project's repository says nothing about this one's.
         (git, base, branch, branches) = (nil, "", "", [])
         async let listed = service.files.listFolder(request: .with { $0.projectID = project.id }).result
@@ -290,7 +304,7 @@ struct NewThreadView: View {
                 var req = Inaba_V1_CreateThreadRequest()
                 (req.provider, req.projectID, req.mode) = (provider.id, project.id, structured ? .structured : .terminal)
                 // What the form shows is what the thread starts with: the values offered, as changed here.
-                req.options = Dictionary(provider.options.map { ($0.id, $0.value) }, uniquingKeysWith: { a, _ in a }).merging(chosen) { _, new in new }
+                req.options = Dictionary(provider.options.map { ($0.id, $0.value) }, uniquingKeysWith: { a, _ in a }).merging(chosenOptions) { _, new in new }
                 // The worktree toggle only shows in a repository, so a project's default cannot ask for one elsewhere.
                 if worktree, git?.repository == true {
                     req.worktree = .with { ($0.branch, $0.base) = (branch.trimmingCharacters(in: .whitespaces), base) }
@@ -298,6 +312,9 @@ struct NewThreadView: View {
                 req.language = AgentLanguageSetting.tag
                 thread = try await service.threads.createThread(request: req).value()
                 made = thread
+                var choice = ["provider": thread.provider]
+                choice["model"] = thread.options.first { $0.category == "model" }?.value
+                UserDefaults.standard.set(choice, forKey: recentKey)
             }
             if structured, !message.isEmpty || !attachments.isEmpty {
                 var turn = Inaba_V1_StartTurnRequest()

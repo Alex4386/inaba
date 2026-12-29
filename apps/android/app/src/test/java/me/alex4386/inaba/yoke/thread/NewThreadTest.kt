@@ -1,6 +1,7 @@
 package me.alex4386.inaba.yoke.thread
 
 import inaba.v1.Host
+import me.alex4386.inaba.yoke.RecentThreadChoice
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -19,6 +20,22 @@ class NewThreadTest {
         assertEquals(mapOf("m" to "large", "web" to "true", "old" to "x"), startOptions(offered, mapOf("m" to "large", "old" to "x")))
         // Offered twice, the first one counts.
         assertEquals("small", startOptions(offered, emptyMap())["m"])
+    }
+
+    @Test
+    fun aRecentModelIsRestoredOnlyIfTheProviderStillOffersIt() {
+        val recent = RecentThreadChoice("codex", "recent")
+        val model = option("model-id", "model", "default").toBuilder()
+            .addChoices(Host.SessionOption.Choice.newBuilder().setValue("recent"))
+            .build()
+        val provider = Host.Provider.newBuilder().setId("codex")
+            .addOptions(option("effort", "thought_level", "low"))
+            .addOptions(model)
+            .build()
+        assertEquals(mapOf("model-id" to "recent"), recentModelOption(provider, recent))
+        assertEquals(emptyMap<String, String>(), recentModelOption(provider, recent.copy(provider = "claude")))
+        assertEquals(emptyMap<String, String>(), recentModelOption(provider, recent.copy(model = "removed")))
+        assertEquals(emptyMap<String, String>(), recentModelOption(provider, null))
     }
 
     @Test
